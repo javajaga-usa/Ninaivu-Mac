@@ -354,11 +354,8 @@ def test_only_the_publishing_jobs_may_write():
     for job in ("windows", "macos", "linux"):
         assert "permissions" not in release["jobs"][job]
         assert release["jobs"][job]["needs"] == "gate"
-    docker = _workflow("docker.yml")
-    assert docker["permissions"] == {"contents": "read"}
-    assert docker["jobs"]["build"]["permissions"] == {"contents": "read"}
-    assert docker["jobs"]["build-arm64"]["permissions"] == {"contents": "read"}
-    assert docker["jobs"]["publish"]["if"] == "inputs.version != ''"
+    # The Docker workflow is gone with the Docker installers: this edition runs
+    # on one Mac Studio, and a release publishes no image.
     docs = _workflow("docs.yml")
     assert docs["permissions"] == {"contents": "read"}
     assert docs["jobs"]["deploy"]["permissions"] == {"pages": "write", "id-token": "write"}
@@ -385,34 +382,17 @@ def test_no_secret_is_written_into_a_script():
                 assert not re.search(r"\$\{\{\s*secrets\.", step.get("run", "")), (path.name, name)
 
 
-def test_the_docker_image_is_not_pushed_from_the_release():
-    """5.0: Docker is not needed, so a release publishes no image (the compose file stays for running from source)."""
-    release = _workflow("release.yml")
-    assert "docker" not in release["jobs"]
-    docker = _workflow("docker.yml")
-    on = docker[True] if True in docker else docker["on"]
-    assert "tags" not in on["push"] and "workflow_call" in on
-    compose = (ROOT / "installers" / "docker" / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "ninaivu:1.0" not in compose and "image: ninaivu:local" in compose
-    dockerfile = (ROOT / "installers" / "docker" / "Dockerfile").read_text(encoding="utf-8")
-    assert "localhost:${NINAIVU_PORT:-5000}/healthz" in dockerfile
-    assert "constraints-tested.txt" in dockerfile
-
-
 # -- A-28 / A-47: what ships is pinned and recorded -----------------------------------------
 
 def test_every_build_uses_the_tested_versions_and_lists_what_it_bundled():
     builds = {
-        "linux": (ROOT / "installers" / "linux" / "build.sh").read_text(encoding="utf-8"),
         "macos": (ROOT / "installers" / "macos" / "build.sh").read_text(encoding="utf-8"),
-        "windows": (ROOT / "installers" / "windows" / "build.ps1").read_text(encoding="utf-8"),
     }
     for name, text in builds.items():
         assert "constraints-tested.txt" in text, name
         assert "-packages.txt" in text, name
     release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    for artifact in ("out/windows/*-packages.txt", "out/linux/*-linux-x64-packages.txt",
-                     "out/macos/*-packages.txt"):
+    for artifact in ("out/macos/*-packages.txt",):
         assert artifact in release
 
 
@@ -504,35 +484,6 @@ def test_the_source_archive_reads_the_version_where_it_is_written(tmp_path):
         assert "Ninaivu-3.1.4/ninaivu/__init__.py" in archive.namelist()
 
 
-def test_the_linux_build_compiles_with_the_python_it_bundles():
-    build = (ROOT / "installers" / "linux" / "build.sh").read_text(encoding="utf-8")
-    assert '"$host_python" != "${pbs_python%.*}"' in build
-
-
-def test_the_service_files_point_at_this_project(tmp_path, monkeypatch):
-    unit = (ROOT / "installers" / "systemd" / "ninaivu.service").read_text(encoding="utf-8")
-    assert "Documentation=https://github.com/javajaga-usa/Ninaivu" in unit
-    from ninaivu.desktop import autostart
-    monkeypatch.delenv('XDG_CONFIG_HOME', raising=False)
-    autostart.enable(root=ROOT, home=tmp_path, platform="linux")
-    desktop = autostart.desktop_path(tmp_path).read_text(encoding='utf-8')
-    assert '--autostart' in desktop and 'Terminal=false' in desktop
-    assert 'deploy/systemd' not in desktop
-
-
-# -- A-50: the Windows service's firewall rules ------------------------------------------------
-
-def test_the_windows_service_opens_only_the_family_app_to_the_home_network():
-    script = (ROOT / "installers" / "windows" / "install-service.ps1").read_text(encoding="utf-8")
-    added = [line for line in script.splitlines() if "firewall add rule" in line]
-    assert len(added) == 1 and "localport=5000" in added[0] and "remoteip=localsubnet" in added[0]
-    uninstall = script[script.index('"Uninstall" {'):script.index('"Start" {')]
-    assert 'delete rule name="Ninaivu Family App (5000)"' in uninstall
-    assert 'delete rule name="Ninaivu Admin Console (3000)"' in uninstall
-
-
-# -- audit of 10 October 2026 --------------------------------------------------
-
 def test_only_a_push_run_of_the_commit_counts(gate):
     """A pull request's run tested the merge with its base, another commit."""
     done, _ = gate(runs=_runs(("completed", "success"), event="pull_request"))
@@ -576,7 +527,6 @@ def test_with_no_variables_set_every_job_runs_where_it_always_did():
                 assert runs_on in hosted, (path.name, name, runs_on)
     flow = _workflow("tests.yml")
     assert "vars.WINDOWS_TESTS != 'weekly'" in flow["jobs"]["test"]["strategy"]["matrix"]["os"]
-
 
 
 # --- tightened on 4 November 2026 -------------------------------------------

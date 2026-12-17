@@ -124,55 +124,6 @@ def test_an_edit_before_the_first_look_at_an_old_encrypted_record_is_sent(upload
 from test_audit_2026_11_25 import _installed, _sound, _where, posix_only  # noqa: E402
 
 
-@posix_only
-def test_a_start_killed_before_writing_its_pid_does_not_block_the_next(tmp_path):
-    app, state, env = _installed(tmp_path)
-    lock = state / "runtime.lock"
-    lock.mkdir(parents=True)                              # empty: no pid yet
-    old = lock.stat().st_mtime - 600
-    os.utime(lock, (old, old))
-    done = _where(app, env)
-    assert done.returncode == 0, done.stderr
-    _sound(state)
-    assert not lock.exists()
-
-
-@posix_only
-def test_without_flock_an_old_empty_lock_is_still_recovered(tmp_path):
-    app, state, env = _installed(tmp_path)
-    # Every program on the PATH but flock.
-    tools = tmp_path / "tools"
-    tools.mkdir()
-    for folder in ["/usr/bin", "/bin", *os.environ.get("PATH", "").split(os.pathsep)]:
-        if not folder or not Path(folder).is_dir():
-            continue
-        for found in Path(folder).iterdir():
-            if found.name != "flock" and not (tools / found.name).exists():
-                try:
-                    (tools / found.name).symlink_to(found)
-                except OSError:
-                    pass
-    env = {**env, "PATH": str(tools)}
-    lock = state / "runtime.lock"
-    lock.mkdir(parents=True)
-    old = lock.stat().st_mtime - 600
-    os.utime(lock, (old, old))
-    sh = next(Path(f) / "sh" for f in os.environ["PATH"].split(os.pathsep)
-              if (Path(f) / "sh").exists())
-    done = subprocess.run([str(sh), str(app / "ninaivu.sh"), "--where"], env=env,
-                          capture_output=True, text=True, timeout=180)
-    assert done.returncode == 0, done.stderr
-    assert not lock.exists()
-
-
-def test_the_lock_is_not_handed_on_to_ninaivu():
-    script = (ROOT / "installers/linux/debian/ninaivu.sh").read_text()
-    release = script[script.index("release_lock() {"):script.index("take_lock() {")]
-    assert "exec 9>&-" in release
-
-
-# -- R4 ----------------------------------------------------------------------
-
 STOPPED = textwrap.dedent("""
     import os, sys
     sys.path.insert(0, {root!r})

@@ -321,10 +321,6 @@ def test_auto_apply_finds_this_runs_proposals_after_the_clock_steps_back(cfg, mo
 
 # --- the portable build ---------------------------------------------------------------------
 
-def test_the_launcher_tells_ninaivu_which_program_it_is():
-    source = (ROOT / "installers" / "windows" / "portable" / "Ninaivu.cs").read_text()
-    assert 'EnvironmentVariables["NINAIVU_LAUNCHER"]' in source
-
 
 def test_a_renamed_launcher_is_what_starts_at_sign_in(tmp_path, monkeypatch):
     from ninaivu.desktop import autostart
@@ -424,18 +420,6 @@ def test_the_portable_logs_and_program_are_made_private(tmp_path, monkeypatch):
     assert (str(portable / "logs"), False) in made
     assert (str(portable / "app"), True) in made
 
-
-def test_the_portable_readme_says_what_reaches_outside_the_folder():
-    readme = (ROOT / "installers" / "windows" / "portable" / "README-PORTABLE.txt").read_text()
-    assert "Trusted Root Certification Authorities" in readme
-    assert "winget" in readme
-    assert "%LOCALAPPDATA%\\Ninaivu\\control" in readme
-    # The Control Panel's own settings live in data\control, which an update
-    # brings across with the library.
-    assert "data\\control" in readme
-
-
-# --- one person cannot fill the disk with uploads nobody approved ------------------------------
 
 def _jpeg() -> bytes:
     stream = io.BytesIO()

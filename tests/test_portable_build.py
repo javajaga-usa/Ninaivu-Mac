@@ -125,15 +125,6 @@ def test_running_it_leaves_nothing_else_at_the_top(portable):
     assert not (portable / "app" / "data").exists()
 
 
-def test_the_build_script_holds_the_zip_to_three_things_at_its_top():
-    script = (WINDOWS / "build-portable.ps1").read_text(encoding="utf-8")
-    assert '"app,logs,Ninaivu.exe"' in script
-    # Written entry by entry with "/" in every name, whichever PowerShell makes
-    # it: the .NET Framework's CreateFromDirectory writes backslashes.
-    assert "[IO.Compression.ZipFile]::CreateFromDirectory(" not in script
-    assert "CreateEntry(" in script
-
-
 def test_the_release_builds_checksums_and_attaches_the_portable_zip():
     workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "build-portable.ps1" in workflow

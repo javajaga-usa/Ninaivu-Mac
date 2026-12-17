@@ -1,4 +1,12 @@
-# Ninaivu
+# Ninaivu · Spectrum Edition
+
+> **This is Ninaivu-Spectrum: a private, single-machine edition for one
+> Mac Studio.** It carries the Spectrum look (static/css/spectrum.css, the
+> spectral mark, the Spectrum theme on the gallery and console) and only the
+> macOS parts of the project: the Windows and Linux installers, the Docker
+> and systemd deployments and the Windows launcher scripts are gone, and the
+> tests that checked them went with them. Everything else is the library it
+> was: your family's photographs, at home.
 
 **நினைவு** · *memory*
 

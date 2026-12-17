@@ -372,16 +372,6 @@ def test_the_root_holds_only_what_tooling_looks_for_there():
         assert not (root / retired).exists() and not (root / "launcher" / retired).exists()
 
 
-def test_start_cmd_runs_the_launcher_with_windows_line_endings():
-    root = Path(__file__).resolve().parents[1]
-    raw = (root / "launcher" / "start.cmd").read_bytes()
-    assert b"\r\n" in raw and raw.replace(b"\r\n", b"").count(b"\n") == 0, "start.cmd mixes line endings"
-    assert b'cd /d "%~dp0.."' in raw, "it runs from the checkout, one folder up"
-    assert b"launcher\\start.py" in raw and b'"%~dp0install-python.ps1"' in raw
-    assert (root / "launcher" / "start.py").is_file()
-    assert b"launcher/start.py" in (root / "launcher" / "start.sh").read_bytes()
-
-
 def test_bare_stop_follows_forwarding_and_clears_the_live_stale_record(tmp_path):
     import os
     import sys

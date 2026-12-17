@@ -10,41 +10,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WINDOWS = ROOT / "installers" / "windows"
 MACOS = ROOT / "installers" / "macos"
-
-
-def _win(path: str) -> Path:
-    """A path written for Windows, on whatever this test runs on."""
-    return (WINDOWS / path.replace("\\", "/")).resolve()
 
 
 def _entry_point(spec: str):
     module, _, attr = spec.partition(":")
     return getattr(importlib.import_module(module), attr)
-
-
-def test_the_windows_build_carries_the_same_python_as_the_others_with_pip_and_tk():
-    """The embeddable Python the zip carried until 2.2 had no pip, so every
-    install from the AI models page and Extras failed on Windows."""
-    ps1 = (WINDOWS / "build.ps1").read_text(encoding="utf-8")
-    assert "python-version.txt" in ps1 and "python-build-standalone.sha256" in ps1
-    assert "x86_64-pc-windows-msvc-install_only.tar.gz" in ps1
-    assert "--no-index --no-deps" in ps1, "installed offline from the wheels just built"
-    assert "import ninaivu, tkinter" in ps1, "the build proves Ninaivu and Tk import"
-    assert "nsist" not in ps1 and not (WINDOWS / "installer.cfg").exists()
-    portable = (WINDOWS / "build-portable.ps1").read_text(encoding="utf-8")
-    assert 'Join-Path $here "build\\python"' in portable
-    assert "Lib\\site-packages\\pip" in portable, "the zip is refused without pip"
-    assert "tcl8*" in portable and "tcl9*.dll" in portable, "and without the Tcl library"
-    assert "._pth" not in portable and "pkgs" not in portable
-
-
-def test_the_windows_build_stops_on_a_failed_command():
-    ps1 = (WINDOWS / "build.ps1").read_text(encoding="utf-8")
-    assert ps1.count('Check "') >= 4
-    portable = (WINDOWS / "build-portable.ps1").read_text(encoding="utf-8")
-    assert "Windows Kits" in portable, "signtool is found in the SDK, not assumed on PATH"
 
 
 def test_the_mac_app_carries_a_relocatable_python_not_a_venv():
@@ -62,9 +33,7 @@ def test_signing_is_decided_at_job_level():
 
 def test_the_build_scripts_fill_in_the_version_from_the_package():
     from ninaivu import __version__
-    ps1 = (WINDOWS / "build.ps1").read_text(encoding="utf-8")
-    assert "__version__" in ps1 and "ninaivu\\__init__.py" in ps1
-    for sh in (MACOS / "build.sh", ROOT / "installers" / "linux" / "build.sh"):
+    for sh in (MACOS / "build.sh",):
         text = sh.read_text(encoding="utf-8")
         assert "__version__" in text and "ninaivu/__init__.py" in text
     assert re.search(r'__version__\s*=\s*"([^"]+)"', (ROOT / "ninaivu" / "__init__.py").read_text()).group(1) == __version__
@@ -119,7 +88,7 @@ def test_the_release_workflow_builds_the_platform_downloads_and_signs_only_with_
 
 def test_every_installer_compiles_the_source_away():
     """Each build ships Ninaivu as a wheel with the Python compiled to bytecode."""
-    for script in (WINDOWS / "build.ps1", MACOS / "build.sh", ROOT / "installers" / "linux" / "build.sh"):
+    for script in (MACOS / "build.sh",):
         assert "strip_sources.py" in script.read_text(encoding="utf-8"), script.name
 
 
@@ -163,42 +132,19 @@ def test_a_stripped_wheel_installs_and_imports_without_its_source(tmp_path):
     assert out.stdout.split() == ["42", "sub"]
 
 
-def test_the_linux_build_is_a_folder_that_needs_no_python_on_the_machine():
-    linux = ROOT / "installers" / "linux"
-    build = (linux / "build.sh").read_text(encoding="utf-8")
-    launcher = (linux / "portable" / "ninaivu.sh").read_text(encoding="utf-8")
-    assert "python-build-standalone" in build and "install_only" in build, "the Python is bundled"
-    assert "--only-binary=:all:" in build and "--platform" in build, "wheels are fetched for the target"
-    assert "Linux-x86_64)" in build and "Linux-aarch64)" in build, "x64 and arm64, each on its own kind"
-    assert "manylinux_2_28_aarch64" in build and "aarch64-unknown-linux-gnu" in build
-    assert "--no-index" in build and "pip install" in build, "installed offline from the fetched wheels"
-    assert 'top" != "app,logs,ninaivu,"' in build, "three things at the top, and one of them to open"
-    assert "linux-$arch-portable" in build
-    assert not (linux / "install.sh").exists() and not (linux / "header.sh").exists()
-    # The machine's own Python is never called: only the bundled one, by path.
-    assert 'python="$app/python/bin/python3"' in launcher
-    assert not re.search(r"(?<![/\w.$-])python3?\b", launcher.replace('python="$app/python/bin/python3"', "")
-                         .replace("$python", "")), "a bare python on the PATH"
-
-
 def test_the_author_is_the_same_everywhere():
     import tomllib
     assert tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["authors"] == [{"name": "Jagadeesh Rajendran"}]
-    assert "Jagadeesh Rajendran" in (WINDOWS / "build-portable.ps1").read_text(encoding="utf-8")
     assert "Jagadeesh Rajendran" in (MACOS / "build.sh").read_text(encoding="utf-8")
 
 
 # -- the Control Panel is what opens ----------------------------------------------
 
 def test_every_build_opens_the_control_panel():
-    exe = (WINDOWS / "portable" / "Ninaivu.cs").read_text(encoding="utf-8")
-    assert "-m ninaivu.desktop.app" in exe
     mac = (MACOS / "launcher.sh").read_text(encoding="utf-8")
     assert "-m ninaivu.desktop.app" in mac and "desktop.tray" not in mac
     assert "<key>LSUIElement</key><false/>" in (MACOS / "build.sh").read_text(encoding="utf-8"), \
         "a window app shows in the Dock"
-    linux = (ROOT / "installers" / "linux" / "portable" / "ninaivu.sh").read_text(encoding="utf-8")
-    assert "-m ninaivu.desktop.app" in linux and "desktop.tray" not in linux and "--server" in linux
 
 
 def test_the_control_panel_falls_back_to_the_tray_without_tk(monkeypatch):
@@ -226,7 +172,6 @@ def test_every_download_is_used_as_a_household_would_before_a_release():
                      ("windows-linux", "secondary"): "ubuntu-latest",
                      ("mac-windows", "primary"): "macos-15", ("mac-windows", "secondary"): "windows-2022"}
     assert across["strategy"]["fail-fast"] is False, "both halves of a pair run to the end"
-
 
 
 def test_each_download_is_checked_by_opening_its_one_starter():

@@ -348,12 +348,6 @@ def test_the_stop_module_still_needs_nothing_but_the_standard_library():
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_the_windows_installer_check_is_anchored_on_the_signers_name():
-    script = (ROOT / "launcher" / "install-python.ps1").read_text(encoding="utf-8")
-    assert "-notmatch '^CN=Python Software Foundation(,|$)'" in script
-    assert "-notmatch 'Python Software Foundation'" not in script
-
-
 def test_the_mac_installer_does_not_claim_an_update_check():
     script = (ROOT / "launcher" / "install-python-mac.sh").read_text(encoding="utf-8")
     assert "update check" not in script.replace("nothing here is an update check", "")

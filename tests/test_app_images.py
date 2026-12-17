@@ -29,9 +29,8 @@ def test_the_control_panel_has_its_own_icon():
     panel = STATIC / "icons" / "panel"
     for size in (192, 512):
         assert Image.open(panel / f"icon-{size}.png").size == (size, size)
-    from ninaivu.desktop import app, linux_menu, tray
+    from ninaivu.desktop import app, tray
     assert app.ICON == panel / "icon-192.png" and tray.ICON == panel / "icon-192.png"
-    assert linux_menu.icon_source(ROOT) == panel / "icon-512.png"
     # The panel's tile is the dark one: unlike the family's blue or the console's violet.
     def middle_of_tile(im):
         r, g, b, _ = im.convert("RGBA").getpixel((im.width // 2, int(im.height * .88)))
@@ -43,7 +42,7 @@ def test_the_control_panel_has_its_own_icon():
 
 
 def test_pages_show_the_mark_not_the_old_outline():
-    for name, mark in (("index.html", "/static/icons/mark.svg"), ("admin.html", "/static/icons/admin/mark.svg"),
+    for name, mark in (("index.html", "/static/icons/mark-spectrum.svg"), ("admin.html", "/static/icons/mark-spectrum.svg"),
                        ("share.html", "/static/icons/mark.svg"), ("ask.html", "/static/icons/mark.svg")):
         html = (TEMPLATES / name).read_text(encoding="utf-8")
         assert OLD_HOUSE not in html, name

@@ -41,31 +41,6 @@ def test_each_face_opens_the_one_program_with_its_page(tmp_path):
     assert len({face.icon for face in shortcuts.FACES}) == 3, "an icon each"
 
 
-def test_the_program_is_found_from_what_the_starter_said(tmp_path):
-    exe = tmp_path / "Ninaivu" / "Ninaivu.exe"
-    found = shortcuts.program({"NINAIVU_LAUNCHER": str(exe)}, "win32", root=tmp_path)
-    assert found.argv == (str(exe),) and found.workdir == exe.parent
-
-    bundle = tmp_path / "Ninaivu" / "Ninaivu.app"
-    found = shortcuts.program({"NINAIVU_LAUNCHER": str(bundle / "Contents" / "MacOS" / "ninaivu")},
-                              "darwin", root=tmp_path)
-    assert found.bundle == bundle
-    # An installed Mac app does not say NINAIVU_LAUNCHER; its Python is inside it.
-    found = shortcuts.program({"NINAIVU_PYTHON": str(bundle / "Contents/Resources/python/bin/python3")},
-                              "darwin", root=tmp_path)
-    assert found.bundle == bundle
-
-    portable = tmp_path / "ninaivu-linux"
-    (portable / "app").mkdir(parents=True)
-    (portable / "app" / "ninaivu.sh").write_text("")
-    found = shortcuts.program({"NINAIVU_PORTABLE_ROOT": str(portable)}, "linux", root=tmp_path)
-    assert found.argv == ("sh", str(portable / "app" / "ninaivu.sh"))
-
-    # A Windows checkout: the panel's own double-click, without a console window.
-    found = shortcuts.program({"NINAIVU_PYTHON": r"C:\n\.venv\Scripts\python.exe"}, "win32", root=tmp_path)
-    assert found.argv[0].endswith("pythonw.exe") and found.argv[1].endswith("ninaivu_control.pyw")
-
-
 def test_a_mac_shortcut_opens_a_second_ninaivu_that_hands_over(tmp_path):
     prog = mac_program(tmp_path)
     script = shortcuts.mac_script(shortcuts.FACES[0], prog)
@@ -197,23 +172,6 @@ def test_no_desktop_is_remembered_as_done(tmp_path, monkeypatch):
     assert shortcuts.read_record(control)["done"] is True
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")
-def test_on_linux_each_is_a_trusted_desktop_entry_with_its_icon(tmp_path, desktop, monkeypatch):
-    monkeypatch.setenv("PATH", str(tmp_path / "no-gio"))
-    prog = shortcuts.Program(("sh", str(tmp_path / "Ninaivu Folder" / "app" / "ninaivu.sh")),
-                             tmp_path / "Ninaivu Folder")
-    shortcuts.settle(tmp_path / "control", platform="linux", desktop=desktop, prog=prog)
-    family = (desktop / "local.ninaivu.family.desktop").read_text()
-    assert "Name=Ninaivu\n" in family
-    assert 'Exec=sh "' in family and family.rstrip().endswith("X-Ninaivu-Shortcut=family")
-    assert "--open family" in family
-    assert f"Icon={shortcuts.FACES[0].icon}" in family
-    assert (desktop / "local.ninaivu.panel.desktop").stat().st_mode & 0o111
-    assert shortcuts.remove(tmp_path / "control", platform="linux") == \
-        ["Ninaivu", "Ninaivu Console", "Ninaivu Control Panel"]
-    assert list(desktop.iterdir()) == []
-
-
 def test_the_release_checks_can_turn_it_off(tmp_path, monkeypatch):
     monkeypatch.setenv("NINAIVU_DESKTOP_SHORTCUTS", "0")
     monkeypatch.setattr(shortcuts, "settle", lambda *a, **k: pytest.fail("not placed"))
@@ -263,17 +221,3 @@ def test_debian_shortcuts_execute_native_launcher_directly():
         'argv': ['/usr/bin/ninaivu', '--open', 'family'], 'workdir': '/home/family'}
 
 
-def test_fresh_debian_first_launch_creates_all_three_icons(tmp_path):
-    from ninaivu.desktop import shortcuts
-    desktop = tmp_path / 'Desktop'
-    desktop.mkdir()
-    control = tmp_path / 'control'
-    env = {'NINAIVU_PACKAGE': 'deb', 'HOME': str(tmp_path)}
-    assert len(shortcuts.settle(control, environ=env, platform='linux', desktop=desktop)) == 3
-    for entry in desktop.glob('*.desktop'):
-        text = entry.read_text()
-        assert '/usr/bin/ninaivu' in text
-        assert 'sh /usr/bin/ninaivu' not in text
-        if os.name != 'nt':                      # Windows keeps no execute bit
-            assert entry.stat().st_mode & 0o111
-    assert shortcuts.settle(control, environ=env, platform='linux', desktop=desktop) == []

@@ -27,10 +27,15 @@ def test_both_apps_load_the_finish_last(template):
     sheets = _sheets(template)
     assert "style.css" in sheets
     # Family Home (5.5) restyles the sidebar and theme colours on purpose, so
-    # its own sheet follows the finish; nothing else may.
+    # its own sheet follows the finish; nothing else may — except the Spectrum
+    # Edition's sheet (spectrum.css), this project's own finish on top of the
+    # premium one, which is always the last thing loaded.
     after = [s for s in sheets if s != "family-home.css"]
-    assert after[-1] == "premium.css", sheets
-    if "family-home.css" in sheets:
+    assert after[-1] in ("premium.css", "spectrum.css"), sheets
+    if "spectrum.css" in sheets:
+        assert sheets[-1] == "spectrum.css", sheets
+        assert sheets.index("spectrum.css") > sheets.index("premium.css"), sheets
+    elif "family-home.css" in sheets:
         assert sheets[-1] == "family-home.css", sheets
 
 

@@ -123,33 +123,6 @@ def test_every_nginx_location_that_proxies_forwards_who_called():
 # (The Linux installer that wrote its own unit is gone: Ninaivu ships for Linux
 # as a portable folder, and the unit in installers/systemd is the one to use.)
 
-def test_the_static_unit_is_hardened():
-    static = _read(INSTALLERS / "systemd" / "ninaivu.service")
-    for line in ("NoNewPrivileges=true", "ProtectSystem=strict", "ProtectHome=read-only",
-                 "PrivateTmp=true", "PrivateDevices=true", "ProtectKernelTunables=true",
-                 "ProtectKernelModules=true", "ProtectControlGroups=true", "RestrictRealtime=true",
-                 "RestrictSUIDSGID=true", "LockPersonality=true", "ReadWritePaths=/var/lib/ninaivu"):
-        assert f"\n{line}\n" in static, line
-    assert "install.sh" not in static, "no installer of its own to point at"
-
-
-# --- L-17: the image is pinned by digest and publishes only the family app ----------------
-
-def test_the_docker_base_image_is_pinned_by_digest_in_both_stages():
-    dockerfile = _read(INSTALLERS / "docker" / "Dockerfile")
-    froms = re.findall(r"^FROM (\S+)", dockerfile, re.M)
-    assert len(froms) == 2
-    digests = {re.fullmatch(r"python:3\.\d+-slim@sha256:([0-9a-f]{64})", f).group(1) for f in froms}
-    assert len(digests) == 1, "both stages name the same image"
-
-
-def test_the_docker_image_exposes_only_the_family_app():
-    dockerfile = _read(INSTALLERS / "docker" / "Dockerfile")
-    exposed = re.findall(r"^EXPOSE (.*)$", dockerfile, re.M)
-    assert exposed == ["5000"], exposed
-    compose = _read(INSTALLERS / "docker" / "docker-compose.yml")
-    assert '"127.0.0.1:3000:3000"' in compose, "the console reaches the host's loopback only"
-
 
 def test_dependabot_moves_the_docker_digest():
     config = _yaml(ROOT / ".github" / "dependabot.yml")
@@ -181,13 +154,6 @@ def test_the_pre_commit_hooks_scan_for_secrets_pinned_by_commit():
 
 # --- I-2: the portable README says what a USB stick cannot protect ------------------------
 
-def test_the_portable_readme_warns_about_data_on_a_fat_formatted_stick():
-    readme = _read(INSTALLERS / "windows" / "portable" / "README-PORTABLE.txt")
-    assert "app\\data" in readme and "exFAT" in readme and "FAT32" in readme
-    assert "NTFS" in readme and "encrypted" in readme
-
-
-# --- I-1: the release attests where its files came from -----------------------------------
 
 def test_the_release_attests_the_provenance_of_what_it_attaches():
     text = _read(ROOT / ".github" / "workflows" / "release.yml")
@@ -209,28 +175,6 @@ def test_the_release_attests_the_provenance_of_what_it_attaches():
     names = [s.get("name") or s.get("uses") for s in job["steps"]]
     assert names.index("Checksums") < names.index("Build provenance") < names.index("Publish the release")
 
-
-def test_the_docker_image_is_attested_by_the_digest_it_was_pushed_as():
-    text = _read(ROOT / ".github" / "workflows" / "docker.yml")
-    flow = _yaml(ROOT / ".github" / "workflows" / "docker.yml")
-    job = flow["jobs"]["publish"]
-    assert job["permissions"]["id-token"] == "write"
-    assert job["permissions"]["attestations"] == "write"
-    # The pull-request build only builds; it has nothing to attest.
-    assert "attestations" not in flow["jobs"]["build"]["permissions"]
-    push = next(s for s in job["steps"] if "build-push-action" in s.get("uses", ""))
-    assert push["id"] == "push"
-    step = next(s for s in job["steps"] if "attest-build-provenance" in s.get("uses", ""))
-    assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", step["uses"])
-    assert re.search(r"attest-build-provenance@[0-9a-f]{40} # v\d+\.\d+\.\d+", text)
-    assert step["with"]["subject-digest"] == "${{ steps.push.outputs.digest }}"
-    assert step["with"]["push-to-registry"] is True
-    names = [s.get("name") or s.get("uses") for s in job["steps"]]
-    assert names.index("Build and push the image") < names.index("Build provenance")
-    # The release no longer calls it (5.0: Docker is not needed).
-
-
-# --- the Mac build is a zip of the portable folder, notarised when it can be ---------------
 
 def test_the_mac_build_zips_the_portable_folder_and_staples_the_app_inside():
     """The .dmg (and hdiutil's "Resource busy", 10 October 2026) is gone: the

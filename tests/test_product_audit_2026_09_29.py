@@ -37,22 +37,6 @@ def test_where_things_are_is_always_the_environments(tmp_path, monkeypatch):
     assert Config.load().ai_models_dir == "/models"
 
 
-def test_the_docker_env_file_only_names_variables_ninaivu_reads():
-    source = (ROOT / "ninaivu" / "server" / "config.py").read_text(encoding="utf-8")
-    source += (ROOT / "ninaivu" / "__main__.py").read_text(encoding="utf-8")
-    compose_only = {"MEDIA_DIR", "HF_TOKEN"}
-    for line in (ROOT / "installers" / "docker" / ".env.example").read_text().splitlines():
-        line = line.strip().lstrip("# ").strip()
-        if "=" not in line or not line.split("=")[0].isupper():
-            continue
-        name = line.split("=")[0]
-        if name in compose_only or not name.startswith("NINAIVU_"):
-            continue
-        assert f'"{name}"' in source, f"{name} in .env.example is never read"
-
-
-# --- H7: no random port when port 80 is not allowed ------------------------------
-
 def test_without_permission_for_port_80_the_family_app_gets_8080(monkeypatch):
     from ninaivu import __main__ as main
     monkeypatch.setattr(main, "PREFERRED_WAIT", 0)

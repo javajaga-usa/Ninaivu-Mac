@@ -68,11 +68,6 @@ def test_the_ordinary_host_still_works(app, people):
 
 # --- 2. The console on the family port ----------------------------------------
 
-def test_docker_does_not_route_the_console_onto_the_family_port():
-    from pathlib import Path
-    dockerfile = (Path(__file__).resolve().parents[1] / "installers" / "docker" / "Dockerfile").read_text()
-    assert '"--no-mdns"' in dockerfile
-
 
 def test_the_nginx_example_never_forwards_the_clients_name_to_the_family_app():
     from pathlib import Path

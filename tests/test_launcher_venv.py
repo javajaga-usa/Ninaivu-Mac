@@ -31,7 +31,6 @@ def test_shell_launcher_reuses_workspace_python_without_system_python(tmp_path):
     launcher = root / "launcher"
     launcher.mkdir(parents=True)
     shutil.copyfile(ROOT / "launcher" / "start.sh", launcher / "start.sh")
-    shutil.copyfile(ROOT / "launcher" / "linux-env.sh", launcher / "linux-env.sh")
     marker = root / "selected-python"
     python = root / ".venv" / "bin" / "python"
     python.parent.mkdir(parents=True)
@@ -137,9 +136,7 @@ def test_the_floor_is_the_same_everywhere():
     for path in ("pyproject.toml", "extensions/gemini/pyproject.toml",
                  "extensions/creative-studio/pyproject.toml"):
         assert f'requires-python = "{want}"' in (ROOT / path).read_text(), path
-    for path in ("launcher/install-python-mac.sh", "launcher/start.cmd", "launcher/Ninaivu.command"):
+    for path in ("launcher/install-python-mac.sh", "launcher/Ninaivu.command"):
         found = re.findall(r"version_info >= \((\d+), (\d+)\)", (ROOT / path).read_text())
         assert found and all((int(a), int(b)) == floor for a, b in found), path
-    docker = (ROOT / "installers" / "docker" / "Dockerfile").read_text()
-    images = set(re.findall(r"^FROM python:(\d+)\.(\d+)-slim@", docker, re.M))
-    assert images == {(str(floor[0]), str(floor[1]))}, "the Docker image runs another Python"
+

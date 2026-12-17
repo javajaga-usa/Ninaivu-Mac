@@ -71,66 +71,6 @@ def linux_folder(tmp_path):
     return folder
 
 
-def test_the_linux_folder_keeps_everything_in_itself(linux_folder, tmp_path):
-    record = tmp_path / "record"
-    seen = _run(linux_folder / "app" / "ninaivu.sh", record=record, home=tmp_path / "home")
-    app = linux_folder.resolve() / "app"
-    data = tmp_path / "home/.ninaivu"
-    # What it keeps is apart from the program (desktop/portable.py).
-    assert seen["NINAIVU_HOME"] == str(data / "control")
-    assert seen["NINAIVU_STATE_DIR"] == str(data)
-    assert seen["NINAIVU_AI_MODELS_DIR"] == str(data / "ai-models")
-    assert seen["NINAIVU_LOG_DIR"] == str(linux_folder.resolve() / "logs")
-    assert seen["NINAIVU_PORTABLE"] == "1"
-    assert seen["NINAIVU_PYTHON"] == str(app / "python" / "bin" / "python3")
-    assert seen["PYTHONHOME"] == "<unset>" and seen["PYTHONPATH"] == "<unset>"
-    assert seen["PYTHONNOUSERSITE"] == "1", "no pip --user packages from the home folder"
-    assert seen["ARG"] == ["-m", "ninaivu.desktop.app"], "the Control Panel opens"
-    assert (linux_folder / 'logs').is_dir()
-    assert (data / 'control').is_dir() and (data / 'ai-models').is_dir()
-    assert not (linux_folder / "app/data").exists(), "user data stays outside the program"
-
-
-def test_the_linux_server_takes_its_arguments_whole(linux_folder, tmp_path):
-    record = tmp_path / "record"
-    photos = str(tmp_path / AWKWARD / "Family photos")
-    seen = _run(linux_folder / "app" / "ninaivu.sh", "--server", photos, "--port", "8080",
-                record=record, home=tmp_path / "home")
-    assert seen["ARG"] == ["-m", "ninaivu", photos, "--port", "8080"]
-    seen = _run(linux_folder / "app" / "ninaivu.sh", "--tray", record=record, home=tmp_path / "home")
-    assert seen["ARG"] == ["-m", "ninaivu.desktop.app", "--tray"], "the same program, minimised"
-
-
-def test_the_linux_folder_brings_a_library_across_without_a_desktop(linux_folder, tmp_path):
-    """What the Control Panel offers after an update, for a machine over ssh."""
-    older = str(tmp_path / AWKWARD / "Ninaivu-0.9.0-linux-x64-portable")
-    seen = _run(linux_folder / "app" / "ninaivu.sh", "--bring", older, record=tmp_path / "record",
-                home=tmp_path / "home")
-    assert seen["ARG"] == ["-m", "ninaivu.desktop.portable", "--bring", older]
-    assert seen["NINAIVU_PORTABLE"] == "1"
-    seen = _run(linux_folder / "app" / "ninaivu.sh", "--go-back", record=tmp_path / "record",
-                home=tmp_path / "home")
-    assert seen["ARG"] == ["-m", "ninaivu.desktop.portable", "--go-back"]
-
-
-def test_the_linux_folder_works_through_a_link_to_its_script(linux_folder, tmp_path):
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    (bin_dir / "ninaivu").symlink_to(linux_folder / "app" / "ninaivu.sh")
-    seen = _run(bin_dir / "ninaivu", record=tmp_path / "record", home=tmp_path / "home")
-    assert seen["NINAIVU_STATE_DIR"] == str(tmp_path / "home/.ninaivu")
-
-
-def test_the_linux_folder_says_so_when_its_program_is_missing(tmp_path):
-    folder = tmp_path / "lonely"
-    (folder / "app").mkdir(parents=True)
-    shutil.copy(LINUX, folder / "app" / "ninaivu.sh")
-    done = subprocess.run(["sh", str(folder / "app" / "ninaivu.sh")], capture_output=True, text=True, timeout=60,
-                          env={"NINAIVU_NO_DIALOG": "1", "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp_path)})
-    assert done.returncode == 1
-    assert "Extract the whole archive" in done.stderr
-
-
 def _mac_app(folder: Path) -> Path:
     contents = folder / "Ninaivu.app" / "Contents"
     _fake_python(contents / "Resources" / "python" / "bin" / "python3")
@@ -220,16 +160,3 @@ def test_the_mac_helper_answers_for_a_folder_that_was_not_translocated(tmp_path)
     assert answer is None or Path(answer).resolve() == folder.resolve()
 
 
-def test_linux_sign_in_start_uses_the_same_portable_environment(linux_folder, tmp_path):
-    seen = _run(linux_folder / 'app' / 'ninaivu.sh', '--autostart', record=tmp_path / 'record',
-                home=tmp_path / 'home')
-    assert seen['ARG'] == ['-m', 'ninaivu.desktop.autostart', '--start']
-    assert seen['NINAIVU_STATE_DIR'] == str(tmp_path / 'home/.ninaivu')
-
-
-@pytest.mark.parametrize('marker', ['index.db', 'index-location.json'])
-def test_linux_preserves_a_previous_data_folder(linux_folder, tmp_path, marker):
-    (linux_folder / 'data').mkdir()
-    (linux_folder / 'data' / marker).touch()
-    seen = _run(linux_folder / 'app' / 'ninaivu.sh', record=tmp_path / 'record', home=tmp_path / 'home')
-    assert seen['NINAIVU_STATE_DIR'] == str(linux_folder.resolve() / 'data')

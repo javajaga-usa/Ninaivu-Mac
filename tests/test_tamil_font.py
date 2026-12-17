@@ -46,16 +46,6 @@ def test_the_tamil_family_leads_every_text_stack():
                      SHARE.read_text(encoding="utf-8"))
 
 
-def test_the_windows_build_fetches_that_file_pinned_by_hash():
-    build = BUILD.read_text(encoding="utf-8")
-    assert 'Name = "NotoSansTamil.ttf"' in build
-    assert 'Name = "NotoSansTamil-OFL.txt"' in build
-    assert re.search(r'\$fontCommit = "[0-9a-f]{40}"', build)
-    assert len(re.findall(r'Sha256 = "[0-9a-f]{64}"', build)) == 2
-    # Before the Ninaivu wheel is built, or the wheel would not carry it.
-    assert build.index("NotoSansTamil.ttf") < build.index("pip wheel")
-
-
 def test_the_font_stays_out_of_the_repository():
     ignored = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
     assert "ninaivu/static/fonts/" in ignored

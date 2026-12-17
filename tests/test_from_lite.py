@@ -312,18 +312,6 @@ def test_the_control_module_answers_status_for_installers(cfg, monkeypatch, caps
     assert control.main(["--stop"]) == 0
 
 
-def test_every_size_in_the_windows_icon_is_a_bitmap_not_a_png():
-    """NSIS cannot read PNG-compressed icons: the installer showed a blank one."""
-    data = (ROOT / "installers" / "windows" / "ninaivu.ico").read_bytes()
-    reserved, kind, count = struct.unpack("<HHH", data[:6])
-    assert (reserved, kind) == (0, 1) and count >= 4
-    for i in range(count):
-        size, offset = struct.unpack("<II", data[6 + 16 * i + 8:6 + 16 * i + 16])
-        assert data[offset:offset + 4] != b"\x89PNG"
-        assert struct.unpack("<I", data[offset:offset + 4])[0] == 40
-        assert offset + size <= len(data)
-
-
 def test_the_launcher_brings_an_old_venv_up_to_date(tmp_path, monkeypatch):
     import importlib.util
 
