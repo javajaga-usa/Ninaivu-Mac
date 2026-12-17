@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shared photographs · {{ app_name }}</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/svg+xml" href="{{ asset('/static/icons/mark.svg') }}">
+<link rel="stylesheet" href="{{ asset('/static/css/share.css') }}">
+{% if tamil_font %}<link rel="stylesheet" href="{{ asset('/static/css/tamil-font.css') }}">{% endif %}
+{{ modules('/static/js/share.js') }}
+</head>
+<body data-share-token="{{ token }}" data-app-name="{{ app_name }}">
+<header>
+  <img class="brand-mark" src="{{ asset('/static/icons/mark.svg') }}" alt="" width="44" height="44">
+  <h1 id="title" data-i18n="Shared photographs">Shared photographs</h1>
+  <span class="muted" id="count"></span>
+  <span class="muted u-6d0006"  id="from">Shared from {{ app_name }}</span>
+</header>
+<main id="main"><p class="empty" data-i18n="Loading…">Loading…</p></main>
+
+<script type="module" src="{{ asset('/static/js/share.js') }}"></script>
+</body>
+</html>

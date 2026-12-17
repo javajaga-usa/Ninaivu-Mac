@@ -1,0 +1,672 @@
+/* ==========================================================================
+   Premium finish, shared by the family app and the console.
+
+   Loaded last, after style.css and the page's own sheet, and built only on
+   the tokens in style.css, so light, dark and the explicit toggle all follow.
+   It changes how things look, never where they are: colour, shadow, border,
+   radius, type and motion. Heights, paddings that set a row's size, grid
+   gaps and the virtual grid's geometry are left exactly as they were.
+
+   Two rules carried over from earlier passes:
+   - The bar at the top of a page stays solid. Safari on iOS 26 blurs the
+     top of the page over a see-through bar (tests/test_solid_top_bars.py).
+   - Tamil is never given negative letter-spacing: its vowel signs collide.
+   ========================================================================== */
+
+:root {
+  /* The select's chevron, drawn in the secondary text colour of each look. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5' fill='none' stroke='%235b6675' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* A control's face: one flat colour, a step deeper under the pointer. */
+  --face: var(--bg-elev);
+  --face-hover: var(--surface-2);
+  /* A field's face, and the light the console's page is lit by. */
+  --field: var(--bg-elev);
+  --glow: linear-gradient(transparent, transparent);
+  /* The tick and the dash on a check box, in the accent's label colour. */
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5.1' fill='none' stroke='%23ffffff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23ffffff' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5' fill='none' stroke='%23b1a79b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --face: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+    --face-hover: var(--surface-2);
+    --field: #121010;
+    --glow: radial-gradient(ellipse 70% 50% at 50% -10%, rgba(233, 187, 94, .05), transparent 70%);
+    --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5.1' fill='none' stroke='%23061019' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    --dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23061019' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+}
+:root[data-theme="dark"] {
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5' fill='none' stroke='%23b1a79b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --face: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  --face-hover: var(--surface-2);
+  --field: #121010;
+  --glow: radial-gradient(ellipse 70% 50% at 50% -10%, rgba(233, 187, 94, .05), transparent 70%);
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.6-5.1' fill='none' stroke='%23061019' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --dash: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23061019' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Type ------------------------------------------------------------------ */
+
+body {
+  font-optical-sizing: auto;
+  /* Inter's straight-sided figures and open digits, where Inter is the font. */
+  font-feature-settings: "cv05", "cv08", "cv11", "ss03";
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, .section-head, .block h2, .modal-card h2, .sheet-head h2 { text-wrap: balance; }
+.hint, .admin .block .hint, .card-sub, .empty p { text-wrap: pretty; }
+/* Numbers that change in place keep their columns. */
+.card-value, .attention-count, .side-item b, .chip .n, .scan-text, .job-row,
+.story-timer, output { font-variant-numeric: tabular-nums; }
+
+/* Buttons --------------------------------------------------------------- */
+
+/* Buttons sit flat on the page: no drop shadow, no glow, no lit edge. A
+   hairline border draws them, the pointer deepens the face and the border,
+   a press deepens it once more, and the keyboard gets a clear ring. The same
+   in light and dark, on the desktop and the phone (tests/test_premium_finish.py). */
+.btn {
+  background: var(--face);
+  border-color: color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: none;
+  letter-spacing: -.005em;
+  transition: background-color .16s var(--ease), border-color .16s var(--ease),
+              box-shadow .16s var(--ease), color .16s var(--ease);
+}
+.btn:hover:not(:disabled) {
+  background: var(--face-hover);
+  border-color: color-mix(in srgb, var(--text) 22%, transparent);
+  box-shadow: none;
+}
+.btn:active:not(:disabled) { background: color-mix(in srgb, var(--text) 8%, var(--face-hover)); }
+.btn.ghost { background: transparent; box-shadow: none; }
+.btn.ghost:hover:not(:disabled) { background: var(--surface-2); box-shadow: none; }
+
+/* The one button that moves things on: the accent, flat. Under the pointer
+   it moves a step towards the text colour, darker in the light look and
+   lighter in the dark one. */
+.btn.primary:not(.danger) {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: none;
+  text-shadow: none;
+}
+.btn.primary:not(.danger):hover:not(:disabled) {
+  filter: none;
+  background: color-mix(in srgb, var(--accent) 88%, var(--text));
+  border-color: color-mix(in srgb, var(--accent) 88%, var(--text));
+  box-shadow: none;
+}
+.btn.primary:not(.danger):active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 80%, var(--text));
+  border-color: color-mix(in srgb, var(--accent) 80%, var(--text));
+}
+.btn.danger { background: transparent; box-shadow: none; }
+.btn.danger:hover:not(:disabled) { box-shadow: none; }
+.btn:disabled { box-shadow: none; text-shadow: none; filter: saturate(.6); }
+.btn:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* Icon buttons: the same soft square on hover in both apps. */
+.icon-btn { transition: background .15s var(--ease), color .15s var(--ease), box-shadow .15s var(--ease), transform .1s var(--ease); }
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.icon-btn.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* Fields ---------------------------------------------------------------- */
+
+.input, .select, .gate-field input, .searchbar input {
+  background-color: var(--field);
+  border-color: color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
+}
+.searchbar input:focus { background: var(--field); }
+.input:hover, .select:hover:not(:disabled), .gate-field input:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+.input:focus, .input:focus-visible, .select:focus-visible, .gate-field input:focus,
+.searchbar input:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: var(--ring), inset 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent);
+}
+.admin .input:focus-visible, .admin .select:focus-visible, .admin textarea:focus-visible { outline: none; }
+.input::placeholder, .gate-field input::placeholder { color: var(--text-3); }
+
+/* A select draws its own chevron, so it matches in Safari, Chrome and
+   Firefox and in both looks. */
+select.select, select.input {
+  -webkit-appearance: none; appearance: none;
+  padding-right: 30px;
+  background-color: var(--field);
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 16px 16px;
+  text-overflow: ellipsis;
+}
+/* style.css greys a disabled select with the `background` shorthand, which
+   also sets the image back to repeating: the chevron came back tiled right
+   across the field (an admin's Library folder on People). */
+select.select:disabled {
+  background-color: var(--surface-2); background-image: var(--chevron);
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 16px 16px;
+}
+
+/* Check boxes and radio buttons are drawn, not left to each browser, so they
+   carry the accent and the lit edge of every other control. :where() keeps
+   these rules at no weight at all: any box a page has already sized or
+   placed (the photo-book picks, the switch rows) keeps its size. The photo
+   editor and the AI Playground keep their own look. */
+:where(input[type=checkbox]:not(.photo-editor *, #ai-playground *, #creative-studio *), input[type=radio]:not(.photo-editor *, #ai-playground *, #creative-studio *)) {
+  -webkit-appearance: none; appearance: none;
+  width: 16px; height: 16px; flex: none;
+  display: inline-grid; place-content: center; vertical-align: -3px;
+  border: 1.5px solid color-mix(in srgb, var(--text) 30%, transparent);
+  border-radius: 5px;
+  background: var(--bg-elev) no-repeat center / 12px 12px;
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--text) 6%, transparent);
+  cursor: pointer;
+  transition: background-color .14s var(--ease), border-color .14s var(--ease), box-shadow .14s var(--ease);
+}
+:where(input[type=radio]:not(.photo-editor *, #ai-playground *, #creative-studio *)) { border-radius: 50%; }
+:where(input[type=checkbox]:not(.photo-editor *, #ai-playground *, #creative-studio *), input[type=radio]:not(.photo-editor *, #ai-playground *, #creative-studio *)):hover:not(:disabled) { border-color: var(--accent); }
+:where(input[type=checkbox]:not(.photo-editor *, #ai-playground *, #creative-studio *)):checked {
+  border-color: var(--accent);
+  background-color: var(--accent); background-image: var(--check);
+  box-shadow: none;
+}
+:where(input[type=checkbox]:not(.photo-editor *, #ai-playground *, #creative-studio *)):indeterminate {
+  border-color: var(--accent);
+  background-color: var(--accent); background-image: var(--dash);
+}
+:where(input[type=radio]:not(.photo-editor *, #ai-playground *, #creative-studio *)):checked {
+  border-color: var(--accent);
+  background: radial-gradient(circle, var(--accent-fg) 0 3px, var(--accent) 3.5px);
+  box-shadow: none;
+}
+:where(input[type=checkbox]:not(.photo-editor *, #ai-playground *, #creative-studio *), input[type=radio]:not(.photo-editor *, #ai-playground *, #creative-studio *)):disabled { opacity: .45; cursor: not-allowed; }
+input[type=checkbox]:focus-visible, input[type=radio]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Chips and pills ------------------------------------------------------- */
+
+.chip {
+  background: var(--face);
+  border-color: color-mix(in srgb, var(--text) 9%, transparent);
+  box-shadow: none;
+}
+.chip:hover:not(.active) { background: var(--face-hover); color: var(--text); }
+.chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: none;
+}
+.pill { box-shadow: none; }
+
+/* Segmented controls: the chosen option is a flat tile, drawn by a hairline,
+   on a sunken track. */
+.segmented {
+  box-shadow: inset 0 1px 2px color-mix(in srgb, var(--text) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 6%, transparent);
+}
+.segmented button.active { box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent); }
+.segmented.view-menu-list { border: 0; }
+
+/* Menus, lists and popovers --------------------------------------------- */
+
+.suggestions, .profile-menu-list, .viewer-tools-more.open, .segmented.view-menu-list.open {
+  border-color: var(--panel-edge);
+  box-shadow: var(--shadow-lg), var(--hi);
+}
+.suggestions { border-radius: 14px; padding: 4px; }
+.suggestions li { border-radius: 9px; }
+.suggestions li[aria-selected="true"] {
+  background: linear-gradient(105deg, var(--accent-weak), color-mix(in srgb, var(--accent-2) 8%, transparent));
+}
+
+/* Navigation ------------------------------------------------------------ */
+
+.side-item.active {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent),
+              0 1px 2px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.side-item:hover:not(.active) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 5%, transparent); }
+
+/* The top bar: solid, as it must be, with a hairline and a faint shadow so
+   the page reads as passing under it. */
+.topbar {
+  background: var(--bg-elev);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent), 0 6px 18px -12px color-mix(in srgb, var(--text) 30%, transparent);
+}
+.admin-bar {
+  background: var(--bg-elev);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent), 0 6px 18px -12px color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+/* Surfaces -------------------------------------------------------------- */
+
+/* Cards and blocks: a hairline edge, a lit top and a layered lift. */
+.library-card, .admin .block, .admin .card, .overview-shortcuts button,
+.album-card.active, .ask-answer, .ask-link, .pending-upload {
+  border-color: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.admin .block {
+  background-image: var(--sheen);
+  box-shadow: var(--shadow-sm), var(--hi);
+}
+.admin .card {
+  background: var(--sheen), linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 40%, var(--bg-elev)), var(--bg-elev) 60%);
+  box-shadow: var(--shadow-xs), var(--hi);
+  transition: border-color .18s var(--ease), box-shadow .18s var(--ease), transform .18s var(--ease);
+}
+.admin .card:hover {
+  border-color: color-mix(in srgb, var(--accent) 26%, transparent);
+  box-shadow: var(--shadow-md), var(--hi);
+  transform: translateY(-1px);
+}
+.library-card { background-image: var(--sheen); box-shadow: var(--shadow-sm), var(--hi); }
+.memories-banner, .overview-shortcuts button { background-image: var(--sheen); }
+.overview-shortcuts button { box-shadow: none; transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+.overview-shortcuts button:hover { box-shadow: none; }
+.shortcut-symbol { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); }
+.pending-upload { background: var(--sheen), var(--bg-elev); box-shadow: var(--shadow-xs), var(--hi); }
+.admin-guide { background-image: var(--sheen), linear-gradient(100deg, color-mix(in srgb, var(--guide-tone) 7%, var(--bg-elev)), var(--bg-elev) 60%); box-shadow: var(--hi); }
+
+/* Dialogs, sheets, sign-in: deeper glass edge and a softer, wider shadow. */
+.modal-card, .sheet-card, .gate-card, .lock-card, .palette-card {
+  background-image: var(--sheen);
+  border-color: var(--panel-edge);
+  box-shadow: var(--shadow-lg), var(--hi), 0 0 0 1px var(--panel-edge);
+}
+.modal-card h2, .sheet-head h2 { font-weight: 680; }
+
+/* Tables (the Archive tab's) read as rows on a card. */
+.ar-table th { font-weight: 650; letter-spacing: .06em; }
+.ar-table tbody tr { transition: background .12s var(--ease); }
+.ar-table tbody tr:hover { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+
+/* Progress: the bar has a soft track and a sheen that travels along it. */
+.scan-bar, .job-bar {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: inset 0 1px 1px color-mix(in srgb, var(--text) 6%, transparent);
+}
+.scan-bar i, .job-bar i {
+  position: relative; overflow: hidden; border-radius: inherit;
+  box-shadow: 0 0 10px -2px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.scan-bar i::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, #fff 45%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: premium-sheen 1.8s ease-in-out infinite;
+}
+@keyframes premium-sheen { to { transform: translateX(100%); } }
+
+/* Tiles in the gallery: no shadow at rest. A tile is `contain: strict`, which
+   clips anything drawn outside it, so a resting shadow was never seen, yet
+   every tile still had a blurred one worked out as it scrolled on screen:
+   hundreds of them in a fast scroll, on a phone. The hairline is the tile's
+   own inset edge (style.css, .cell::before). A deeper lift when picked. */
+.cell { box-shadow: none; }
+.cell:hover { box-shadow: 0 0 0 1px var(--tile-ring), var(--tile-lift); }
+/* No lift for a tile that only slid under the pointer during a scroll
+   (style.css, .grid.no-hover). */
+.grid.no-hover .cell:not(.selected):hover { box-shadow: none; }
+.cell.selected { box-shadow: 0 0 0 2px var(--accent), 0 8px 22px -4px color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* Toasts carry the same layered lift as a dialog. */
+.toast { background: var(--sheen), var(--surface); border-color: var(--panel-edge); box-shadow: var(--shadow-md), var(--hi); border-radius: 14px; }
+
+/* Keyboard keys look like keys. */
+kbd, .search-kbd, .shortcuts dt {
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--text) 12%, transparent), var(--shadow-xs);
+}
+
+/* Scroll bars: thin, rounded, and out of sight until they are wanted. Every
+   scrolling box keeps its bar clear until it scrolls (scrollbars.js marks it
+   `bars-on` while it moves and for a moment after); a smaller pane shows it
+   under the pointer too, so it can be found and dragged. The page and the
+   gallery show it only while they move: the pointer is always over them, and
+   the gallery has the date rail for jumping. Chrome, Edge, Firefox and newer
+   Safari follow scrollbar-color; an older Safari the -webkit- rules. */
+@supports (scrollbar-color: auto) {
+  :where(*), html { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  :where(:not(html, body, .scroller)):hover, :where(.bars-on), html.bars-on {
+    scrollbar-color: color-mix(in srgb, var(--text) 26%, transparent) transparent;
+  }
+}
+::-webkit-scrollbar-thumb {
+  background: transparent;
+  border: 3px solid transparent; background-clip: padding-box;
+}
+:not(html, body, .scroller):hover::-webkit-scrollbar-thumb, .bars-on::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--text) 22%, transparent); background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text) 36%, transparent); background-clip: padding-box; }
+
+/* The console's page background: the same faint light from the top corner,
+   now from both sides. */
+body.admin {
+  background:
+    radial-gradient(ellipse 60% 40% at 100% 0, color-mix(in srgb, var(--accent-2) 6%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 35% at 0 0, color-mix(in srgb, var(--accent) 5%, transparent), transparent 70%),
+    var(--glow), var(--bg);
+  background-attachment: fixed;
+}
+
+/* Tamil keeps its natural spacing wherever the finish above tightened Latin. */
+:lang(ta) .btn { letter-spacing: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .icon-btn, .admin .card, .overview-shortcuts button { transition: none; }
+  .admin .card:hover { transform: none; }
+  .scan-bar i::after { animation: none; display: none; }
+}
+
+/* A 390-point iPhone: the console's bar held the name, Family app and five
+   round buttons in 2 px less than it had, and the sign-out button was cut by
+   the edge of the screen. The round buttons give up 4 px each. */
+@media (max-width: 430px) {
+  .admin-bar-actions .icon-btn { width: 32px; }
+}
+
+/* ==========================================================================
+   The photo editor and the AI Playground keep their own warm palettes; their
+   buttons sit flat like every other, with the focus ring in their own accent. The Playground appends its
+   sheet after this one, so these rules carry one more selector than its own.
+   ========================================================================== */
+.photo-editor button, .photo-editor select {
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s;
+}
+.photo-editor button:focus-visible, .photo-editor select:focus-visible, .photo-editor input:focus-visible {
+  outline: none; box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--pe-accent) 28%, transparent);
+}
+.photo-editor select {
+  -webkit-appearance: none; appearance: none; padding-right: 28px;
+  background-image: var(--chevron); background-repeat: no-repeat; background-position: right 8px center; background-size: 16px;
+}
+body #ai-playground button, body #ai-playground select {
+  box-shadow: none;
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s;
+}
+body #ai-playground button:hover:enabled { box-shadow: none; }
+body #ai-playground .btn.primary { background-image: none; box-shadow: none; }
+body #ai-playground button:active:enabled { transform: translateY(1px); }
+body #ai-playground :focus-visible { outline: none; box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--ap-accent) 30%, transparent); }
+body #ai-playground select {
+  -webkit-appearance: none; appearance: none; padding-right: 28px;
+  background-image: var(--chevron); background-repeat: no-repeat; background-position: right 8px center; background-size: 16px;
+}
+body #ai-playground .ap-card { box-shadow: 0 1px 1px color-mix(in srgb, var(--ap-text) 4%, transparent), inset 0 1px 0 var(--ap-shadow-inner); }
+body #ai-playground .ap-card:hover { box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--ap-text) 30%, transparent); transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .photo-editor button, body #ai-playground button, body #ai-playground .ap-card { transition: none; }
+  body #ai-playground .ap-card:hover, body #ai-playground button:active:enabled { transform: none; }
+}
+
+/* ==========================================================================
+   Password dialogs: delete, erase, replace and turn files, the People
+   screen's temporary password and PIN, and the lock screen. One quiet field,
+   the same in both apps: a label above, a plain 44px box with a plain Show
+   link inside it, a thin ring on focus, and a wrong password said in red
+   under it. The console's own `.field` is compact for its settings rows, so
+   these carry `.modal-card` to win over it (tests/password_prompt_ui.mjs).
+
+   Safari sizes a text box from its own appearance and line height, not from
+   `height` alone, and draws password dots larger than Chrome does: the
+   appearance is switched off, the line height and box sizing are set, and
+   the dots get no extra spacing. 16px text, or Safari on an iPhone zooms the
+   page in when the box is tapped.
+   ========================================================================== */
+.modal-card .field {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.modal-card .field > span {
+  font-size: 13px; font-weight: 560; letter-spacing: 0; text-transform: none;
+  color: var(--text);
+}
+.modal-card .field .input, .lock-card .lock-secret {
+  -webkit-appearance: none; appearance: none; box-sizing: border-box;
+  width: 100%; height: 44px; min-height: 44px; margin: 0;
+  padding: 0 12px; font-size: 16px; line-height: 20px; letter-spacing: normal;
+  border-radius: 10px; border: 1px solid var(--border);
+  background: var(--field); color: var(--text); box-shadow: none;
+}
+.modal-card .field .input:hover, .lock-card .lock-secret:hover {
+  border-color: color-mix(in srgb, var(--text) 28%, var(--border));
+}
+.modal-card .field .input:focus, .modal-card .field .input:focus-visible,
+.lock-card .lock-secret:focus {
+  outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.modal-card .gate-secret, .lock-card .gate-secret { align-items: center; }
+.modal-card .gate-secret input, .lock-card .gate-secret input { padding-right: 64px; }
+.lock-card .gate-secret input { padding-left: 64px; }
+.modal-card .gate-reveal, .lock-card .gate-reveal {
+  right: 4px; height: 36px; padding: 0 10px; border-radius: 7px;
+  font-size: 13px; font-weight: 560; color: var(--accent); background: none;
+}
+.modal-card .gate-reveal:hover, .lock-card .gate-reveal:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent);
+}
+.modal-card .gate-reveal:focus-visible, .lock-card .gate-reveal:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px var(--accent);
+}
+.lock-card .gate-secret-wrap { width: 100%; }
+.modal-card .gate-error:not([hidden]) {
+  margin: -4px 0 0; padding: 0; border: 0; background: none;
+  font-size: 13px; font-weight: 500; line-height: 1.4; color: var(--danger);
+}
+.modal-card .field:has(+ .gate-error:not([hidden])) .input {
+  border-color: var(--danger);
+}
+.modal-card .field:has(+ .gate-error:not([hidden])) .input:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+/* ==========================================================================
+   The modern pass: one scale, frosted glass, skeleton colours and gentle
+   motion. (The photograph that grows out of its tile is placed in style.css.)
+   ========================================================================== */
+
+:root {
+  /* Glass for what floats over the photographs: the page's surface, thinned,
+     with the photographs behind it blurred and a little more saturated. */
+  --frost: color-mix(in srgb, var(--surface) 74%, transparent);
+  --frost-edge: color-mix(in srgb, var(--text) 10%, transparent);
+  --frost-blur: blur(22px) saturate(1.7);
+  /* A tile still waiting for its photograph: its own colour, lit softly from
+     the top corner, so the first load reads as a mosaic of the right
+     colours with some depth rather than flat swatches. */
+  --tile-skin: linear-gradient(135deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .06));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --frost: color-mix(in srgb, var(--surface) 68%, transparent);
+    --frost-edge: rgba(255, 244, 230, .09);
+    --tile-skin: linear-gradient(135deg, rgba(255, 244, 230, .08), rgba(255, 244, 230, 0) 55%, rgba(0, 0, 0, .14));
+  }
+}
+:root[data-theme="dark"] {
+  --frost: color-mix(in srgb, var(--surface) 68%, transparent);
+  --frost-edge: rgba(255, 244, 230, .09);
+  --tile-skin: linear-gradient(135deg, rgba(255, 244, 230, .08), rgba(255, 244, 230, 0) 55%, rgba(0, 0, 0, .14));
+}
+
+/* One scale ------------------------------------------------------------- */
+
+/* Every floating thing (menus, popovers, toasts) has the same corners and
+   the same inside; every card the same corners; every dialog the same. The
+   rows inside a menu are rounded by the menu's radius less its padding, so
+   the two curves run parallel (style.css, geometry). */
+.suggestions, .profile-menu-list, .segmented.view-menu-list, .bar-menu-list,
+.viewer-tools-more, .jump-pop, .slide-pop, .toast {
+  border-radius: var(--r-lg);
+}
+.suggestions, .profile-menu-list, .segmented.view-menu-list, .bar-menu-list,
+.viewer-tools-more, .palette-list {
+  padding: var(--sp-1h);
+}
+.profile-menu-list, .segmented.view-menu-list, .bar-menu-list, .viewer-tools-more {
+  top: calc(100% + var(--sp-2)); gap: var(--sp-0h);
+}
+.suggestions { top: calc(100% + var(--sp-1h)); }
+.suggestions li, .profile-menu-list > button, .segmented.view-menu-list button,
+.bar-menu-list .icon-btn, .viewer-tools-more .icon-btn, .palette-item, .jump-years button {
+  border-radius: var(--r-md);
+}
+.library-card, .memories-banner, .memory-card, .pending-upload, .audio-hero,
+.admin .block, .admin .card {
+  border-radius: var(--r-lg);
+}
+.modal-card, .sheet-card, .gate-card, .lock-card, .palette-card {
+  border-radius: var(--r-xl);
+}
+.segmented { border-radius: var(--r-md); }
+.segmented button { border-radius: calc(var(--r-md) - var(--sp-0h)); }
+.chip, .pill { border-radius: var(--r-pill); }
+.cell, .skeleton i { border-radius: var(--r-sm); }
+
+/* Frosted glass --------------------------------------------------------- */
+
+/* The menus and popovers, and the side pane where it slides over the
+   photographs (a phone, a tablet, a narrow window). Where the pane sits
+   beside the photographs, nothing passes behind it and it stays solid. The
+   bars along the top stay solid everywhere: Safari on the iPhone blurs the
+   top of the screen under a see-through one (tests/test_solid_top_bars.py).
+   A browser without the blur keeps the solid surfaces, and so does anyone
+   who has asked their device for less transparency. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .suggestions, .profile-menu-list, .segmented.view-menu-list, .bar-menu-list, .jump-pop {
+    background: var(--frost);
+    border-color: var(--frost-edge);
+    -webkit-backdrop-filter: var(--frost-blur); backdrop-filter: var(--frost-blur);
+  }
+  /* The viewer's own menu, over the photograph: dark glass in either look. */
+  .viewer-tools-more {
+    background: rgba(30, 27, 25, .7);
+    -webkit-backdrop-filter: var(--frost-blur); backdrop-filter: var(--frost-blur);
+  }
+  @media (max-width: 900px) {
+    /* Thicker glass than a menu's: the pane is full of text, and it should
+       read as a sheet over the photographs, not a window onto them. */
+    .sidebar {
+      background: color-mix(in srgb, var(--bg-elev) 86%, transparent);
+      -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6);
+    }
+    /* The pane does the blurring now; the dimming behind it only dims. */
+    .shell.mobile-open::after { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .suggestions, .profile-menu-list, .segmented.view-menu-list, .bar-menu-list, .jump-pop, .sidebar {
+    background: var(--surface);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  .viewer-tools-more { background: #1e1b19; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Skeleton tiles -------------------------------------------------------- */
+
+/* A tile shows its photograph's colour until the photograph arrives
+   (grid-base.js, paintCell). The tiles drawn while the gallery first loads
+   (style.css, .skeleton) are lit softly as well; the gallery's own tiles are
+   not, since a gradient under every photograph is paint a scroll pays for on
+   every tile, long after the photograph has covered it. */
+.skeleton i { background-image: var(--tile-skin); }
+
+/* Gentle motion --------------------------------------------------------- */
+
+/* Short, soft, and only for anyone who has not asked for less motion: the
+   menus open from the button that opened them, toasts sink away, a tick
+   grows into its box, the side pane's rows answer a press. */
+@media (prefers-reduced-motion: no-preference) {
+  .profile-menu-list.open, .segmented.view-menu-list.open, .bar-menu-list.open,
+  .viewer-tools-more.open {
+    transform-origin: top right;
+    animation: float-in var(--dur-2) var(--ease-out);
+  }
+  .suggestions:not([hidden]) { transform-origin: top center; animation: float-in var(--dur-2) var(--ease-out); }
+  .jump-pop { transform-origin: bottom right; animation: float-in var(--dur-2) var(--ease-out); }
+  .toast { transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out); }
+  .toast.leaving { transform: translateY(8px) scale(.98); }
+  :where(input[type=checkbox]:not(.photo-editor *, #ai-playground *, #creative-studio *)) {
+    transition: background-color var(--dur-1) var(--ease), border-color var(--dur-1) var(--ease),
+                background-size var(--dur-2) var(--ease-spring), box-shadow var(--dur-1) var(--ease);
+  }
+  :where(input[type=checkbox]:not(.photo-editor *, #ai-playground *, #creative-studio *)):not(:checked):not(:indeterminate) {
+    background-size: 4px 4px;
+  }
+  .side-item, .album-card, .trip-card { transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease); }
+  .side-item:active, .album-card:active, .trip-card:active { transform: scale(.98); }
+  .viewer.grown .viewer-top, .viewer.grown .viewer-nav, .viewer.grown .filmstrip {
+    animation: chrome-in var(--dur-2) var(--ease-out);
+  }
+  .skeleton i::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .14) 50%, transparent 70%);
+    background-size: 220% 100%;
+    animation: skeleton-light 1.6s ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+}
+@keyframes float-in { from { opacity: 0; transform: translateY(-4px) scale(.97); } }
+@keyframes chrome-in { from { opacity: 0; } }
+@keyframes skeleton-light { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+
+/* And none at all for anyone who asked for less: the entrances the earlier
+   passes added are switched off here too, in one place. */
+@media (prefers-reduced-motion: reduce) {
+  .viewer, .palette, .palette-card, .modal-card, .sheet-card, .gate-card, .lock-card,
+  .slide-pop, .toast, .scroller, .panel.active, .jump-pop, .suggestions,
+  .profile-menu-list, .segmented.view-menu-list, .bar-menu-list, .viewer-tools-more {
+    animation: none;
+  }
+  .toast, .side-item, .album-card, .trip-card { transition: none; }
+}
+
+/* Tamil labels ---------------------------------------------------------- */
+
+/* Tamil has no capitals. The small, spaced-out capitals that head a group in
+   English ("PEOPLE", "ADD PHOTOS", the console's section names, table
+   headings) came out in Tamil as 9-10 px letters pulled apart, which splits
+   the vowel signs from their consonants. In Tamil they are a readable size
+   and set solid. */
+:lang(ta) :is(.side-title, .bar-menu-head, .tab-group-label, .admin-eyebrow, .console-tag,
+  .gate-face, .shortcut-group, .viewer-info-head h3, .similar h4, .album-modal-list-wrap h4,
+  .fd-steps li, .ar-defaults-label, .ar-health-kicker, .pf-level, .tag, th, .field > span,
+  .suggestions .kind, .admin-groups button) {
+  letter-spacing: 0;
+  text-transform: none;
+}
+:lang(ta) :is(.side-title, .tab-group-label, .admin-eyebrow, .console-tag, .tag,
+  .ar-defaults-label, .ar-health-kicker, th, .field > span) {
+  font-size: 12px;
+}
+:lang(ta) :is(.bar-menu-head, .gate-face, .pf-level) { font-size: 12.5px; }
+
+/* Interaction finish: the same focus and disabled language in both apps.
+   Inset rings remain visible inside scrolling navigation and menu edges. */
+:is(.side-item, .admin-tabs button, .admin-groups button,
+    .profile-menu-list > button, .bar-menu-list .icon-btn,
+    .segmented button, .palette-item):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-weak);
+}
+:is(.btn, .icon-btn)[aria-busy="true"] { cursor: progress; }
+:is(.btn, .icon-btn):disabled { opacity: .45; }
+
+/* Supporting copy should stay readable rather than disappear into a card. */
+.library-meta, .scan-text, .card-sub,
+.admin .block .hint, .profile-menu-head > span:not(.avatar) {
+  color: var(--text-2);
+}
+.suggestions .kind, .bar-menu-head { color: var(--text-2); }
+
+/* A focused thumbnail exposes the same affordance as a hovered one. */
+.cell:focus-visible .pick, .cell:focus-within .pick { display: grid; }
+.cell:focus-visible .kind, .cell:focus-within .kind { transform: translateX(24px); }

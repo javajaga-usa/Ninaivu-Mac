@@ -1,0 +1,758 @@
+name: Release installers
+
+# On a version tag: Ninaivu for three computers, attached to the
+# GitHub release — Windows x64 (a zip: Ninaivu.exe, app\ and logs\), macOS on
+# Apple silicon (a zip: the Ninaivu folder with Ninaivu.app) and Linux x64 (a
+# .deb installer). Windows and Mac are portable folders. Each
+# carries its own Python and every package, and ships Ninaivu as bytecode,
+# not source.
+#
+# Signing is real only when the secrets exist. Without them every job still
+# builds, but unsigned, and the release notes say so — a fork can test the
+# whole path without a certificate. The secrets:
+#
+#   WINDOWS_SIGN_PFX_BASE64, WINDOWS_SIGN_PFX_PASSWORD   a code-signing certificate
+#   MAC_SIGN_P12_BASE64, MAC_SIGN_P12_PASSWORD           a Developer ID Application certificate
+#   MAC_NOTARY_APPLE_ID, MAC_NOTARY_PASSWORD             the Apple ID and an app-specific password
+#   MAC_SIGN_IDENTITY, MAC_NOTARY_TEAM_ID                optional: read from the certificate
+#
+# docs/development/signing-releases.md says how to make each one.
+
+# A tag push is the usual way. "Run workflow" on main builds the same
+# installers and publishes them as the release for the version in
+# ninaivu/__init__.py, making that tag at the commit it ran on — for the
+# times a tag cannot be pushed from where the release is being made.
+#
+# Before anything is built for a release, the first job checks that it may be
+# one (v1.0.0 went out from a commit whose Windows tests had failed, and
+# v1.0.1 while its tests were still running; a second "Run workflow" replaced
+# the assets of a release already out):
+#   - "Run workflow" only from main;
+#   - a tag is v + __version__;
+#   - no release of that version exists yet, and for "Run workflow" no tag;
+#   - "Tests & Linting" passed on this very commit (waited for while it runs).
+#
+# A pull request that changes the builds, this workflow, the guide's builder
+# or how a library is brought across to a newer version builds every one of
+# them too, unsigned, and stops there: the job that publishes runs only for a
+# tag or "Run workflow". A broken build shows up on the pull request, not on
+# the day of a release. Each build is then used as a household would
+# (tools/check_portable.py): unpacked, started for the first time on a
+# library, the first administrator made, photographs, an iPhone photo and a
+# video indexed, the Control Panel drawn, ONNX Runtime installed from Extras
+# and an AI model downloaded and run, and the build's one starter opened as a
+# double-click opens it (Ninaivu.exe, Ninaivu.app, the Linux folder's
+# ninaivu): the Control Panel with its tray icon, Ninaivu started and
+# serving; and two copies of it paired as Mugil's
+# two computers, every original checked where the Secondary keeps it. The
+# "pair-across" jobs do that between two systems (Mac and Linux, Windows and
+# Linux, Mac and Windows) over Tailscale, when its secrets are set
+# (docs/development/portable-checks.md). The Linux and Mac builds are then updated to, as a
+# household would: a library made by the latest release is brought into the
+# new build, opened, and given back (tools/check_bring_across.py).
+#
+# What each build bundles is the set in requirements/constraints-tested.txt
+# (the one tests.yml runs with), and each build lists what it took, with
+# hashes, in a *-packages.txt that goes out with the release. The build tools
+# are pinned in requirements/build-tools.txt.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "installers/**"
+      - ".github/workflows/release.yml"
+      - "tools/build_guide_pdf.py"
+      - "tools/check_bring_across.py"
+      - "tools/check_portable.py"
+      - "tools/check_deb.py"
+      - "ninaivu/mugil/**"
+      - "ninaivu/api/mugil_api.py"
+      - "ninaivu/media/components.py"
+      - "ninaivu/desktop/**"
+      - "ninaivu/storage/upgrade.py"
+      - "tools/guide_pdf.css"
+      - "requirements/**"
+      - "pyproject.toml"
+  workflow_dispatch:
+
+# Read-only unless a job says otherwise: only the job that publishes may write.
+permissions:
+  contents: read
+
+# One release at a time, and never cancelled part way: two "Run workflow"s of
+# the same version (or a re-run after a failure between making the draft and
+# publishing it) would otherwise both pass the gate and write their installers
+# into the same draft, one run's checksums beside the other's files. A pull
+# request's check builds are grouped by their own ref and do not wait for it.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('release-pr-{0}', github.ref) || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: May this be released?
+    # Where each job runs: GitHub's runners unless a repository variable
+    # names a runner at home (tests.yml says why). Windows and Linux x64 stay
+    # on GitHub's: the Mac mini can run neither.
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      publish_to: ${{ steps.check.outputs.publish_to }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name != 'pull_request'
+      - name: Check the version, the branch, what exists and the tests
+        id: check
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO || 'javajaga-usa/Ninaivu-releases' }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          api() { curl -sS -o "$RUNNER_TEMP/api.json" -w '%{http_code}' \
+                    -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+                    "https://api.github.com/repos/$GITHUB_REPOSITORY/$1"; }
+          version=$(sed -nE 's/^__version__ *= *"([^"]+)".*/\1/p' ninaivu/__init__.py)
+          [ -n "$version" ] || { echo "::error::no __version__ in ninaivu/__init__.py"; exit 1; }
+          printf '%s\n' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::__version__ is not a release version: $version"; exit 1; }
+          for pyproject in extensions/*/pyproject.toml; do
+            [ -f "$pyproject" ] || continue
+            grep -qE "^version = \"$version\"$" "$pyproject" || { echo "::error::$pyproject does not match the release version $version"; exit 1; }
+          done
+          grep -qE "^## ${version} — " docs/CHANGELOG.md || { echo "::error::docs/CHANGELOG.md does not contain a section for $version"; exit 1; }
+          # The newest section is this version's: the release notes are its
+          # section, so anything above it (an "Unreleased" one) would ship
+          # without being said.
+          newest=$(grep -m1 -E '^## ' docs/CHANGELOG.md || true)
+          case "$newest" in "## ${version} — "*) ;; *)
+            echo "::error::the newest section of docs/CHANGELOG.md is '$newest', not $version; fold it into the $version section"; exit 1;; esac
+          tag="v$version"
+          if [ "$EVENT" = workflow_dispatch ]; then
+            [ "$REF" = refs/heads/main ] || { echo "::error::Run workflow only from main, not $REF"; exit 1; }
+            code=$(api "git/ref/tags/$tag")
+            [ "$code" = 404 ] || { echo "::error::the tag $tag exists already (HTTP $code); raise __version__ for a new release"; exit 1; }
+          elif [ "$REF_TYPE" = tag ]; then
+            [ "$REF_NAME" = "$tag" ] || { echo "::error::the tag $REF_NAME is not v + __version__ ($tag)"; exit 1; }
+            # A tag pushed on a commit that main does not have would release
+            # what was never on main (its tests ran somewhere else, if at all).
+            code=$(api "compare/main...$SHA")
+            [ "$code" = 200 ] || { echo "::error::could not compare $SHA with main (HTTP $code)"; exit 1; }
+            where=$(jq -r '.status' "$RUNNER_TEMP/api.json")
+            case "$where" in identical|behind) ;; *) echo "::error::the tag $tag is on a commit that is not on main ($where)"; exit 1;; esac
+          else
+            echo "::error::a release is made from a tag or from Run workflow"; exit 1
+          fi
+          code=$(api "releases/tags/$tag")
+          [ "$code" = 404 ] || { echo "::error::a release for $tag exists already (HTTP $code); its installers are not replaced"; exit 1; }
+
+          # Where the release goes. The source repository is private, so the
+          # downloads go to a public one (RELEASES_REPO) with a token that may
+          # write there (RELEASES_TOKEN); without the token, as in a fork,
+          # they go to this repository as before.
+          if [ -n "$RELEASES_TOKEN" ]; then
+            publish_to=$RELEASES_REPO
+            pub() { curl -sS -o "$RUNNER_TEMP/pub.json" -w '%{http_code}' \
+                      -H "Authorization: Bearer $RELEASES_TOKEN" -H "Accept: application/vnd.github+json" \
+                      "https://api.github.com/repos/$publish_to/$1"; }
+            code=$(pub "")
+            [ "$code" = 200 ] || { echo "::error::RELEASES_TOKEN cannot read $publish_to (HTTP $code)"; exit 1; }
+            [ "$(jq -r .permissions.push "$RUNNER_TEMP/pub.json")" = true ] || { echo "::error::RELEASES_TOKEN may not write to $publish_to"; exit 1; }
+            [ "$(jq -r .private "$RUNNER_TEMP/pub.json")" = false ] || { echo "::error::$publish_to is private: nobody could download from it"; exit 1; }
+            code=$(pub "releases/tags/$tag")
+            [ "$code" = 404 ] || { echo "::error::a release for $tag exists already in $publish_to (HTTP $code); its installers are not replaced"; exit 1; }
+            code=$(pub "git/ref/tags/$tag")
+            [ "$code" = 404 ] || { echo "::error::the tag $tag exists already in $publish_to (HTTP $code)"; exit 1; }
+          else
+            publish_to=$GITHUB_REPOSITORY
+          fi
+          echo "the release goes to $publish_to"
+
+          # Newer than the latest release there: never a version that goes
+          # backwards, which an update would refuse or, worse, take.
+          if [ -n "$RELEASES_TOKEN" ]; then code=$(pub "releases/latest"); file="$RUNNER_TEMP/pub.json"
+          else code=$(api "releases/latest"); file="$RUNNER_TEMP/api.json"; fi
+          if [ "$code" = 200 ]; then
+            latest=$(jq -r '.tag_name' "$file"); latest=${latest#v}
+            highest=$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -n 1)
+            if [ "$latest" = "$version" ] || [ "$highest" != "$version" ]; then
+              echo "::error::$version is not newer than the latest release, $latest"; exit 1
+            fi
+            echo "the latest release is $latest"
+          elif [ "$code" != 404 ]; then
+            echo "::error::could not read the latest release of $publish_to (HTTP $code)"; exit 1
+          fi
+
+          # The tests, on this commit. Waited for while they run, up to 140
+          # minutes: the Apple silicon job may take 130 (tests.yml).
+          for attempt in $(seq 1 140); do
+            code=$(api "actions/workflows/tests.yml/runs?head_sha=$SHA&per_page=100")
+            [ "$code" = 200 ] || { echo "::error::could not read the test runs (HTTP $code)"; exit 1; }
+            # Only runs of this very commit (a push, or Run workflow on main):
+            # a pull request's run tested the merge of it with its base,
+            # which is a different commit.
+            # A run that finished counts, whatever it ended as: the Windows test
+            # job is not a condition (5.0), so a run it failed can still be a
+            # good run. The jobs below say which job failed, and Windows is the
+            # only one allowed to.
+            passed=$(jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and .status == "completed" and (.conclusion == "success" or .conclusion == "failure"))] | length' "$RUNNER_TEMP/api.json")
+            running=$(jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and .status != "completed")] | length' "$RUNNER_TEMP/api.json")
+            if [ "$passed" -gt 0 ]; then
+              run=$(jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and .status == "completed" and (.conclusion == "success" or .conclusion == "failure"))] | max_by(.run_number) | .id' "$RUNNER_TEMP/api.json")
+              echo "Tests & Linting passed on $SHA (run $run)"; break
+            fi
+            if [ "$running" -eq 0 ]; then
+              echo "::error::Tests & Linting has not passed on $SHA; push it to main (or re-run the failed jobs) and try again"
+              exit 1
+            fi
+            echo "Tests & Linting is still running on $SHA; waiting ($attempt)"
+            sleep 60
+          done
+          [ "$passed" -gt 0 ] || { echo "::error::Tests & Linting did not finish on $SHA in time"; exit 1; }
+
+          # And it tested the three computers the downloads are for. A run can
+          # pass without Windows (WINDOWS_TESTS=weekly leaves it out of pushes),
+          # and a passing run that never ran a system says nothing about it.
+          code=$(api "actions/runs/$run/jobs?per_page=100")
+          [ "$code" = 200 ] || { echo "::error::could not read the jobs of run $run (HTTP $code)"; exit 1; }
+          # The Windows test job is not a condition (5.0): the Windows download is built and opened below.
+          bad=$(jq -r '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped" and (.name | startswith("Tests · windows") | not)) | .name] | join(", ")' "$RUNNER_TEMP/api.json")
+          [ -z "$bad" ] || { echo "::error::in run $run these did not pass: $bad"; exit 1; }
+          for wanted in "Tests · ubuntu-latest · Python 3.14" \
+                        "Full tier · Apple silicon" "Basic tier" "Lint"; do
+            found=$(jq --arg w "$wanted" '[.jobs[] | select((.name | startswith($w)) and .conclusion == "success")] | length' "$RUNNER_TEMP/api.json")
+            [ "$found" -gt 0 ] || { echo "::error::run $run has no passing '$wanted' job; run Tests & Linting on main with Run workflow, which includes every system, and try again"; exit 1; }
+          done
+          echo "Linux and the Apple-silicon Mac tests passed in run $run"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish_to=$publish_to" >> "$GITHUB_OUTPUT"
+          echo "releasing $version"
+
+  windows:
+    name: Windows x64, portable
+    needs: gate
+    runs-on: windows-2022
+    timeout-minutes: 100
+    # A step's own `env` is not visible to its `if`; whether each secret is
+    # there has to be known at job level, or signing is skipped every time.
+    env:
+      HAS_PFX: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 != '' && github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Build tools
+        run: python -m pip install -c requirements/build-tools.txt pip wheel
+
+      - name: Import the signing certificate
+        if: env.HAS_PFX == 'true'
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP "sign.pfx"
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX))
+          $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password (ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force)
+          Remove-Item $path
+          "NINAIVU_SIGN_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+
+      # The private Python with the packages installed into it, and the zip
+      # made from it in this same job.
+      - name: Assemble
+        shell: pwsh
+        run: '& installers\windows\build.ps1'
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          & installers\windows\build-portable.ps1 -Sign:([bool]$env:NINAIVU_SIGN_THUMBPRINT)
+      - name: Use the zip as a household would
+        shell: bash
+        run: python tools/check_portable.py check installers/windows/build/portable/*.zip --work "$RUNNER_TEMP/check"
+      - name: Two copies of it, paired
+        shell: bash
+        run: python tools/check_portable.py pair installers/windows/build/portable/*.zip --work "$RUNNER_TEMP/pair"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            installers/windows/build/portable/*.zip
+            installers/windows/build/portable/*-packages.txt
+
+  macos:
+    name: macOS Apple silicon, portable
+    needs: gate
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
+    timeout-minutes: 100
+    env:
+      HAS_P12: ${{ secrets.MAC_SIGN_P12_BASE64 != '' && github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The macOS 15 runners cannot resolve their own host name: every
+      # getaddrinfo(gethostname()) waits out an mDNS timeout (tests.yml).
+      - name: Let the runner resolve its own name
+        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
+        run: |
+          name=$(hostname)
+          echo "127.0.0.1 ${name} ${name%%.*} ${name%%.*}.local" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache || true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      # The certificate's own name and team are read from it when
+      # MAC_SIGN_IDENTITY and MAC_NOTARY_TEAM_ID are not set. Signed but not
+      # notarised (no Apple ID or app-specific password) is said as a warning
+      # and in the release notes, not a failed release: a Mac still asks
+      # before opening an app that is not notarised.
+      - name: Import the signing certificate
+        if: env.HAS_P12 == 'true'
+        env:
+          SIGN_IDENTITY: ${{ secrets.MAC_SIGN_IDENTITY }}
+          P12: ${{ secrets.MAC_SIGN_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MAC_SIGN_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+          TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+          APP_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/build.keychain-db"
+          security create-keychain -p "" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "" "$keychain"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+          security import "$RUNNER_TEMP/sign.p12" -P "$P12_PASSWORD" -A -f pkcs12 -k "$keychain" \
+            || { rm -f "$RUNNER_TEMP/sign.p12"; echo "::error::MAC_SIGN_P12_BASE64 could not be read with MAC_SIGN_P12_PASSWORD (is it the base64 of the .p12, and its export password?)"; exit 1; }
+          rm "$RUNNER_TEMP/sign.p12"
+          # Apple's intermediate for Developer ID certificates from 2021 on:
+          # without it in reach the certificate is not "valid" to codesign.
+          curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$RUNNER_TEMP/DeveloperIDG2CA.cer" \
+            https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$keychain" || true
+          # Without this, codesign stops with errSecInternalComponent.
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "" "$keychain" >/dev/null
+          security list-keychain -d user -s "$keychain" login.keychain-db
+          found=$(security find-identity -v -p codesigning "$keychain" \
+                    | sed -nE 's/.*"(Developer ID Application: .*)"$/\1/p' | head -n 1)
+          if [ -z "${SIGN_IDENTITY:-}" ]; then
+            SIGN_IDENTITY=$found
+          fi
+          [ -n "$SIGN_IDENTITY" ] || { echo "::error::the certificate in MAC_SIGN_P12_BASE64 is not a Developer ID Application certificate (with its private key)"; exit 1; }
+          security find-identity -v -p codesigning "$keychain" | grep -qF "\"$SIGN_IDENTITY\"" \
+            || { echo "::error::MAC_SIGN_IDENTITY ($SIGN_IDENTITY) is not the certificate in MAC_SIGN_P12_BASE64 (that is: ${found:-none})"; exit 1; }
+          echo "signing as $SIGN_IDENTITY"
+          echo "NINAIVU_MAC_SIGN_IDENTITY=$SIGN_IDENTITY" >> "$GITHUB_ENV"
+          if [ -z "${TEAM_ID:-}" ]; then
+            TEAM_ID=$(printf '%s' "$SIGN_IDENTITY" | sed -nE 's/.*\(([A-Z0-9]{10})\)$/\1/p')
+          fi
+          if [ -n "${APPLE_ID:-}" ] && [ -n "${APP_PASSWORD:-}" ] && [ -n "$TEAM_ID" ]; then
+            xcrun notarytool store-credentials ninaivu --apple-id "$APPLE_ID" --team-id "$TEAM_ID" \
+              --password "$APP_PASSWORD" --keychain "$keychain" \
+              || { echo "::error::Apple did not accept MAC_NOTARY_APPLE_ID with MAC_NOTARY_PASSWORD for team $TEAM_ID (the password is an app-specific one, from account.apple.com)"; exit 1; }
+            echo "NINAIVU_NOTARY_PROFILE=ninaivu" >> "$GITHUB_ENV"
+            echo "NINAIVU_NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          else
+            echo "::warning::the Mac app is signed but not notarised: set MAC_NOTARY_APPLE_ID and MAC_NOTARY_PASSWORD"
+          fi
+
+      - name: Build
+        run: bash installers/macos/build.sh
+      # The family app in a Mac window with its own photo store
+      # (docs/mac-viewer.md): its own small zip beside the server's.
+      - name: Build Ninaivu Viewer
+        run: bash installers/macos/viewer/build.sh
+      - name: Use the zip as a household would
+        run: python tools/check_portable.py check installers/macos/build/Ninaivu-*-macos-arm64-portable.zip --work "$RUNNER_TEMP/check"
+      - name: Two copies of it, paired
+        run: python tools/check_portable.py pair installers/macos/build/Ninaivu-*-macos-arm64-portable.zip --work "$RUNNER_TEMP/pair"
+
+      # What a household does to update: the latest release's download
+      # unpacked beside this one, its library brought across, opened, and
+      # given back (tools/check_bring_across.py). Checked against the
+      # release's own SHA256SUMS.txt first.
+      - name: Bring a library from the latest release into this build, and back
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO || 'javajaga-usa/Ninaivu-releases' }}
+        run: |
+          set -euo pipefail
+          # The downloads are published in the public releases repository; a
+          # fork, or this one before its first release there, has them here.
+          repo=$RELEASES_REPO
+          tag=$(gh release view --repo "$repo" --json tagName -q .tagName 2>/dev/null || true)
+          if [ -z "$tag" ]; then
+            repo=$GITHUB_REPOSITORY
+            tag=$(gh release view --repo "$repo" --json tagName -q .tagName)
+          fi
+          echo "the latest release: $tag, in $repo"
+          asset="Ninaivu-${tag#v}-macos-arm64-portable.zip"
+          older="$RUNNER_TEMP/older"
+          mkdir -p "$older"
+          for attempt in 1 2 3 4 5; do
+            gh release download "$tag" --repo "$repo" --dir "$older" --clobber \
+               --pattern "$asset" --pattern SHA256SUMS.txt && break
+            [ "$attempt" = 5 ] && exit 1
+            sleep 5
+          done
+          (cd "$older" && grep -F "  $asset" SHA256SUMS.txt | shasum -a 256 -c -)
+          python tools/check_bring_across.py "$older/$asset" installers/macos/build/Ninaivu-*-macos-arm64-portable.zip --work "$RUNNER_TEMP/bring-across"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: |
+            installers/macos/build/*.zip
+            installers/macos/build/*-packages.txt
+
+  linux:
+    name: Linux x64, Debian installer
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Build
+        run: |
+          python -m pip install -c requirements/build-tools.txt pip
+          bash installers/linux/build.sh
+          python installers/linux/build-deb.py installers/linux/build/Ninaivu-*-linux-x64-portable.tar.gz
+      # Xvfb, so the Control Panel can be drawn, and the folder's one starter
+      # opened, as on a desktop. Nothing else is installed: what the download
+      # needs, it carries.
+      - name: Use the archive as a household would
+        run: |
+          tools/ci_apt_install.sh xvfb
+          xvfb-run -a python tools/check_portable.py check installers/linux/build/Ninaivu-*-linux-x64-portable.tar.gz --work "$RUNNER_TEMP/check"
+      - name: Install, open as an ordinary user, and remove the Debian package
+        run: sudo "$(command -v python)" tools/check_deb.py installers/linux/build/Ninaivu-*-linux-x64.deb
+      - name: Two copies of it, paired
+        run: python tools/check_portable.py pair installers/linux/build/Ninaivu-*-linux-x64-portable.tar.gz --work "$RUNNER_TEMP/pair"
+
+      # What a household does to update: the latest release's download
+      # unpacked beside this one, its library brought across, opened, and
+      # given back (tools/check_bring_across.py). Checked against the
+      # release's own SHA256SUMS.txt first.
+      - name: Bring a library from the latest release into this build, and back
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_REPO: ${{ vars.RELEASES_REPO || 'javajaga-usa/Ninaivu-releases' }}
+        run: |
+          set -euo pipefail
+          # The downloads are published in the public releases repository; a
+          # fork, or this one before its first release there, has them here.
+          repo=$RELEASES_REPO
+          tag=$(gh release view --repo "$repo" --json tagName -q .tagName 2>/dev/null || true)
+          if [ -z "$tag" ]; then
+            repo=$GITHUB_REPOSITORY
+            tag=$(gh release view --repo "$repo" --json tagName -q .tagName)
+          fi
+          echo "the latest release: $tag, in $repo"
+          asset="Ninaivu-${tag#v}-linux-x64-portable.tar.gz"
+          if ! gh release view "$tag" --repo "$repo" --json assets -q '.assets[].name' | grep -Fxq "$asset"; then
+            echo "::notice::The previous Linux release uses a Debian package; its home-folder library is retained by the package install/remove checks."
+            exit 0
+          fi
+          older="$RUNNER_TEMP/older"
+          mkdir -p "$older"
+          for attempt in 1 2 3 4 5; do
+            gh release download "$tag" --repo "$repo" --dir "$older" --clobber \
+               --pattern "$asset" --pattern SHA256SUMS.txt && break
+            [ "$attempt" = 5 ] && exit 1
+            sleep 5
+          done
+          (cd "$older" && grep -F "  $asset" SHA256SUMS.txt | sha256sum -c -)
+          python tools/check_bring_across.py "$older/$asset" installers/linux/build/Ninaivu-*-linux-x64-portable.tar.gz --work "$RUNNER_TEMP/bring-across"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: |
+            installers/linux/build/*.tar.gz
+            installers/linux/build/*.deb
+            installers/linux/build/*-packages.txt
+
+  # The Linux download on Debian, as a household's Debian desktop has it:
+  # the archive linux built, unpacked and used on Debian 13 (trixie) instead
+  # of the Ubuntu runner it was built on. Debian 12 is not supported or
+  # checked after 4.2. It carries its
+  # own Python, so only what any Debian desktop already has is installed
+  # here: an X server (Xvfb, so the Control Panel can be drawn) and the X,
+  # font and GL libraries a desktop's Tk and OpenCV find there, and FriBiDi,
+  # which every Debian desktop has and Pillow lays out Tamil with
+  # (ninaivu/utils/fribidi.py: the Linux download uses the system's). The Python
+  # here only runs the check; the download uses its own.
+  debian:
+    name: "Linux x64 on Debian ${{ matrix.debian }}"
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: debian:${{ matrix.debian }}
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: ["13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: linux
+          path: download
+      - name: What a Debian desktop already has
+        run: |
+          tools/ci_apt_install.sh python3 ca-certificates procps \
+            xvfb xauth libx11-6 libxext6 libxrender1 libxft2 libxss1 libfontconfig1 \
+            fonts-dejavu-core libgl1 libegl1 libglib2.0-0 libsm6 libice6 libfribidi0
+      - name: Use the archive as a household would
+        run: xvfb-run -a python3 tools/check_portable.py check download/Ninaivu-*-linux-x64-portable.tar.gz --work "$RUNNER_TEMP/check"
+      - name: Install and remove the Debian package
+        run: python3 tools/check_deb.py download/Ninaivu-*-linux-x64.deb
+      - name: Two copies of it, paired
+        run: python3 tools/check_portable.py pair download/Ninaivu-*-linux-x64-portable.tar.gz --work "$RUNNER_TEMP/pair"
+
+  # Mugil's two computers on two different systems: each pair is two jobs
+  # running at once, the Secondary and the Primary, on the runners of their
+  # systems and joined to the household's tailnet as ephemeral, tagged
+  # machines (TS_OAUTH_CLIENT_ID and TS_OAUTH_SECRET, an OAuth client with the
+  # auth_keys scope and tag:ci; docs/development/portable-checks.md). The
+  # Primary finds the Secondary by its tailnet name, pairs with the code it
+  # shows, sends the originals, and the Secondary checks every one byte for
+  # byte. Without the secrets each job says so and passes.
+  pair-across:
+    name: "Two computers: ${{ matrix.pair }}, the ${{ matrix.role }}"
+    needs: [gate, windows, macos, linux]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pair: mac-linux, role: primary, os: macos-15, build: macos, download: "Ninaivu-*-macos-arm64-portable.zip" }
+          - { pair: mac-linux, role: secondary, os: ubuntu-latest, build: linux, download: "Ninaivu-*-linux-x64-portable.tar.gz" }
+          - { pair: windows-linux, role: primary, os: windows-2022, build: windows, download: "Ninaivu-*-windows-x64-portable.zip" }
+          - { pair: windows-linux, role: secondary, os: ubuntu-latest, build: linux, download: "Ninaivu-*-linux-x64-portable.tar.gz" }
+          - { pair: mac-windows, role: primary, os: macos-15, build: macos, download: "Ninaivu-*-macos-arm64-portable.zip" }
+          - { pair: mac-windows, role: secondary, os: windows-2022, build: windows, download: "Ninaivu-*-windows-x64-portable.zip" }
+    env:
+      HAS_TAILNET: ${{ secrets.TS_OAUTH_CLIENT_ID != '' && secrets.TS_OAUTH_SECRET != '' }}
+      SECONDARY: ninaivu-ci-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.pair }}-secondary
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Without the tailnet's secrets
+        if: env.HAS_TAILNET != 'true'
+        run: echo "::notice::TS_OAUTH_CLIENT_ID and TS_OAUTH_SECRET are not set, so ${{ matrix.pair }} is not checked across two computers (docs/development/portable-checks.md)"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.HAS_TAILNET == 'true'
+      # The macOS 15 runners cannot resolve their own host name: every
+      # getaddrinfo(gethostname()) waits out an mDNS timeout (tests.yml).
+      - name: Let the runner resolve its own name
+        if: env.HAS_TAILNET == 'true' && runner.os == 'macOS' && runner.environment == 'github-hosted'
+        run: |
+          name=$(hostname)
+          echo "127.0.0.1 ${name} ${name%%.*} ${name%%.*}.local" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache || true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: env.HAS_TAILNET == 'true'
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.HAS_TAILNET == 'true'
+        with:
+          name: ${{ matrix.build }}
+          path: downloaded
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        if: env.HAS_TAILNET == 'true'
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          hostname: ${{ matrix.role == 'secondary' && env.SECONDARY || format('ninaivu-ci-{0}-{1}-{2}-primary', github.run_id, github.run_attempt, matrix.pair) }}
+      # Windows Firewall would keep the Primary from the Secondary's ports.
+      # The runner is thrown away after this job.
+      - name: Let the Primary in
+        if: env.HAS_TAILNET == 'true' && matrix.role == 'secondary' && runner.os == 'Windows'
+        shell: pwsh
+        run: netsh advfirewall set allprofiles state off
+      - name: The Secondary
+        if: env.HAS_TAILNET == 'true' && matrix.role == 'secondary'
+        run: python tools/check_portable.py secondary downloaded/${{ matrix.download }} --referee-port 8765 --work "$RUNNER_TEMP/pair"
+      - name: The Primary
+        if: env.HAS_TAILNET == 'true' && matrix.role == 'primary'
+        run: |
+          set -euo pipefail
+          # On Windows the action puts the command in Program Files, not on PATH.
+          ts=tailscale
+          command -v tailscale >/dev/null || ts="/c/Program Files/Tailscale/tailscale.exe"
+          # The Secondary's runner may start a few minutes after this one.
+          for attempt in $(seq 1 90); do
+            address=$("$ts" ip -4 "$SECONDARY" 2>/dev/null | head -n 1 || true)
+            [ -n "$address" ] && break
+            sleep 10
+          done
+          [ -n "${address:-}" ] || { echo "::error::$SECONDARY never joined the tailnet"; exit 1; }
+          echo "the Secondary is $SECONDARY at $address"
+          python tools/check_portable.py primary downloaded/${{ matrix.download }} --partner "$address" --referee-port 8765 --work "$RUNNER_TEMP/pair"
+
+  release:
+    name: Attach to the release
+    needs: [gate, windows, macos, linux, debian, pair-across]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+      # For the provenance attestation of the files attached below.
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.gate.outputs.version }}
+      PUBLISH_TO: ${{ needs.gate.outputs.publish_to }}
+      HAS_PFX: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 != '' }}
+      HAS_P12: ${{ secrets.MAC_SIGN_P12_BASE64 != '' }}
+      HAS_NOTARY: ${{ secrets.MAC_SIGN_P12_BASE64 != '' && secrets.MAC_NOTARY_APPLE_ID != '' && secrets.MAC_NOTARY_PASSWORD != '' }}
+    steps:
+      # The guide's pages, its builder and the changelog go out with the installers.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: src
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+      - name: The version being released
+        run: |
+          # Read from ninaivu/__init__.py by the gate, which checked a tag against it.
+          [ -n "$VERSION" ] || { echo "no version"; exit 1; }
+          echo "releasing $VERSION"
+      - name: What was built
+        run: ls -R out
+      # The guides are built here from the pages at this tag, so the PDFs that
+      # go out always say what the pages say — the copies committed under
+      # docs/ are for reading on GitHub and can lag a change to a page.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: The guide, in English and Tamil
+        run: |
+          src/tools/ci_apt_install.sh fonts-noto-core
+          for f in "Noto Sans Tamil" "Noto Serif Tamil" "Noto Serif"; do
+            fc-list | grep -qi "$f" || { echo "no $f: the guides would print boxes or a stand-in face"; exit 1; }
+          done
+          pip install -q -c src/requirements/build-tools.txt markdown playwright pypdf
+          src/tools/ci_apt_install.sh --run python -m playwright install --with-deps chromium
+          python src/tools/build_guide_pdf.py out/Ninaivu-guide.pdf
+          python src/tools/build_guide_pdf.py --lang ta out/Ninaivu-guide-ta.pdf
+          python src/tools/build_guide_pdf.py --lang admin out/Ninaivu-admin-guide.pdf
+      - name: Checksums
+        run: |
+          # By file name alone, as they are on the release page, so that
+          # `sha256sum -c --ignore-missing SHA256SUMS.txt` works in the folder
+          # they were downloaded to.
+          cd out
+          for file in windows/*.zip macos/*.zip linux/*.deb \
+                      windows/*-packages.txt macos/*-packages.txt linux/*-linux-x64-packages.txt; do
+            (cd "$(dirname "$file")" && sha256sum "$(basename "$file")")
+          done > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      # A signed statement that these files were built by this workflow from
+      # this commit, kept with the repository: `gh attestation verify <file>
+      # --owner javajaga-usa` checks a download against it, which a checksum on
+      # the same page as the file cannot. GitHub makes these only for public
+      # repositories on its Free, Pro and Team plans, so while the source is
+      # private there is none and SHA256SUMS.txt is what there is.
+      - name: Build provenance
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            out/windows/*.zip
+            out/macos/*.zip
+            out/linux/*.deb
+            out/SHA256SUMS.txt
+      # The notes say what is in this release (its section of the changelog)
+      # and, honestly, whether the installers are signed: an unsigned one
+      # meets SmartScreen on Windows and Gatekeeper on a Mac, and the person
+      # opening it should know that before they see the warning.
+      - name: Release notes
+        run: |
+          version=$VERSION
+          {
+            echo "Ninaivu $version — your family's photographs, on a computer at home."
+            echo
+            echo "**Windows:** \`Ninaivu-$version-windows-x64-portable.zip\` — open \`Ninaivu.exe\`. **Mac (Apple silicon):** \`Ninaivu-$version-macos-arm64-portable.zip\` — open \`Ninaivu.app\`. **Ninaivu Viewer (Mac, optional):** \`Ninaivu-Viewer-$version-macos-arm64.zip\` — the family app in a Mac window that keeps its pictures on the Mac, for a laptop that reaches Ninaivu over the home network or Tailscale. Extract these portable folders somewhere you can write to. **Linux (x64, Debian/Ubuntu):** \`Ninaivu-$version-linux-x64.deb\` — install with your software installer or \`sudo apt install ./Ninaivu-$version-linux-x64.deb\`, then open Ninaivu from the applications menu. Linux libraries, models, settings and logs stay in \`~/.ninaivu\` through upgrades and removal. Windows and Mac portable updates bring the old library across when opened beside the old folder. Docker and running from source are in the administrator guide."
+            echo "Each one carries its own Python, so the computer needs none, and every package: nothing is downloaded when it runs. The checksums are in \`SHA256SUMS.txt\` (how to check one: the Security page of the docs); each \`*-packages.txt\` lists what that download carries."
+            echo
+            echo "**The guide**, to read or share: \`Ninaivu-guide.pdf\` (English) and \`Ninaivu-guide-ta.pdf\` (தமிழ்). For whoever looks after the technical side: \`Ninaivu-admin-guide.pdf\` (English)."
+            echo
+            if [ "$HAS_PFX" != "true" ]; then
+              echo "> **Ninaivu.exe is not signed.** SmartScreen will say *Windows protected your PC*: choose **More info → Run anyway**."
+              echo
+            fi
+            if [ "$HAS_NOTARY" != "true" ]; then
+              what="not signed or notarised"
+              [ "$HAS_P12" = "true" ] && what="signed but not notarised"
+              echo "> **The Mac app is $what.** macOS will refuse to open it at first: open it once, then go to **System Settings → Privacy & Security** and choose **Open Anyway**."
+              echo
+            fi
+            echo "## What is in $version"
+            awk -v v="$version" '$0 ~ "^## "v" " {on=1; next} on && /^## / {exit} on' src/docs/CHANGELOG.md
+          } > notes.md
+          cat notes.md
+
+      # Made as a draft with every file attached, then published in one step:
+      # with immutable releases turned on, nothing can be added to a release
+      # once it is out, and a release is never out with half its files.
+      #
+      # In the public releases repository the tag is on that repository's own
+      # main (it has none of this one's commits); the tag here, on the commit
+      # it was built from, is made after it.
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          repository: ${{ env.PUBLISH_TO }}
+          token: ${{ env.PUBLISH_TO == github.repository && github.token || secrets.RELEASES_TOKEN }}
+          tag_name: v${{ env.VERSION }}
+          target_commitish: ${{ env.PUBLISH_TO == github.repository && github.sha || '' }}
+          name: Ninaivu v${{ env.VERSION }}
+          body_path: notes.md
+          draft: true
+          fail_on_unmatched_files: true
+          files: |
+            out/windows/*.zip
+            out/macos/*.zip
+            out/linux/*.deb
+            out/windows/*-packages.txt
+            out/macos/*-packages.txt
+            out/linux/*-linux-x64-packages.txt
+            out/SHA256SUMS.txt
+            out/Ninaivu-guide.pdf
+            out/Ninaivu-guide-ta.pdf
+            out/Ninaivu-admin-guide.pdf
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ env.PUBLISH_TO == github.repository && github.token || secrets.RELEASES_TOKEN }}
+        run: gh release edit "v$VERSION" --draft=false --repo "$PUBLISH_TO"
+
+      # The tag in this repository, on the commit the release was built from,
+      # when the release went to the public one: "Run workflow" pushes none,
+      # and the gate looks for it so a version is never released twice.
+      - name: Tag this commit
+        if: env.PUBLISH_TO != github.repository && github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA"

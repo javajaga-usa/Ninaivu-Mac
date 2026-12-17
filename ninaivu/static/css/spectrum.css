@@ -1,0 +1,276 @@
+/* ==========================================================================
+   Spectrum Edition — a private look, made for one machine: jaga's Mac Studio.
+
+   This sheet is loaded last, on the family app and the console only, and only
+   where the page carries data-edition="spectrum" on its <html> element. It is
+   not a general theme: it is the one this household's own Mac Studio wears.
+
+   Everything here is built on the tokens in style.css, so light, dark and the
+   explicit toggle keep working; the Spectrum layer sits on top of them the way
+   premium.css does. Two rules carried over from the sheets below:
+   - the bar at the top of a page stays solid (tests/test_solid_top_bars.py);
+     the Spectrum line under it is a decoration on a solid bar, not a window.
+   - no pure white in the dark look (tests/test_dark_theme.py).
+
+   The spectrum itself is six Apple system hues — pink, orange, yellow, green,
+   blue, purple — used sparingly: the wordmark, the line under the top bar, the
+   primary button, the boot bar, the selected tile's glow, the scrollbar, the
+   text selection. Sparingly is the point; a rainbow everywhere is a rainbow
+   nowhere.
+   ========================================================================== */
+
+html[data-edition="spectrum"] {
+  /* The six hues of the edition. */
+  --spec-pink:   #ff375f;
+  --spec-orange: #ff9f0a;
+  --spec-yellow: #ffd60a;
+  --spec-green:  #30d158;
+  --spec-blue:   #0a84ff;
+  --spec-purple: #bf5af2;
+
+  /* The full band, wide enough to slide: every element that wears it sets
+     background-size: 300% and the slow drift below moves it through the
+     hues. Under prefers-reduced-motion it is a still, fine gradient. */
+  --spectrum: linear-gradient(90deg,
+    var(--spec-pink), var(--spec-orange), var(--spec-yellow),
+    var(--spec-green), var(--spec-blue), var(--spec-purple), var(--spec-pink));
+
+  /* A quieter band for large areas: the hues mixed far into the page's own
+     colour, so an aurora behind glass reads as light, not as paint. */
+  --spectrum-soft: linear-gradient(90deg,
+    color-mix(in srgb, var(--spec-pink) 14%, transparent),
+    color-mix(in srgb, var(--spec-orange) 12%, transparent),
+    color-mix(in srgb, var(--spec-yellow) 10%, transparent),
+    color-mix(in srgb, var(--spec-green) 12%, transparent),
+    color-mix(in srgb, var(--spec-blue) 14%, transparent),
+    color-mix(in srgb, var(--spec-purple) 12%, transparent),
+    color-mix(in srgb, var(--spec-pink) 14%, transparent));
+
+  /* A hairline band: for the line under the top bar and the edges of cards. */
+  --spectrum-line: linear-gradient(90deg,
+    color-mix(in srgb, var(--spec-pink) 55%, transparent),
+    color-mix(in srgb, var(--spec-purple) 55%, transparent),
+    color-mix(in srgb, var(--spec-blue) 55%, transparent),
+    color-mix(in srgb, var(--spec-green) 45%, transparent),
+    color-mix(in srgb, var(--spec-yellow) 40%, transparent),
+    color-mix(in srgb, var(--spec-pink) 55%, transparent));
+
+  /* The accent itself moves to the edition's blue and purple, and the focus
+     ring becomes the two-hue glow the system uses around a focused control. */
+  --accent:      #0a84ff;
+  --accent-2:    #bf5af2;
+  --accent-fg:   #ffffff;
+  --accent-weak: color-mix(in srgb, #0a84ff 12%, transparent);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--spec-blue) 35%, transparent),
+         0 0 0 6px color-mix(in srgb, var(--spec-purple) 16%, transparent);
+}
+
+/* The light look: porcelain with a breath of colour in the corners, so the
+   page already feels lit before anything is drawn on it. This is the base;
+   the dark looks below win over it the same way style.css arranges its own. */
+html[data-edition="spectrum"] {
+  --bg:           #f3f4f8;
+  --bg-elev:      #fbfbfd;
+  --bg-sunken:    #e9ebf2;
+  --surface:      #ffffff;
+  --surface-2:    #eef0f6;
+  --border:       #dcdfe8;
+  --border-soft:  #e7e9f1;
+  --text:         #14161d;
+  --text-2:       #565e70;
+  --text-3:       #646c80;
+  --accent:       #0a6ffe;
+  --accent-2:     #a55bf5;
+  --accent-fg:    #ffffff;
+  --accent-weak:  color-mix(in srgb, #0a6ffe 10%, transparent);
+  color-scheme: light;
+}
+
+/* The dark look keeps the same six hues; they are system colours and were
+   designed to sit on black. The page goes cooler and deeper here, and the
+   accents brighten a step so they keep their weight against the dark.
+   Arranged exactly the way style.css arranges its dark: the explicit toggle
+   wins in either direction, and the system follows when nothing is set. */
+@media (prefers-color-scheme: dark) {
+  html[data-edition="spectrum"]:not([data-theme="light"]) {
+    --bg:           #0b0d12;
+    --bg-elev:      #12141b;
+    --bg-sunken:    #07080c;
+    --surface:      #161923;
+    --surface-2:    #1f2330;
+    --border:       #2a2f40;
+    --border-soft:  #222634;
+    --text:         #eceff7;
+    --text-2:       #a6adc0;
+    --text-3:       #8b93a8;
+    --accent:       #409cff;
+    --accent-2:     #da8fff;
+    --accent-fg:    #ffffff;
+    --accent-weak:  color-mix(in srgb, #409cff 15%, transparent);
+    --glass:        color-mix(in srgb, #12141b 78%, transparent);
+    color-scheme: dark;
+  }
+}
+
+html[data-edition="spectrum"][data-theme="dark"] {
+  --bg:           #0b0d12;
+  --bg-elev:      #12141b;
+  --bg-sunken:    #07080c;
+  --surface:      #161923;
+  --surface-2:    #1f2330;
+  --border:       #2a2f40;
+  --border-soft:  #222634;
+  --text:         #eceff7;
+  --text-2:       #a6adc0;
+  --text-3:       #8b93a8;
+  --accent:       #409cff;
+  --accent-2:     #da8fff;
+  --accent-fg:    #ffffff;
+  --accent-weak:  color-mix(in srgb, #409cff 15%, transparent);
+  --glass:        color-mix(in srgb, #12141b 78%, transparent);
+  color-scheme: dark;
+}
+
+/* The aurora behind everything: four soft hues in the corners of the page,
+   fixed so they do not move with the grid. On the gallery this is what the
+   glass sidebar and the floating cards take their colour from. */
+html[data-edition="spectrum"] body {
+  background:
+    radial-gradient(52rem 30rem at 108% -6%, color-mix(in srgb, var(--spec-purple) 9%, transparent), transparent 62%),
+    radial-gradient(46rem 28rem at -8% 108%, color-mix(in srgb, var(--spec-blue) 9%, transparent), transparent 62%),
+    radial-gradient(38rem 24rem at 112% 108%, color-mix(in srgb, var(--spec-pink) 6%, transparent), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ---- the wordmark ----------------------------------------------------
+   The name of the library wears the spectrum, slowly drifting. Tamil letters
+   are never letter-spaced (premium.css); the gradient does not space them
+   either, it only colours them. */
+html[data-edition="spectrum"] .brand > span {
+  background: var(--spectrum);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="spectrum"] .brand > span { animation: spectrum-drift 14s linear infinite; }
+}
+@keyframes spectrum-drift {
+  from { background-position: 0% 50%; }
+  to   { background-position: 300% 50%; }
+}
+
+/* ---- the line under the top bar ----------------------------------------
+   The bar itself stays solid (the test above); this is a 2px decoration laid
+   along its bottom edge, the way a highlight runs along the lip of a window. */
+html[data-edition="spectrum"] .topbar::after,
+html[data-edition="spectrum"] .admin-bar::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: var(--spectrum-line);
+  background-size: 300% 100%;
+  opacity: .8;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="spectrum"] .topbar::after,
+  html[data-edition="spectrum"] .admin-bar::after { animation: spectrum-drift 10s linear infinite; }
+}
+/* The admin bar sticks as the page scrolls; give it a stacking place. */
+html[data-edition="spectrum"] .admin-bar { position: sticky; }
+
+/* ---- the sidebar: real glass -------------------------------------------
+   On a Mac Studio there is room and a GPU to spare; the sidebar becomes the
+   translucent panel the system draws, with the aurora showing through it.
+   It is a look, not a layout: the width and the geometry are untouched. */
+html[data-edition="spectrum"] .sidebar {
+  background: color-mix(in srgb, var(--bg-elev) 72%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(1.7);
+  backdrop-filter: blur(28px) saturate(1.7);
+  border-right-color: color-mix(in srgb, var(--text) 8%, transparent);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  html[data-edition="spectrum"] .sidebar { background: var(--bg-elev); }
+}
+
+/* ---- the primary button ------------------------------------------------
+   The one place a full-strength spectrum belongs: the action the page wants
+   taken. White on the band, and it drifts under the pointer. */
+html[data-edition="spectrum"] .btn.primary:not(.danger) {
+  background: var(--spectrum);
+  background-size: 300% 100%;
+  background-position: 0% 50%;
+  color: #ffffff;
+  border-color: transparent;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .22);
+  box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--spec-blue) 45%, transparent),
+              0 6px 22px -6px color-mix(in srgb, var(--spec-purple) 40%, transparent);
+  transition: background-position .45s var(--ease), transform var(--dur-1) var(--ease),
+              box-shadow var(--dur-2) var(--ease), filter var(--dur-2) var(--ease);
+}
+html[data-edition="spectrum"] .btn.primary:not(.danger):hover {
+  background-position: 100% 50%;
+  filter: brightness(1.06) saturate(1.1);
+}
+html[data-edition="spectrum"] .btn.primary:not(.danger):active { transform: scale(.98); }
+
+/* ---- the selected tile --------------------------------------------------
+   A cell the pointer is on lifts and takes a thin spectrum ring; a cell that
+   is chosen keeps the ring. The ring is a shadow, so the grid's geometry —
+   the gaps, the columns, the virtual scroll — is not touched. */
+html[data-edition="spectrum"] .cell:hover {
+  box-shadow: var(--tile-lift),
+              0 0 0 1.5px color-mix(in srgb, var(--spec-blue) 45%, transparent),
+              0 0 18px -4px color-mix(in srgb, var(--spec-purple) 35%, transparent);
+}
+html[data-edition="spectrum"] .cell.picked,
+html[data-edition="spectrum"] .cell.selected,
+html[data-edition="spectrum"] .cell[data-selected] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--spec-blue) 65%, transparent),
+              0 0 22px -4px color-mix(in srgb, var(--spec-purple) 45%, transparent);
+}
+
+/* ---- the boot bar --------------------------------------------------------
+   The first thing the household sees on a cold start is the spectrum filling
+   in. The same band the wordmark wears. */
+html[data-edition="spectrum"] .boot-bar > i,
+html[data-edition="spectrum"] #boot-fill {
+  background: var(--spectrum);
+  background-size: 300% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="spectrum"] .boot-bar > i,
+  html[data-edition="spectrum"] #boot-fill { animation: spectrum-drift 3s linear infinite; }
+}
+
+/* ---- the small things ----------------------------------------------------
+   The selection, the scrollbar, the search field: the edition in the places
+   nobody looks for, which is where a custom look lives or dies. */
+html[data-edition="spectrum"] ::selection {
+  background: color-mix(in srgb, var(--spec-purple) 30%, transparent);
+}
+html[data-edition="spectrum"] ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--spec-purple) 35%, var(--text-3));
+}
+html[data-edition="spectrum"] .searchbar input:focus {
+  border-color: color-mix(in srgb, var(--spec-blue) 55%, transparent);
+  box-shadow: var(--ring);
+}
+
+/* The signature in the About window: this copy is made for one machine. */
+html[data-edition="spectrum"] .spectrum-sign {
+  background: var(--spectrum);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="spectrum"] .spectrum-sign { animation: spectrum-drift 12s linear infinite; }
+}

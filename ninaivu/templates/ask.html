@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{ app_name }}</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/svg+xml" href="{{ asset('/static/icons/mark.svg') }}">
+<link rel="stylesheet" href="{{ asset('/static/css/ask.css') }}">
+{% if tamil_font %}<link rel="stylesheet" href="{{ asset('/static/css/tamil-font.css') }}">{% endif %}
+{{ modules('/static/js/ask.js') }}
+</head>
+<body data-ask-token="{{ token }}" data-app-name="{{ app_name }}">
+<header>
+  <h1 id="title">{{ app_name }}</h1>
+  <div class="langs" id="langs"></div>
+</header>
+<main id="main"><p class="empty">…</p></main>
+
+<script type="module" src="{{ asset('/static/js/ask.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,146 @@
+[build-system]
+requires = ["setuptools>=84.1.0", "wheel"]  # Matches patched requirements/build-tools.txt
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ninaivu"
+description = "Your family's photographs, at home: a private, self-hosted, AI-indexed family photo library"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+authors = [{name = "Jagadeesh Rajendran"}]
+dynamic = ["dependencies", "version"]
+
+[project.scripts]
+ninaivu = "ninaivu.__main__:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["ninaivu*"]
+exclude = ["tests*", "tools*", "docs*", "deploy*"]
+
+[tool.setuptools.package-data]
+ninaivu = ["templates/**/*", "templates/*", "static/**/*"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements/requirements.txt"]}
+# One place for the version: ninaivu/__init__.py. setuptools reads the literal
+# without importing the package.
+version = {attr = "ninaivu.__version__"}
+
+[tool.black]
+line-length = 100
+target-version = ["py314"]
+include = '\.pyi?$'
+exclude = '''
+/(
+    \.git
+  | \.venv
+  | _build
+  | buck-out
+  | build
+  | dist
+  | __pycache__
+)/
+'''
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+exclude = [".venv", "build", "dist", "__pycache__"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "F",     # pyflakes — the ones that catch real mistakes
+    "W",     # pycodestyle warnings
+    "B",     # flake8-bugbear — patterns that are usually real bugs: a closure
+             # capturing a loop variable, pytest.raises(Exception) that passes
+             # on any failure, a mutable default argument, a swallowed cause.
+             # Correctness rather than style, so it sits with F, not with the
+             # rules deliberately left off below.
+]
+# Deliberately not enabled:
+#   I  (isort)    — imports are hand-grouped, and reordering them would
+#                   scatter the lazy imports that are placed where they are
+#                   on purpose.
+#   UP (pyupgrade) — the code was written to a 3.9 floor and still reads that
+#                   way; the floor is now 3.14, and lifting the style is a
+#                   deliberate pass for later, not a lint gate. Most
+#                   of what it proposes here is style, and one of its fixes
+#                   (%-formatting to f-strings) would make logging calls
+#                   worse by evaluating them eagerly.
+ignore = [
+    "E501",  # line too long — the project wraps by meaning, not by column
+    "E402",  # module level import not at top — deliberate, for lazy imports
+    # The three below are style, not correctness, and this codebase has a
+    # deliberate style of its own. Enforcing them would rewrite thousands of
+    # lines that read the way their author meant them to.
+    "E701",  # multiple statements on one line (colon)
+    "E702",  # multiple statements on one line (semicolon)
+    "I001",  # import block order — hand-grouped, not isort-grouped
+    "UP035",  # typing imports — written for 3.9; lifted deliberately, not by lint
+    "B905",   # zip() without strict= — several zips pair a list with its own
+              # tail or with a longer sequence on purpose; strict=True there
+              # would be a bug, and strict=False everywhere is noise
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["ninaivu", "tests"]
+
+[tool.mypy]
+python_version = "3.14"
+ignore_missing_imports = true
+no_implicit_optional = true
+check_untyped_defs = true
+warn_redundant_casts = true
+warn_unused_configs = true
+warn_return_any = false
+warn_unused_ignores = true
+strict_equality = true
+
+[[tool.mypy.overrides]]
+module = [
+    "flask.*",
+    "PIL.*",
+    "numpy.*",
+    "torch.*",
+    "open_clip.*",
+    "watchdog.*",
+    "mutagen.*",
+    "cv2.*",
+    "rawpy.*",
+    "exifread.*",
+    "comtypes.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+addopts = "-v --tb=short"
+# pytest-timeout: longer than any test takes on the slowest runner, so only
+# a test that is stuck reaches it.
+timeout = 300
+markers = [
+    # Uses the AI models that are really on this machine, rather than the
+    # empty per-test folder every other test gets. See conftest's
+    # `_models_stay_off_this_machine`.
+    "real_models: needs the models installed on this machine",
+    # The two kinds of computer Ninaivu is tested on (server/tiers.py). CI
+    # runs the whole suite as Basic (2 GB, no GPU); tests marked tier_full
+    # run on the Full job too, with torch and the model stack installed.
+    "tier_full: needs the Full tier — a GPU or Apple silicon with the model stack",
+    # Opens a real Tk window: run in a process of its own (tests/conftest.py).
+    # A second Tk root in one process crashed Tk 9.1 natively (audit D1).
+    "fresh_process: run this test alone in a new Python process",
+    # Straightening's four-way check is real here, not taken as agreeing
+    # (tests/conftest.py `_a_turn_reads_the_same_every_way`).
+    "real_agreement: orientnet.agrees_all_ways is not stubbed",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+    "ignore::PendingDeprecationWarning",
+]

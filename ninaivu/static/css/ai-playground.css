@@ -1,0 +1,1393 @@
+/* ==========================================================================
+   Sudar — Professional Digital Darkroom & Creative AI Suite
+   Styled to match Ninaivu's Photo Studio visual system and craftsmanship.
+   Light and dark are both first-class and stay in sync with Ninaivu's main theme.
+   ========================================================================== */
+
+:root {
+  --ap-bg: #f5f6f8;
+  --ap-panel: #ffffff;
+  --ap-rail: #f0f2f5;
+  --ap-rail-border: #dfe3ea;
+  --ap-card: #f4f6f9;
+  --ap-card-hover: #eaedf3;
+  --ap-text: #10151c;
+  --ap-muted: #5b6675;
+  --ap-dim: #8b94a3;
+  --ap-accent: #b07d39;
+  --ap-accent-ink: #ffffff;
+  --ap-accent-glow: rgba(176, 125, 57, 0.18);
+  --ap-accent-border: rgba(176, 125, 57, 0.35);
+  --ap-accent-soft: rgba(176, 125, 57, 0.09);
+  --ap-accent-soft-hover: rgba(176, 125, 57, 0.18);
+  --ap-line: rgba(16, 21, 28, 0.09);
+  --ap-line-bright: rgba(16, 21, 28, 0.16);
+  --ap-header-bg: #ffffff;
+  --ap-workspace-bg: radial-gradient(ellipse at 50% 42%, #e5e8ee, #d5d9e2 76%);
+  --ap-input-bg: #ffffff;
+  --ap-canvas-bg: #e8ecf1;
+  --ap-btn-bg: rgba(16, 21, 28, 0.04);
+  --ap-btn-border: rgba(16, 21, 28, 0.12);
+  --ap-btn-hover: rgba(16, 21, 28, 0.08);
+  --ap-btn-hover-border: rgba(16, 21, 28, 0.22);
+  --ap-cluster-bg: rgba(16, 21, 28, 0.05);
+  --ap-seg-bg: #eaedf2;
+  --ap-overlay-bg: rgba(255, 255, 255, 0.94);
+  --ap-overlay-text: #10151c;
+  --ap-badge-private-text: #1f8a4c;
+  --ap-badge-private-bg: rgba(31, 138, 76, 0.08);
+  --ap-badge-private-border: rgba(31, 138, 76, 0.22);
+  --ap-shadow: rgba(16, 21, 28, 0.22);
+  --ap-shadow-inner: rgba(255, 255, 255, 0.85);
+  --ap-backdrop: rgba(16, 21, 28, 0.65);
+  --ap-range-track: rgba(16, 21, 28, 0.14);
+  --ap-scheme: light;
+}
+
+:root:not([data-theme="light"]) {
+  @media (prefers-color-scheme: dark) {
+    --ap-bg: #141210;
+    --ap-panel: #1a1816;
+    --ap-rail: #121010;
+    --ap-rail-border: #2a2622;
+    --ap-card: #1e1b19;
+    --ap-card-hover: #282422;
+    --ap-text: #efe9e0;
+    --ap-muted: #b1a79b;
+    --ap-dim: #968c7f;
+    --ap-accent: #e6c89b;
+    --ap-accent-ink: #241f18;
+    --ap-accent-glow: rgba(230, 200, 155, 0.16);
+    --ap-accent-border: rgba(230, 200, 155, 0.28);
+    --ap-accent-soft: rgba(230, 200, 155, 0.08);
+    --ap-accent-soft-hover: rgba(230, 200, 155, 0.14);
+    --ap-line: rgba(255, 244, 230, 0.09);
+    --ap-line-bright: rgba(255, 255, 255, 0.16);
+    --ap-header-bg: #1a1816;
+    --ap-workspace-bg: radial-gradient(ellipse at 50% 42%, #221f1c, #121010 76%);
+    --ap-input-bg: #121010;
+    --ap-canvas-bg: #121010;
+    --ap-btn-bg: rgba(255, 255, 255, 0.04);
+    --ap-btn-border: rgba(255, 255, 255, 0.16);
+    --ap-btn-hover: rgba(255, 255, 255, 0.09);
+    --ap-btn-hover-border: rgba(255, 255, 255, 0.25);
+    --ap-cluster-bg: rgba(255, 255, 255, 0.04);
+    --ap-seg-bg: #0e0c0b;
+    --ap-overlay-bg: rgba(26, 24, 22, 0.9);
+    --ap-overlay-text: #efe9e0;
+    --ap-badge-private-text: #b1c9b9;
+    --ap-badge-private-bg: rgba(144, 188, 156, 0.08);
+    --ap-badge-private-border: rgba(144, 188, 156, 0.2);
+    --ap-shadow: rgba(0, 0, 0, 0.75);
+    --ap-shadow-inner: rgba(255, 244, 230, 0.09);
+    --ap-backdrop: rgba(10, 9, 8, 0.88);
+    --ap-range-track: rgba(255, 255, 255, 0.12);
+    --ap-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ap-bg: #141210;
+  --ap-panel: #1a1816;
+  --ap-rail: #121010;
+  --ap-rail-border: #2a2622;
+  --ap-card: #1e1b19;
+  --ap-card-hover: #282422;
+  --ap-text: #efe9e0;
+  --ap-muted: #b1a79b;
+  --ap-dim: #968c7f;
+  --ap-accent: #e6c89b;
+  --ap-accent-ink: #241f18;
+  --ap-accent-glow: rgba(230, 200, 155, 0.16);
+  --ap-accent-border: rgba(230, 200, 155, 0.28);
+  --ap-accent-soft: rgba(230, 200, 155, 0.08);
+  --ap-accent-soft-hover: rgba(230, 200, 155, 0.14);
+  --ap-line: rgba(255, 244, 230, 0.09);
+  --ap-line-bright: rgba(255, 255, 255, 0.16);
+  --ap-header-bg: #1a1816;
+  --ap-workspace-bg: radial-gradient(ellipse at 50% 42%, #221f1c, #121010 76%);
+  --ap-input-bg: #121010;
+  --ap-canvas-bg: #121010;
+  --ap-btn-bg: rgba(255, 255, 255, 0.04);
+  --ap-btn-border: rgba(255, 255, 255, 0.16);
+  --ap-btn-hover: rgba(255, 255, 255, 0.09);
+  --ap-btn-hover-border: rgba(255, 255, 255, 0.25);
+  --ap-cluster-bg: rgba(255, 255, 255, 0.04);
+  --ap-seg-bg: #0e0c0b;
+  --ap-overlay-bg: rgba(26, 24, 22, 0.9);
+  --ap-overlay-text: #efe9e0;
+  --ap-badge-private-text: #b1c9b9;
+  --ap-badge-private-bg: rgba(144, 188, 156, 0.08);
+  --ap-badge-private-border: rgba(144, 188, 156, 0.2);
+  --ap-shadow: rgba(0, 0, 0, 0.75);
+  --ap-shadow-inner: rgba(255, 244, 230, 0.09);
+  --ap-backdrop: rgba(10, 9, 8, 0.88);
+  --ap-range-track: rgba(255, 255, 255, 0.12);
+  --ap-scheme: dark;
+}
+
+#ai-playground {
+  font: 13px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: var(--ap-scheme, dark);
+  width: min(1760px, 98vw);
+  max-width: 98vw;
+  height: 97dvh;
+  max-height: 97dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--ap-line-bright);
+  border-radius: 16px;
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  box-shadow: 0 40px 140px var(--ap-shadow), 0 1px 0 var(--ap-shadow-inner) inset;
+  overflow: hidden;
+}
+
+#ai-playground::backdrop {
+  background: var(--ap-backdrop);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+#ai-playground[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#ai-playground * {
+  box-sizing: border-box;
+}
+
+#ai-playground [hidden] {
+  display: none !important;
+}
+
+#ai-playground :focus-visible {
+  outline: 2px solid var(--ap-accent);
+  outline-offset: 2px;
+}
+
+/* -- Buttons & Selects Base ----------------------------------------------- */
+#ai-playground button,
+#ai-playground select {
+  font: inherit;
+  color: var(--ap-text);
+  border: 1px solid var(--ap-btn-border);
+  background: var(--ap-btn-bg);
+  border-radius: 8px;
+  padding: 8px 13px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+}
+
+#ai-playground button:hover:enabled {
+  background: var(--ap-btn-hover);
+  border-color: var(--ap-btn-hover-border);
+}
+
+#ai-playground button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+#ai-playground .btn.primary {
+  background: var(--ap-accent);
+  color: var(--ap-accent-ink);
+  font-weight: 650;
+  border: 1px solid var(--ap-accent);
+  box-shadow: none;
+}
+
+#ai-playground .btn.primary:hover:enabled {
+  background: var(--ap-accent);
+  border-color: var(--ap-accent);
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+/* A primary that cannot be pressed yet reads as unavailable, not as a
+   paler primary: no accent at all until it can be used. */
+#ai-playground .btn.primary:disabled {
+  background: var(--ap-btn-bg);
+  color: var(--ap-dim);
+  border-color: var(--ap-line);
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+/* Line icons, drawn like the rest of Ninaivu's. */
+#ai-playground .ap-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#ai-playground .ap-brand-mark .ap-icon { width: 17px; height: 17px; }
+#ai-playground [data-close] .ap-icon { width: 14px; height: 14px; stroke-width: 2; }
+
+#ai-playground [data-close] {
+  font-size: 14px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-left: 4px;
+}
+
+/* Theme Toggle Button in Sudar */
+#ai-playground .ap-theme-btn {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin-left: auto;
+  color: var(--ap-muted);
+}
+
+#ai-playground .ap-theme-btn:hover:enabled {
+  color: var(--ap-text);
+  background: var(--ap-btn-hover);
+}
+
+#ai-playground .ap-theme-btn svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  fill: none;
+  stroke: currentColor;
+}
+
+#ai-playground .ico-sun { display: block; }
+#ai-playground .ico-moon { display: none; }
+:root[data-theme="dark"] #ai-playground .ico-sun { display: none; }
+:root[data-theme="dark"] #ai-playground .ico-moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #ai-playground .ico-sun { display: none; }
+  :root:not([data-theme="light"]) #ai-playground .ico-moon { display: block; }
+}
+
+/* -- Header Chrome -------------------------------------------------------- */
+.ap-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  flex-shrink: 0;
+  background: var(--ap-header-bg);
+  border-bottom: 1px solid var(--ap-line);
+}
+
+.ap-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  margin-right: 8px;
+}
+
+.ap-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ap-accent-border);
+  border-radius: 9px;
+  color: var(--ap-accent);
+  background: linear-gradient(145deg, var(--ap-accent-soft-hover), var(--ap-accent-soft));
+  font-size: 18px;
+}
+
+.ap-header h1 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  margin: 0;
+  font-weight: 650;
+  white-space: nowrap;
+  color: var(--ap-text);
+}
+
+.ap-private {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--ap-badge-private-text);
+  padding: 2px 8px;
+  background: var(--ap-badge-private-bg);
+  border: 1px solid var(--ap-badge-private-border);
+  border-radius: 20px;
+  font-weight: 500;
+}
+
+.ap-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ap-bar::-webkit-scrollbar { display: none; }
+
+.ap-cluster {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  flex: none;
+  background: var(--ap-cluster-bg);
+  border: 1px solid var(--ap-line);
+  border-radius: 9px;
+}
+
+.ap-cluster button {
+  border: 0;
+  background: none;
+  color: var(--ap-muted);
+  font-size: 11.5px;
+  padding: 5px 12px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.ap-cluster button:hover:enabled {
+  background: var(--ap-btn-hover);
+  color: var(--ap-text);
+}
+
+.ap-cluster button[aria-pressed="true"],
+.ap-cluster button.active {
+  background: var(--ap-accent);
+  color: var(--ap-accent-ink);
+  font-weight: 650;
+}
+
+/* -- The Room Layout ------------------------------------------------------ */
+.ap-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* -- Left Workspace / Darkroom Viewport ----------------------------------- */
+.ap-workspace {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--ap-workspace-bg);
+  overflow: hidden;
+}
+
+.ap-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+  display: grid;
+  place-content: safe center;
+}
+
+.ap-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: auto;
+  box-shadow: 0 16px 54px var(--ap-shadow), 0 0 0 1px var(--ap-line);
+  border-radius: 8px;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.ap-stage .ap-edited {
+  display: block;
+  max-width: 100%;
+  max-height: calc(97dvh - 160px);
+  width: auto;
+  height: auto;
+  -webkit-user-select: none;
+  user-select: none;
+  pointer-events: none;
+}
+
+.ap-stage .ap-original {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  clip-path: inset(0 50% 0 0);
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Before / After Divider */
+.ap-stage .ap-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 24px;
+  transform: translateX(-50%);
+  cursor: ew-resize;
+  touch-action: none;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ap-stage .ap-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  transform: translateX(-50%);
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.85);
+}
+
+.ap-stage .ap-divider-handle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f4f1e9;
+  color: #1e2024;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+.ap-stage:hover .ap-divider-handle {
+  transform: scale(1.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+}
+
+/* Floating Overlays on Workspace Foot */
+.ap-before,
+.ap-after {
+  position: absolute;
+  top: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(17, 20, 26, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  z-index: 5;
+}
+.ap-before { left: 12px; }
+.ap-after { right: 12px; }
+
+.ap-floating-compare {
+  position: absolute;
+  left: 50%;
+  bottom: 52px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 10.5px;
+  font-weight: 650;
+  color: var(--ap-overlay-text);
+  padding: 6px 16px;
+  background: var(--ap-overlay-bg);
+  border: 1px solid var(--ap-line-bright);
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px var(--ap-shadow);
+  z-index: 10;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.ap-floating-compare input[type=range] {
+  width: min(240px, 35vw);
+  margin: 0;
+  accent-color: var(--ap-accent);
+}
+
+.ap-status {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  max-width: min(76ch, 90%);
+  margin: 0;
+  padding: 6px 16px;
+  text-align: center;
+  font-size: 11px;
+  color: var(--ap-overlay-text);
+  background: var(--ap-overlay-bg);
+  border: 1px solid var(--ap-line-bright);
+  border-radius: 20px;
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 6px 20px var(--ap-shadow);
+  z-index: 10;
+}
+
+#ai-playground[aria-busy="true"] .ap-status::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ap-line-bright);
+  border-top-color: var(--ap-accent);
+  border-radius: 50%;
+  margin-right: 8px;
+  animation: ap-spin 0.8s linear infinite;
+  vertical-align: -1px;
+}
+
+@keyframes ap-spin { to { transform: rotate(360deg); } }
+
+.ap-empty {
+  display: grid;
+  place-items: center;
+  padding: 100px 32px;
+  text-align: center;
+  color: var(--ap-muted);
+  font-size: 13.5px;
+  line-height: 1.6;
+  background: var(--ap-btn-bg);
+  border: 1px dashed var(--ap-line-bright);
+  border-radius: 14px;
+  margin: auto;
+  max-width: 500px;
+}
+
+/* -- Right Sidebar: The Tool Studio -------------------------------------- */
+.ap-studio {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--ap-panel);
+  border-left: 1px solid var(--ap-line);
+  overflow: hidden;
+}
+
+/* Studio Tabs Mode Switcher */
+.ap-studio-nav {
+  display: flex;
+  gap: 2px;
+  padding: 8px 12px;
+  background: var(--ap-rail);
+  border-bottom: 1px solid var(--ap-line);
+  flex: none;
+}
+
+.ap-mode-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 550;
+  padding: 8px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ap-muted);
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ap-mode-btn:hover:enabled {
+  background: var(--ap-btn-hover);
+  color: var(--ap-text);
+}
+
+.ap-mode-btn.active {
+  background: var(--ap-accent-soft-hover);
+  color: var(--ap-accent);
+  box-shadow: inset 0 0 0 1px var(--ap-accent-border);
+  font-weight: 600;
+}
+
+/* Scrollable Tools Body */
+.ap-tools-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 16px 18px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ap-line-bright) transparent;
+}
+
+.ap-tools-body::-webkit-scrollbar { width: 5px; }
+.ap-tools-body::-webkit-scrollbar-thumb { background: var(--ap-line-bright); border-radius: 3px; }
+
+/* Group Headers */
+.ap-group-title {
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ap-dim);
+  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ap-card-box {
+  background: var(--ap-card);
+  border: 1px solid var(--ap-line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Creative Preset Chips */
+.ap-presets-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.ap-preset-card {
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  background: var(--ap-card);
+  border: 1px solid var(--ap-line);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.ap-preset-card strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ap-text);
+}
+
+.ap-preset-card span {
+  font-size: 10px;
+  color: var(--ap-muted);
+  margin-top: 2px;
+}
+
+.ap-preset-card:hover:enabled {
+  background: var(--ap-accent-soft);
+  border-color: var(--ap-accent);
+  transform: translateY(-1px);
+}
+
+/* Contextual Suggestion Cards: a row shares one height, and an odd card out
+   takes the whole last row rather than sitting there alone. */
+.ap-suggestions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.ap-card {
+  font: inherit;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  background: var(--ap-accent-soft);
+  border: 1px solid var(--ap-accent-border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s, background 0.15s;
+}
+
+.ap-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.ap-card strong {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ap-accent);
+}
+
+.ap-card span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ap-muted);
+  line-height: 1.35;
+  margin-top: 3px;
+}
+
+.ap-card:hover:enabled {
+  background: var(--ap-accent-soft-hover);
+  border-color: var(--ap-accent);
+  transform: translateY(-1px);
+}
+
+/* Two-Row Professional Sliders */
+.ap-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 11.5px;
+  color: var(--ap-text);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.ap-slider-title {
+  font-weight: 500;
+  color: var(--ap-muted);
+  transition: color 0.15s;
+}
+
+.ap-slider:hover .ap-slider-title {
+  color: var(--ap-text);
+}
+
+.ap-slider output {
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ap-accent);
+}
+
+#ai-playground input[type=range] {
+  grid-column: 1 / -1;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ap-range-track);
+  outline: none;
+  border: none;
+  margin: 4px 0 10px;
+  cursor: pointer;
+}
+
+#ai-playground input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ap-accent);
+  border: 2px solid var(--ap-panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: grab;
+  transition: transform 0.12s, box-shadow 0.12s;
+}
+
+#ai-playground input[type=range]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ap-accent);
+  border: 2px solid var(--ap-panel);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: grab;
+}
+
+#ai-playground input[type=range]:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+  box-shadow: 0 0 0 4px var(--ap-accent-glow);
+}
+
+#ai-playground input[type=range]:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.3);
+}
+
+/* AI Prompt Form Area */
+.ap-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ap-ask-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ap-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.ap-prompt-box {
+  background: var(--ap-input-bg);
+  border: 1px solid var(--ap-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.ap-prompt-box:focus-within {
+  border-color: var(--ap-accent);
+  box-shadow: 0 0 0 2px var(--ap-accent-glow);
+}
+
+#ap-prompt {
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.5;
+  background: transparent;
+  color: var(--ap-text);
+  border: none;
+  outline: none;
+  resize: vertical;
+  min-height: 72px;
+  width: 100%;
+}
+
+.ap-prompt-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--ap-line);
+  padding-top: 8px;
+}
+
+.ap-prompt-shortcut {
+  font-size: 10.5px;
+  color: var(--ap-dim);
+}
+
+/* Prompt Idea Chips */
+.ap-prompt-ideas,
+.ap-hairstyle-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ap-prompt-ideas .btn,
+.ap-hairstyle-ideas .btn {
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 16px;
+  background: var(--ap-btn-bg);
+  border: 1px solid var(--ap-line);
+  color: var(--ap-muted);
+}
+
+.ap-prompt-ideas .btn:hover:enabled,
+.ap-hairstyle-ideas .btn:hover:enabled {
+  color: var(--ap-text);
+  background: var(--ap-btn-hover);
+  border-color: var(--ap-btn-hover-border);
+}
+
+.ap-hairstyle-people .btn[aria-checked="true"] {
+  outline: 2px solid var(--ap-accent);
+  outline-offset: 1px;
+}
+
+/* Plan & Result Panels */
+.ap-plan,
+.ap-generated,
+.ap-background {
+  background: var(--ap-card);
+  border: 1px solid var(--ap-line);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ap-plan h2,
+.ap-generated h2,
+.ap-background h2 {
+  font-size: 13px;
+  font-weight: 650;
+  margin: 0;
+  color: var(--ap-accent);
+}
+
+.ap-plan ul {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: 11.5px;
+  color: var(--ap-muted);
+}
+
+.ap-generated img,
+.ap-background img {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--ap-line);
+  margin: 4px 0;
+}
+
+/* Magic Tools Cards */
+.ap-magic-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  background: var(--ap-card);
+  border: 1px solid var(--ap-line);
+  border-radius: 12px;
+}
+
+.ap-magic-card h3 {
+  font-size: 13px;
+  font-weight: 650;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ap-text);
+}
+
+.ap-magic-card p {
+  font-size: 11.5px;
+  color: var(--ap-muted);
+  margin: 0 0 6px;
+  line-height: 1.45;
+}
+
+/* Footer / Export Bar */
+.ap-studio-footer {
+  padding: 12px 18px;
+  background: var(--ap-rail);
+  border-top: 1px solid var(--ap-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+
+.ap-export-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ap-export-row .btn {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ap-export-row select {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  padding: 7px 10px;
+  background: var(--ap-card);
+  color: var(--ap-text);
+  border: 1px solid var(--ap-line);
+}
+
+.ap-crop-note {
+  font-size: 10.5px;
+  color: var(--ap-accent);
+  padding: 4px 8px;
+  background: var(--ap-accent-soft);
+  border-radius: 6px;
+  margin: 4px 0 0;
+}
+
+/* -- AI Portrait Studio Dialog ------------------------------------------ */
+.ap-portrait-dialog {
+  font: 13px/1.5 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  color-scheme: var(--ap-scheme, dark);
+  width: min(1360px, 96vw);
+  height: min(880px, 94vh);
+  max-height: 94vh;
+  box-sizing: border-box;
+  border: 1px solid var(--ap-line-bright);
+  border-radius: 16px;
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  padding: 0;
+  overflow: hidden;
+  margin: auto;
+  box-shadow: 0 40px 140px var(--ap-shadow);
+  display: flex;
+  flex-direction: column;
+}
+
+.ap-portrait-dialog::backdrop {
+  background: var(--ap-backdrop);
+  backdrop-filter: blur(18px);
+}
+
+.ap-portrait-dialog[hidden] {
+  display: none !important;
+}
+
+.ap-portrait-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 18px;
+  background: var(--ap-header-bg);
+  border-bottom: 1px solid var(--ap-line);
+  flex: none;
+}
+
+.ap-portrait-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 16px;
+  background: var(--ap-rail);
+  border-bottom: 1px solid var(--ap-line);
+  flex: none;
+}
+
+.ap-portrait-tabs .btn {
+  background: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ap-muted);
+}
+
+.ap-portrait-tabs .btn.active {
+  background: var(--ap-accent);
+  color: var(--ap-accent-ink);
+  font-weight: 650;
+}
+
+.ap-portrait-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ap-portrait-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--ap-workspace-bg);
+  overflow: hidden;
+}
+
+.ap-portrait-preview canvas {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.ap-portrait-controls {
+  display: flex;
+  flex-direction: column;
+  background: var(--ap-panel);
+  border-left: 1px solid var(--ap-line);
+  padding: 16px 18px;
+  overflow-y: auto;
+  gap: 14px;
+}
+
+.ap-swatches {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+
+.ap-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s;
+  padding: 0;
+}
+
+.ap-swatch:hover {
+  transform: scale(1.2);
+}
+
+.ap-swatch.active {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--ap-bg), 0 0 0 4px var(--ap-accent);
+}
+
+/* -- Object Removal & Clothing Recolor Dialogs --------------------------- */
+.ap-recolor,
+.ap-remove-dialog,
+.ap-recolor-dialog {
+  color-scheme: var(--ap-scheme, dark);
+  width: min(1140px, 94vw);
+  max-height: 94vh;
+  overflow: auto;
+  border: 1px solid var(--ap-line-bright);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--ap-bg);
+  color: var(--ap-text);
+  box-shadow: 0 40px 140px var(--ap-shadow);
+}
+
+.ap-recolor::backdrop,
+.ap-remove-dialog::backdrop,
+.ap-recolor-dialog::backdrop {
+  background: var(--ap-backdrop);
+  backdrop-filter: blur(18px);
+}
+
+.ap-recolor canvas,
+.ap-remove-dialog canvas,
+.ap-recolor-dialog canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 16px auto;
+  touch-action: none;
+  cursor: crosshair;
+  border-radius: 8px;
+  box-shadow: 0 12px 36px var(--ap-shadow), 0 0 0 1px var(--ap-line);
+  background: var(--ap-canvas-bg);
+}
+
+.ap-recolor-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--ap-panel);
+  border: 1px solid var(--ap-line);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+/* -- Responsive Styles -------------------------------------------------- */
+@media (max-width: 900px) {
+  .ap-layout {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+  .ap-workspace {
+    min-height: 50vh;
+  }
+  .ap-portrait-grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}
+
+/* -- Phones: the whole screen, clear of the notch and the home bar --------
+   A floating window 97% of the screen tall started 13px from the top, so on
+   an iPhone the whole header, close button included, sat under the clock and
+   battery where a tap does not reach the page: there was no way out of Sudar.
+   On a phone (or a phone on its side) Sudar fills the screen like any app
+   page and pads its header and footer by the safe areas, which are zero
+   everywhere without a notch. --app-h comes from style.css. */
+@media (max-width: 900px), (max-height: 560px) {
+  #ai-playground,
+  .ap-portrait-dialog,
+  .ap-recolor,
+  .ap-remove-dialog,
+  .ap-recolor-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: var(--app-h, 100dvh);
+    max-height: none;
+    margin: 0;
+    inset: 0 auto auto 0;
+    border: 0;
+    border-radius: 0;
+  }
+  #ai-playground .ap-header,
+  .ap-portrait-header {
+    padding-top: max(8px, env(safe-area-inset-top, 0px));
+    padding-left: max(12px, env(safe-area-inset-left, 0px));
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  #ai-playground .ap-studio-footer {
+    padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  }
+  .ap-recolor,
+  .ap-remove-dialog,
+  .ap-recolor-dialog {
+    padding: max(20px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+             max(20px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  /* The name and the badge give their room to Undo, Redo and the close
+     button, which must always be on screen. */
+  #ai-playground .ap-private { display: none; }
+  #ai-playground .ap-brand { margin-right: 0; }
+  #ai-playground .ap-header { gap: 8px; }
+}
+
+/* ==========================================================================
+   Refinement: the same glass, light and motion as the rest of Ninaivu.
+   Colour, shadow, opacity and transform only.
+   ========================================================================== */
+#ai-playground[open] { animation: ap-open .26s cubic-bezier(.2, .9, .3, 1.05); }
+#ai-playground[open]::backdrop { animation: ap-fade .22s ease; }
+@keyframes ap-open { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+@keyframes ap-fade { from { opacity: 0; } }
+
+/* The header is solid, as the family app's top bar is: Safari on iOS 26 blurs
+   the top of a page whose top bar is see-through. */
+.ap-header {
+  background: var(--ap-header-bg);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.ap-studio-footer {
+  background: color-mix(in srgb, var(--ap-header-bg) 84%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
+}
+
+#ai-playground button:active:enabled { transform: translateY(1px); }
+#ai-playground button, #ai-playground select {
+  transition: background .15s, border-color .15s, color .15s, box-shadow .15s, transform .12s;
+}
+
+/* The status line fades in rather than appearing. (Fade only: it may be
+   positioned by a transform that an animation would override.) */
+.ap-status { animation: ap-fade .2s ease; }
+#ai-playground output, #ai-playground input[type=range] { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  #ai-playground[open], #ai-playground[open]::backdrop, .ap-status { animation: none; }
+}
+
+/* Formerly inline style attributes, one class each, so the page can
+   run under a Content-Security-Policy without 'unsafe-inline' styles.
+   The class is written three times so each wins over the rules it used to beat
+   (an inline style outranked them), yet a script's own style object still wins. */
+.u-008422.u-008422.u-008422{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--ap-muted)}
+.u-012dc4.u-012dc4.u-012dc4{align-self:flex-start;margin-top:4px}
+.u-01ef7f.u-01ef7f.u-01ef7f{display:flex;gap:8px;align-items:center}
+.u-046678.u-046678.u-046678{width:100%}
+.u-05ad2c.u-05ad2c.u-05ad2c{font-size:11px;padding:3px 6px;background:var(--ap-card)}
+.u-068a8d.u-068a8d.u-068a8d{grid-column:1/-1}
+.u-08df1a.u-08df1a.u-08df1a{margin:0;font-size:14.5px;font-weight:650;letter-spacing:-0.2px}
+.u-091a19.u-091a19.u-091a19{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;font-size:11px;color:var(--ap-muted);margin:4px 0}
+.u-0c88fe.u-0c88fe.u-0c88fe{display:flex;align-items:center;gap:9px}
+.u-0f3e9c.u-0f3e9c.u-0f3e9c{margin:4px 0;padding-left:18px}
+.u-0fcd2e.u-0fcd2e.u-0fcd2e{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.u-127a9d.u-127a9d.u-127a9d{width:120px;margin:0 6px;accent-color:var(--ap-accent)}
+.u-1288bb.u-1288bb.u-1288bb{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ap-muted)}
+.u-16dc5a.u-16dc5a.u-16dc5a{padding:4px 8px;font-size:11px}
+.u-20a743.u-20a743.u-20a743{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;font-size:11.5px;color:var(--ap-muted);margin-top:6px}
+.u-21912a.u-21912a.u-21912a{width:90px;font-size:11px;padding:3px 6px;background:var(--ap-card);color:var(--ap-text);border:1px solid var(--ap-line);border-radius:6px}
+.u-2224c6.u-2224c6.u-2224c6{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.u-25f681.u-25f681.u-25f681{width:28px;height:28px;font-size:15px}
+.u-262272.u-262272.u-262272{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--ap-muted)}
+.u-273a67.u-273a67.u-273a67{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.u-287c0a.u-287c0a.u-287c0a{font-size:11.5px;font-weight:550;color:var(--ap-muted)}
+.u-2b1e4d.u-2b1e4d.u-2b1e4d{display:flex;flex-direction:column;gap:16px}
+.u-319feb.u-319feb.u-319feb{font-size:11.5px;color:var(--ap-text);margin:0}
+.u-36de0f.u-36de0f.u-36de0f{font-size:11.5px;padding:6px 10px;background:var(--ap-card)}
+.u-38f4a3.u-38f4a3.u-38f4a3{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ap-muted)}
+.u-3de8f9.u-3de8f9.u-3de8f9{display:flex;gap:8px;flex-wrap:wrap}
+.u-42bc83.u-42bc83.u-42bc83{color:var(--ap-dim);margin:0;font-style:italic}
+.u-55d70f.u-55d70f.u-55d70f{margin-top:10px;padding:10px;background:var(--ap-rail)}
+.u-5fb355.u-5fb355.u-5fb355{margin:4px 0 0;padding-left:16px;font-size:11px;color:var(--ap-dim);line-height:1.45}
+.u-6157e8.u-6157e8.u-6157e8{display:flex;gap:6px;flex-wrap:wrap}
+.u-6ab333.u-6ab333.u-6ab333{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--ap-line)}
+.u-6cb285.u-6cb285.u-6cb285{font-size:12px}
+.u-7343f6.u-7343f6.u-7343f6{display:flex;flex-wrap:wrap;gap:4px}
+.u-750b3f.u-750b3f.u-750b3f{font-size:11.5px;color:var(--ap-muted)}
+.u-7aa8f8.u-7aa8f8.u-7aa8f8{margin:0;font-size:10.5px;color:var(--ap-dim);text-align:center}
+.u-822975.u-822975.u-822975{font-size:11px;color:var(--ap-muted);margin:0}
+.u-87ff8a.u-87ff8a.u-87ff8a{border:1px solid var(--ap-line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--ap-rail)}
+.u-8afc9b.u-8afc9b.u-8afc9b{font-size:11.5px;color:var(--ap-muted);margin:0}
+.u-8c98e2.u-8c98e2.u-8c98e2{padding:6px 14px;font-size:12px}
+.u-8eede2.u-8eede2.u-8eede2{font-size:11.5px;cursor:pointer;color:var(--ap-muted);display:flex;align-items:center;gap:5px}
+.u-92d8fd.u-92d8fd.u-92d8fd{font-size:11.5px;padding:5px 10px}
+.u-960c34.u-960c34.u-960c34{padding:4px 8px;font-size:11px;background:var(--ap-card);border-radius:6px;color:inherit;border:1px solid var(--ap-line)}
+.u-97445a.u-97445a.u-97445a{flex:1}
+.u-97f187.u-97f187.u-97f187{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--ap-muted);margin:8px 0 0}
+.u-9b0f81.u-9b0f81.u-9b0f81{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--ap-dim);margin-top:2px}
+.u-9d1d80.u-9d1d80.u-9d1d80{font-size:10.5px;color:var(--ap-dim);margin:0}
+.u-a20105.u-a20105.u-a20105{margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:11px}
+.u-a22593.u-a22593.u-a22593{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--ap-muted)}
+.u-a76d59.u-a76d59.u-a76d59{display:flex;gap:8px}
+.u-a8dc98.u-a8dc98.u-a8dc98{color:var(--ap-text);margin:0;font-weight:500}
+.u-adba67.u-adba67.u-adba67{width:24px;height:24px;padding:0;border:none;border-radius:50%;cursor:pointer}
+.u-adf2b0.u-adf2b0.u-adf2b0{color:var(--ap-muted)}
+.u-b16a11.u-b16a11.u-b16a11{margin:0;font-size:15px;font-weight:650;letter-spacing:-0.2px}
+.u-b87ca3.u-b87ca3.u-b87ca3{display:flex;align-items:center;gap:10px}
+.u-c6bc9e.u-c6bc9e.u-c6bc9e{font-size:11px;color:var(--ap-dim);margin:8px 0}
+.u-c7a108.u-c7a108.u-c7a108{width:140px;margin:0;accent-color:var(--ap-accent)}
+.u-c7bb46.u-c7bb46.u-c7bb46{font-size:10.5px;color:var(--ap-muted)}
+.u-c7da91.u-c7da91.u-c7da91{display:flex;flex-direction:column;gap:14px}
+.u-c9adc4.u-c9adc4.u-c9adc4{align-self:flex-start}
+.u-cc1473.u-cc1473.u-cc1473{width:90px;margin:0 4px;accent-color:var(--ap-accent)}
+.u-d151ba.u-d151ba.u-d151ba{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;font-size:10.5px;padding:6px 16px;background:var(--ap-overlay-bg);color:var(--ap-overlay-text);border:1px solid var(--ap-line);border-radius:20px;backdrop-filter:blur(12px);z-index:10;white-space:nowrap}
+.u-d2d96f.u-d2d96f.u-d2d96f{font:inherit;font-size:12px;background:var(--ap-card);color:var(--ap-text);border:1px solid var(--ap-line);border-radius:6px;padding:6px 8px}
+.u-d37df1.u-d37df1.u-d37df1{font-size:11px;font-weight:600;color:var(--ap-accent);padding:0 4px}
+.u-d4ff1d.u-d4ff1d.u-d4ff1d{font-size:11px;color:var(--ap-dim);line-height:1.4}
+.u-e065b4.u-e065b4.u-e065b4{width:28px;height:28px;padding:0;border-radius:50%;display:grid;place-items:center}
+.u-e12feb.u-e12feb.u-e12feb{display:flex;flex-direction:column;gap:12px}
+.u-e510e8.u-e510e8.u-e510e8{max-height:160px;object-fit:contain;margin:4px 0}
+.u-e792b5.u-e792b5.u-e792b5{margin-top:auto;padding-top:14px;border-top:1px solid var(--ap-line);display:flex;flex-direction:column;gap:8px}
+.u-f2c090.u-f2c090.u-f2c090{flex:1;font-size:11.5px;padding:5px 10px}
+.u-f33daa.u-f33daa.u-f33daa{font-size:11.5px;font-weight:550;color:var(--ap-muted);display:flex;align-items:center;gap:6px}
+.u-f7e1f3.u-f7e1f3.u-f7e1f3{font:inherit;font-size:11px;background:var(--ap-card);color:var(--ap-text);border:1px solid var(--ap-line);border-radius:6px;padding:5px 8px}
+.u-fa7bc6.u-fa7bc6.u-fa7bc6{font-size:11px;padding:4px 8px;background:var(--ap-card)}
+.u-faf7a9.u-faf7a9.u-faf7a9{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.u-fe10d0.u-fe10d0.u-fe10d0{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:16px;background:none}
