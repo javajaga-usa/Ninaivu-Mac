@@ -1483,7 +1483,7 @@ function openFolderPicker(options = {}) {
   $('#fm-manual').value = '';
   $('#folder-modal h2').textContent = picker.title;
   $('#fm-apply').textContent = picker.cta;
-  return loadBrowse(picker.start);
+  return loadBrowse(picker.start, { clearsTyped: false });
 }
 
 /* The typed path and the browsed folder are two ways of answering the same
@@ -1497,7 +1497,7 @@ function refreshApply() {
   apply.title = apply.disabled ? i18n.t('Pick a folder inside this one, or type a path') : '';
 }
 
-async function loadBrowse(path) {
+async function loadBrowse(path, { clearsTyped = true } = {}) {
   const list = $('#fm-dirs');
   const loading = el('p', 'hint', i18n.t('Loading…'));
   loading.style.padding = '12px';
@@ -1514,8 +1514,9 @@ async function loadBrowse(path) {
   browseSelectable = picker?.anyFolder ? true : data.selectable !== false;
   // Choosing from the tree is an answer, so it replaces whatever was typed
   // earlier — otherwise `typed || browsePath` submits the old string and the
-  // folder the admin just clicked is silently ignored.
-  $('#fm-manual').value = '';
+  // folder the admin just clicked is silently ignored. The opening load is
+  // no answer yet: clearing there races the first keystrokes and eats them.
+  if (clearsTyped) $('#fm-manual').value = '';
   $('#fm-path').textContent = data.path;
 
   refreshApply();

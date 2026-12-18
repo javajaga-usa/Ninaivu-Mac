@@ -181,6 +181,17 @@
   background: var(--pe-btn-bg); border-radius: 9px; padding: 9px 13px; cursor: pointer;
   transition: background .15s, border-color .15s, color .15s;
 }
+/* WebKit draws an appearance:auto <select> with native popup metrics and
+   quietly drops the author's padding and min-height as soon as a border or a
+   background touches it. appearance:none plus a drawn chevron keeps every
+   engine on the same page: the select wears the same clothes as its buttons. */
+.photo-editor select {
+  -webkit-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238b94a3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 30px;
+}
 .photo-editor button:hover:enabled { background: var(--pe-btn-hover); border-color: var(--pe-btn-hover-border); }
 .photo-editor button:disabled { opacity: .38; cursor: default; }
 .photo-editor [data-action="close"] { font-size: 14px; width: 30px; height: 30px; padding: 0; border-radius: 50%; flex: none; margin-left: 2px; }
@@ -194,7 +205,7 @@
 .photo-editor .pe-export { display: flex; align-items: center; gap: 10px; flex: none; }
 .photo-editor .pe-export-field { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--pe-dim); }
 .photo-editor .pe-export-field[hidden] { display: none; }
-.photo-editor .pe-export select { padding: 8px 10px; font-size: 12px; }
+.photo-editor .pe-export select { padding: 8px 30px 8px 10px; font-size: 12px; }
 .photo-editor .pe-export input[type=range] { width: 90px; }
 .photo-editor .pe-export output { min-width: 2ch; font-variant-numeric: tabular-nums; color: var(--pe-text); }
 .photo-editor .pe-download { padding: 9px 16px; white-space: nowrap; }
@@ -252,7 +263,7 @@
   margin-left: 8px; display: flex; align-items: center; gap: 8px; flex: none;
   font-size: 11px; color: var(--pe-muted);
 }
-.photo-editor .pe-zoom select { padding: 6px 9px; font-size: 11px; background: var(--pe-card); border-radius: 8px; border: 1px solid var(--pe-line); }
+.photo-editor .pe-zoom select { padding: 6px 29px 6px 9px; font-size: 11px; background-color: var(--pe-card); border-radius: 8px; border: 1px solid var(--pe-line); }
 
 /* `safe` matters: when the picture is bigger than the viewport — zoomed to
    200% — centring would otherwise push its top-left out of reach. */

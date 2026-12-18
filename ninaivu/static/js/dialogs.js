@@ -128,8 +128,8 @@ class DialogLayer {
     };
     if (node.tagName === 'DIALOG') node.addEventListener('keydown', record.keydown);
     record.controller = {
-      open: ({ opener = document.activeElement } = {}) => {
-        if (!this.visible(record)) record.opener = opener;
+      open: ({ opener } = {}) => {
+        if (!this.visible(record)) record.opener = opener ?? this.resolveOpener();
         if (node.tagName === 'DIALOG') { if (!node.open) node.showModal(); }
         else node.hidden = false;
         this.sync([node]);
@@ -151,6 +151,19 @@ class DialogLayer {
     const node = record.node;
     return node.isConnected && !node.hidden && (node.tagName !== 'DIALOG' || node.open)
       && node.getClientRects().length > 0;
+  }
+
+  // macOS WebKit never focuses a button on click: focus stays on the dialog
+  // container register() made focusable, which would then be recorded as the
+  // opener and handed back on close. The pointerdown target is the element the
+  // user actually activated, so it is the honest opener on that engine.
+  resolveOpener() {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement
+        && active.isConnected && !this.records.has(active)) return active;
+    const start = this.pointerStart;
+    if (start?.isConnected && !start.closest?.('[hidden], [inert]')) return start;
+    return active;
   }
 
   top() { return this.stack.at(-1); }
