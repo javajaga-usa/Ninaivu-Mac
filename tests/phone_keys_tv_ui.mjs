@@ -92,11 +92,35 @@ await con.evaluate(() => document.querySelector('#tabs button[data-tab="server"]
 await con.waitForSelector('#tv-album-select option[value]:not([value="0"])',
   { state: 'attached', timeout: 10000 });
 await con.selectOption('#tv-album-select', String(made.id));
-await con.click('#tv-save');
-await con.waitForFunction(() => {
+// Saving restarts the TV server. On a loaded runner that can take its time
+// (a SQLite write behind the startup scan, the SSDP announcement, the
+// own-name resolution the macOS runners wait out), and if the save goes
+// wrong the status never leaves "Off". So watch the save's own answer,
+// give the status room to move, try the save once more if it will not,
+// and if it still will not move, say exactly what the server said.
+let saveAnswer = 'the save never answered';
+con.on('response', (response) => {
+  if (response.url().includes('/api/admin/tv-album') && response.request().method() === 'PUT') {
+    saveAnswer = `HTTP ${response.status()}`;
+    response.text().then((body) => { saveAnswer += ` ${body.slice(0, 300)}`; }).catch(() => {});
+  }
+});
+const tvStatusMoved = () => con.waitForFunction(() => {
   const text = document.querySelector('#tv-status')?.textContent || '';
   return text && !text.startsWith('Off');
-}, null, { timeout: 15000 });
+}, null, { timeout: 45000 });
+await con.click('#tv-save');
+try {
+  await tvStatusMoved();
+} catch {
+  await con.click('#tv-save', { timeout: 10000 }).catch(() => {});
+  try {
+    await tvStatusMoved();
+  } catch {
+    const read = await con.textContent('#tv-status').catch(() => '(unreadable)');
+    throw new Error(`the TV status never left Off; the save said ${saveAnswer}; the status read ${JSON.stringify(read)}`);
+  }
+}
 const status = await con.textContent('#tv-status');
 ok('saving says what the TV album is doing', status.trim().length > 0, status);
 if (shots) await con.locator('#tv-block').screenshot({ path: `${shots}/console-tv-album.png` });

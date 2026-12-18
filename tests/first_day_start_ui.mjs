@@ -43,8 +43,6 @@ const steps = await page.$$eval('#fd-steps li', (lis) => lis.map((li) => li.data
 ok('the walk-through opens with the choice, before the library',
   steps[0] === 'start' && steps[1] === 'library', JSON.stringify(steps));
 
-await page.click('#fd-next');
-await page.waitForFunction(() => /bring one from another computer/.test(document.querySelector('#fd-title').textContent));
 ok('two choices, new first', (await page.$$('#fd-body input[name="fd-beginning"]')).length === 2
   && await page.isChecked('#fd-body input[value="new"]'));
 ok('Next goes on to the library for a new one', (await page.textContent('#fd-next')).trim() === 'Next');

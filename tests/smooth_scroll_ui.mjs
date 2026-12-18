@@ -35,6 +35,25 @@ const page = await context.newPage();
 // element at a higher one) and whether a tile was still waiting for its
 // picture when it started.
 await page.addInitScript(() => {
+  // A loaded runner lets the grid's own settle timer run out between wheel
+  // notches dispatched from here: the grid stops 140 ms after the last one,
+  // however the test meant it, and the checks below read a stop mid-scroll.
+  // So the gallery is driven from inside the page instead — one notch per
+  // animation frame — and the grid's state is what the test reads, not a
+  // wall clock. Same trick as far_scroll's __coast, which never stalled.
+  window.__drive = { running: false };
+  window.__driveScroll = (px) => {
+    if (window.__drive.running) return;
+    window.__drive.running = true;
+    const scroller = document.querySelector('#scroller');
+    const step = () => {
+      if (!window.__drive.running) { window.__drive.running = false; return; }
+      scroller.scrollTop += px;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  window.__driveStop = () => { window.__drive.running = false; };
   const Native = window.Image;
   window.__aheadWhileLoading = 0;
   window.__ahead = 0;
@@ -101,8 +120,11 @@ await page.waitForTimeout(500);
 const hoveredBefore = await page.evaluate(() => document.querySelectorAll('#grid .cell:hover').length);
 ok('a resting pointer hovers the tile under it', hoveredBefore === 1, `hovered=${hoveredBefore}`);
 
-await page.mouse.wheel(0, 240);
-await page.waitForTimeout(40);
+// Keep the gallery genuinely scrolling while this looks at it: the drive
+// above scrolls it every frame, so the grid's settle timer never runs out.
+await page.evaluate(() => window.__driveScroll(12));
+await page.waitForFunction(() => document.querySelector('#grid').classList.contains('scrolling'),
+  null, { timeout: 15000, polling: 50 });
 // The tile under the pointer mid-scroll: hovered, as far as the browser is
 // concerned, but showing none of it.
 const hoverLook = () => page.evaluate(() => {
@@ -124,7 +146,10 @@ ok('but still take the pointer', during.pointer !== 'none', JSON.stringify(durin
 
 // Stopped, with the mouse where it was: still no hover look. Brought back at
 // the stop, it lit up between every notch of a wheel and dropped again.
-await page.waitForTimeout(500);
+await page.evaluate(() => window.__driveStop());
+await page.waitForFunction(() => !document.querySelector('#grid').classList.contains('scrolling'),
+  null, { timeout: 15000, polling: 50 }).catch(() => {});
+await page.waitForTimeout(300);
 const stopped = await hoverLook();
 ok('the scroll stopping alone does not bring the hover back',
   !stopped.scrolling && stopped.zoom === 'none', JSON.stringify(stopped));
@@ -147,21 +172,25 @@ ok('the hover comes back once the scroll stops',
 /* -- a click straight after a scroll --------------------------------- */
 
 // A trackpad goes on scrolling for a moment after the fingers lift, and the
-// click that comes in that moment is meant for the tile under it.
+// click that comes in that moment is meant for the tile under it. The drive
+// keeps the gallery scrolling through all three clicks, so each one lands
+// mid-scroll however slow the runner is; a wall-clock wait here is what let
+// the grid settle out from under the click on a loaded machine.
+await page.evaluate(() => window.__driveScroll(12));
 let opened = 0;
 for (let i = 0; i < 3; i++) {
-  await page.mouse.wheel(0, 300);
-  await page.waitForTimeout(50);
-  const mid = await page.evaluate(() => document.querySelector('#grid').classList.contains('scrolling'));
+  await page.waitForFunction(() => document.querySelector('#grid').classList.contains('scrolling'),
+    null, { timeout: 15000, polling: 50 });
   await page.mouse.click(600, 420);
   await page.waitForTimeout(600);
   const open = await page.evaluate(() => !document.querySelector('#viewer').hidden);
-  if (mid && open) opened++;
+  if (open) opened++;
   if (open) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }
 }
+await page.evaluate(() => window.__driveStop());
 ok('a click mid-scroll opens the photograph under it', opened === 3, `${opened} of 3`);
 
 /* -- pictures fetched ahead in both directions ------------------------ */
@@ -292,12 +321,14 @@ const scrollOn = async () => {
       attributes: true, attributeOldValue: true, attributeFilter: ['class'],
     });
   });
-  for (let i = 0; i < 40; i++) {                  // 1,500 px a second, for two seconds
-    await page.mouse.wheel(0, 75);
-    await page.waitForTimeout(50);
-  }
+  // Driven from inside the page, one notch per animation frame: a wall clock
+  // between notches dispatched over CDP is what a loaded runner turns into a
+  // scroll that stops, and a stop sharpens what is on screen mid-scroll.
+  await page.evaluate(() => window.__driveScroll(25)); // 1,500 px a second, for two seconds
+  await page.waitForTimeout(2000);
   const sizes = await sizesOnScreen();
   const stops = await page.evaluate(() => { window.__stopWatch.disconnect(); return window.__stops; });
+  await page.evaluate(() => window.__driveStop());
   return { ...sizes, stops };
 };
 await page.mouse.move(640, 400);

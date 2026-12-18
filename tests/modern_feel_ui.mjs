@@ -88,16 +88,23 @@ async function gallery(motion) {
      /transparent transparent|rgba\(0, 0, 0, 0\) rgba\(0, 0, 0, 0\)/.test(bars.resting) && bars.moving !== bars.resting,
      JSON.stringify(bars));
 
-  // Glass for the menus, never for the top bar.
+  // Glass for the menus, never for the top bar. Whether the glass is there is
+  // the machine's to decide: a browser without the blur, or one asked for less
+  // transparency, keeps the solid surface (premium.css). So the check is that
+  // the menu is glass exactly when this environment allows transparency —
+  // not that it is always glass, which a headless runner may rightly refuse.
   await page.click('#view-btn');
   await wait(300);
   const look = await page.evaluate(() => {
     const menu = getComputedStyle(document.querySelector('.segmented.view-menu-list'));
     const bar = getComputedStyle(document.querySelector('.topbar'));
     const blur = (s) => s.backdropFilter || s.webkitBackdropFilter || '';
-    return { menu: blur(menu), radius: menu.borderTopLeftRadius, bar: blur(bar) };
+    const allowed = (CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)'))
+      && !matchMedia('(prefers-reduced-transparency: reduce)').matches;
+    return { menu: blur(menu), radius: menu.borderTopLeftRadius, bar: blur(bar), allowed };
   });
-  ok('the view menu is frosted glass', look.menu.includes('blur'), JSON.stringify(look));
+  ok('the view menu is frosted glass when transparency is allowed',
+     look.allowed ? look.menu.includes('blur') : !look.menu.includes('blur'), JSON.stringify(look));
   ok('a floating menu has the scale’s 16 px corners', look.radius === '16px', JSON.stringify(look));
   ok('the top bar stays solid', !look.bar.includes('blur'), JSON.stringify(look));
   await page.keyboard.press('Escape');

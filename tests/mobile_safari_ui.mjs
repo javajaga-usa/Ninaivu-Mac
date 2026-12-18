@@ -53,8 +53,13 @@ try {
       }, voice);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}px search stays inside the screen`);
       assert.ok(await page.locator('#search').evaluate(node => {
+        // clientWidth means content width in some engines and padding box in
+        // others; the layout rect is border-box everywhere, so derive the real
+        // text area from it instead of trusting either convention.
         const style = getComputedStyle(node);
-        return node.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) >= 40;
+        const box = node.getBoundingClientRect().width;
+        return box - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)
+          - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) >= 40;
       }), `${width}px search leaves room to read the query`);
     }
   }
