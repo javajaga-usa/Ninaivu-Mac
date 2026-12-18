@@ -279,6 +279,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The macOS 15 runners cannot resolve their own host name: every
+      # getaddrinfo(gethostname()) the fixture app makes (the addresses the
+      # console lists, the certificate's names) waits out an mDNS timeout,
+      # and the app never becomes ready. The same step the full-tier job
+      # has; a real Mac resolves its own name at once and does not need it.
+      - name: Let the runner resolve its own name
+        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
+        run: |
+          name=$(hostname)
+          echo "127.0.0.1 ${name} ${name%%.*} ${name%%.*}.local" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache || true
+
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
