@@ -30,11 +30,43 @@ def local(hour, minute=0):
                         0, 0, -1))
 
 
+class EasyPressure:
+    """A memory meter that always says there is room.
+
+    These tests are about the modes, not about whatever memory happens to be
+    free on the machine running them: on a Mac Studio with the gallery open,
+    the real meter says "short of memory", and that reading leaked into every
+    assertion below as a reason the mode rules were not being tested.
+    """
+
+    def hold(self):
+        return None
+
+    def room(self, size):
+        return max(1, int(size))
+
+    def memory_short(self):
+        return False
+
+
+class TightPressure:
+    """A memory meter that says the machine is out of memory."""
+
+    def hold(self):
+        return "the computer is short of memory"
+
+    def room(self, size):
+        return 1
+
+    def memory_short(self):
+        return True
+
+
 def make(mode="balanced", at=None, night=("23:00", "06:00")):
     cfg = SimpleNamespace(workload_mode=mode, workload_night_start=night[0],
                           workload_night_end=night[1])
     clock = Clock(at if at is not None else local(14))
-    return wl.Workload(cfg, clock=clock), clock
+    return wl.Workload(cfg, clock=clock, pressure=EasyPressure()), clock
 
 
 def watch_a_video(work):
@@ -130,6 +162,19 @@ def test_overnight_runs_flat_out_at_night_unless_a_video_is_on():
 def test_an_unknown_mode_is_balanced():
     work, _ = make("turbo")
     assert work.mode == "balanced"
+
+
+def test_a_short_memory_meter_holds_the_analysis_in_every_mode():
+    """The machine's memory is a reason of its own, beside the modes: with the
+    meter saying short, the analysis waits in every mode, and only the
+    analysis — indexing new files still appears."""
+    cfg = SimpleNamespace(workload_mode="balanced", workload_night_start="23:00",
+                          workload_night_end="06:00")
+    work = wl.Workload(cfg, clock=Clock(local(2)), pressure=TightPressure())
+    assert work.hold(wl.ANALYSIS) == "the computer is short of memory"
+    assert work.hold(wl.INDEX) is None
+    assert work.room(wl.ANALYSIS, 8) == 1
+    assert work.room(wl.INDEX, 8) == 8
 
 
 # -- waiting a turn ---------------------------------------------------------------

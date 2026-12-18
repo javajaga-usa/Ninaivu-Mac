@@ -9,7 +9,6 @@ computer, and only the Windows build carried a Tamil font.
 """
 
 import json
-import re
 import shutil
 import subprocess
 from pathlib import Path

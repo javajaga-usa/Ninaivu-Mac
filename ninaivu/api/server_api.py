@@ -28,7 +28,7 @@ from ..storage import db
 from ..server.auth import current_user, require_admin
 from ..utils.resources import budget
 from ._body import json_body, json_object
-from ..words import refusal, said
+from ..words import refusal
 
 try:
     import psutil

@@ -18,9 +18,25 @@ import pytest
 from ninaivu import Services
 from ninaivu.features.books import media as books
 from ninaivu.features.films import media as films
+from ninaivu.server import pressure as pressure_mod
 from ninaivu.storage import db, resume
 from ninaivu.features.books import storage as book_store
 from ninaivu.features.films import storage as film_store
+
+#: The memory reading the tests below control: a meter that always says there
+#: is room. These tests are about carrying work on across a restart, not about
+#: whatever memory happens to be free on the machine running them: on a computer
+#: short of memory the real meter holds the analysis (server/pressure.py), and
+#: an assertion that the analysis carries on fails for a reason that is not the
+#: one under test. The same seam tests/test_cloud_parallel.py and
+#: tests/test_daily_catchup.py use.
+PLENTY = (36 * 1024 ** 3, 36 * 1024 ** 3)
+
+
+def _at_plenty(services) -> None:
+    """Give *services*' workload a memory meter that always says there is room."""
+    services.workload.pressure = pressure_mod.Pressure(
+        services.workload, memory=lambda: PLENTY)
 
 
 # -- "Analysing with AI": the scan's analysis ---------------------------------------
@@ -70,6 +86,7 @@ def analysing(scanned, monkeypatch):
 def test_analysis_stopped_by_a_restart_carries_on(analysing):
     cfg, conn = analysing
     first = Services(cfg)
+    _at_plenty(first)
     first.start()
     try:
         assert _until(lambda: first.scanner.progress.snapshot().get("status") == "tagging")
@@ -80,6 +97,7 @@ def test_analysis_stopped_by_a_restart_carries_on(analysing):
     assert left > 0, "the analysis finished before the restart"
 
     second = Services(cfg)
+    _at_plenty(second)
     second.start()
     try:
         assert _until(lambda: _owed(conn) == 0), f"{_owed(conn)} of {left} still owed"
@@ -95,6 +113,7 @@ def test_analysis_held_for_the_daily_catch_up_waits_for_it_after_a_restart(analy
     cfg.daily_catchup_at = time.strftime("%H:%M", time.localtime(time.time() + 3 * 3600))
     cfg.daily_catchup_hours = 1
     first = Services(cfg)
+    _at_plenty(first)
     first.start()
     try:
         assert _until(lambda: first.scanner.progress.snapshot().get("held"))
@@ -103,6 +122,7 @@ def test_analysis_held_for_the_daily_catch_up_waits_for_it_after_a_restart(analy
     owed = _owed(conn)
 
     second = Services(cfg)
+    _at_plenty(second)
     second.start()
     try:
         assert _until(lambda: second.scanner.running

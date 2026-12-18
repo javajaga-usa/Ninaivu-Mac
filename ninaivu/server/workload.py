@@ -238,7 +238,8 @@ def from_outside(remote_addr: str | None, headers: Any = None, trusted_proxies: 
 class Workload:
     """The household's claim on the machine, and each job's turn."""
 
-    def __init__(self, cfg: Any, clock: Callable[[], float] = time.time) -> None:
+    def __init__(self, cfg: Any, clock: Callable[[], float] = time.time,
+                 pressure: Any = None) -> None:
         self.cfg = cfg
         self._clock = clock
         self._lock = threading.Lock()
@@ -254,8 +255,12 @@ class Workload:
         #: When a phone last sent photographs (the phone inbox, the phone backup).
         self._phone_at = 0.0
         #: What the household and the memory leave for the analysis (server/pressure.py).
-        from .pressure import Pressure                      # noqa: PLC0415
-        self.pressure = Pressure(self)
+        #: Callers that govern the machine themselves — a test, a benchmark —
+        #: may bring their own meter; without one, the machine's real memory.
+        if pressure is None:
+            from .pressure import Pressure                  # noqa: PLC0415
+            pressure = Pressure(self)
+        self.pressure = pressure
 
     # -- what the household is doing ---------------------------------------
 

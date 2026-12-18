@@ -4,7 +4,6 @@ and never written over somebody else's file. Nothing here needs a display."""
 
 from __future__ import annotations
 
-import os
 import plistlib
 import sys
 import threading

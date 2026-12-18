@@ -121,7 +121,6 @@ def test_an_edit_before_the_first_look_at_an_old_encrypted_record_is_sent(upload
 
 # -- R3 ----------------------------------------------------------------------
 
-from test_audit_2026_11_25 import _installed, _sound, _where, posix_only  # noqa: E402
 
 
 STOPPED = textwrap.dedent("""

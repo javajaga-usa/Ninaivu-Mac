@@ -1,5 +1,5 @@
 """Packaged entry points report failures before claiming the desktop."""
-from ninaivu.desktop import app, errors, tray
+from ninaivu.desktop import app, errors
 
 
 def test_startup_failure_is_visible(monkeypatch):

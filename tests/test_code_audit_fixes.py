@@ -284,6 +284,10 @@ def test_ffmpeg_errors_are_not_written_into_an_undrained_pipe(tmp_path, monkeypa
 
     monkeypatch.setattr(proxies, "ffmpeg_path", lambda: "ffmpeg")
     monkeypatch.setattr(proxies.subprocess, "Popen", FakeProcess)
+    # The Popen patch above reaches the whole subprocess module, the hardware
+    # encoder's probe included: with the answer already known, the probe does
+    # not run, and what this test captures is the conversion's own call.
+    monkeypatch.setitem(proxies._hardware_h264, "ffmpeg", False)
     source = tmp_path / "clip.avi"
     source.write_bytes(b"not a video")
     store = proxies.ProxyStore(tmp_path)

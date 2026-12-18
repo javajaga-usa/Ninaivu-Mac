@@ -301,8 +301,16 @@ jobs:
         run: |
           tag=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
           echo "the latest release: $tag"
-          git worktree add "$RUNNER_TEMP/older" "$tag"
+          if [ -z "$tag" ]; then
+            # No release has gone out from this repository yet: there is nothing
+            # to upgrade from. The first release makes this check live.
+            echo "no release tag exists yet — the upgrade check begins with the first release." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "NINAIVU_NO_RELEASE=1" >> "$GITHUB_ENV"
+          else
+            git worktree add "$RUNNER_TEMP/older" "$tag"
+          fi
       - name: Upgrade from it, recover, and roll back to it
+        if: env.NINAIVU_NO_RELEASE != '1'
         run: python tools/check_upgrade_source.py "$RUNNER_TEMP/older" . --work "$RUNNER_TEMP/upgrade"
 
   speed:

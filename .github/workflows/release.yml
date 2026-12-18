@@ -327,7 +327,13 @@ jobs:
           tag=$(gh release view --repo "$repo" --json tagName -q .tagName 2>/dev/null || true)
           if [ -z "$tag" ]; then
             repo=$GITHUB_REPOSITORY
-            tag=$(gh release view --repo "$repo" --json tagName -q .tagName)
+            tag=$(gh release view --repo "$repo" --json tagName -q .tagName 2>/dev/null || true)
+          fi
+          if [ -z "$tag" ]; then
+            # No release has gone out yet, in either place: there is no library
+            # to bring across. The first release makes this check live.
+            echo "no release exists yet — the bring-across check begins with the first release." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           echo "the latest release: $tag, in $repo"
           asset="Ninaivu-${tag#v}-macos-arm64-portable.zip"

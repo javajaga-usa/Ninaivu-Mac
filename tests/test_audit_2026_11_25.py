@@ -161,7 +161,6 @@ def test_a_date_change_without_hard_links_never_replaces_a_file_made_meanwhile(
 import shutil  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
-import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]

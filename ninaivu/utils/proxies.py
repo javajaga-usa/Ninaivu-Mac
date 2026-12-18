@@ -145,6 +145,14 @@ def _has_hardware_h264(ffmpeg: str | None) -> bool:
 
 
 def _video_args(threads: int, preset: str, crf: str) -> list[str]:
+    # Note on decode hardware acceleration: `-hwaccel videotoolbox` is
+    # deliberately absent. The ffmpeg build this edition ships with has the
+    # VideoToolbox *encoders* (used below) but no VideoToolbox *decoders*, so
+    # the flag silently falls back to the software decoder — and measurement
+    # showed that fallback path is slower than plain software decoding
+    # (0.52 s vs 0.20 s for a 1080p HEVC clip on the Mac Studio). The encode
+    # side is the real win and is kept; if a future ffmpeg gains VT decoders,
+    # revisit this.
     scale = ["-vf", f"scale=-2:'min({PROXY_HEIGHT},ih)'"]
     if _has_hardware_h264(ffmpeg_path()):
         # The chip, not the cores: faster than realtime at a quality the sofa
