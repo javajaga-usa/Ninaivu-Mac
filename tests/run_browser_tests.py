@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -221,6 +222,41 @@ def build_fixture_library(root: Path) -> None:
 
     # The companion video fragment for the live photo
     _clip(mov_path, "2022-12-15T14:30:00Z")
+
+
+#: The name of the file Ninaivu writes into its state directory to say where
+#: it is running (ninaivu/server/runfile.py). The ports a test asks for are a
+#: request, not a promise: on a Mac the system can hand the same ephemeral
+#: port to another process in the window between find_free_ports letting it go
+#: and the app binding it — rapportd, the Continuity daemon, held 49223 on one
+#: CI afternoon — and Ninaivu then politely moves to the next free one. The
+#: app writes down where it really ended up; the test asks that, so a moved
+#: port cannot mislead it.
+RUN_FILE_NAME = "ninaivu.run"
+
+
+def wait_for_runfile(state_dir: Path, proc: subprocess.Popen,
+                     timeout: float = 30.0) -> dict | None:
+    """Wait for the app to write down its real ports, and read them.
+
+    Returns the runfile's payload — which holds `port` and `admin_port`, the
+    ports the servers actually bound — or None if the app ended before it
+    could say where it was, in which case its own output is the next thing
+    to read.
+    """
+    runfile = state_dir / RUN_FILE_NAME
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            payload = json.loads(runfile.read_text(encoding="utf-8"))
+            if payload.get("port"):
+                return payload
+        except (OSError, ValueError):
+            pass
+        if proc.poll() is not None:
+            return None
+        time.sleep(0.1)
+    return None
 
 
 def wait_for_ready(url: str, timeout: float = 30.0) -> bool:
@@ -781,6 +817,13 @@ def run_group(fixture: str, tests: list[Path], node: str,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True)
     try:
+        # The ports asked for above are only what the OS happened to hand out;
+        # the app may have moved off them (see RUN_FILE_NAME). Ask the run
+        # file where the server really is, and build the URLs from that.
+        actual = wait_for_runfile(state_dir, proc)
+        if actual is not None:
+            home_port = int(actual.get("port", home_port))
+            admin_port = int(actual.get("admin_port", admin_port))
         home_url = f"http://127.0.0.1:{home_port}"
         admin_url = f"http://127.0.0.1:{admin_port}"
         if not wait_for_ready(f"{home_url}/api/status"):
