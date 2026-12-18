@@ -2457,7 +2457,15 @@ class ArchiveJob:
                 # rename at the end of the copy. Claim it here so two workers
                 # cannot both decide IMG_1234.jpg is available.
                 with self._decide_lock:
-                    if _claim_key(candidate) not in self._claimed:
+                    # The os.path.exists check above ran without the lock, so
+                    # by the time we hold it another worker may have filled this
+                    # exact name: its copy renamed the file into place and then
+                    # released the claim, so a name that was free a moment ago
+                    # is now a real file. Re-check the disk under the lock, or
+                    # two workers race to the same path and the second rename
+                    # clobbers the first photo.
+                    if _claim_key(candidate) not in self._claimed \
+                            and not os.path.exists(long_path(candidate)):
                         self._claimed[_claim_key(candidate)] = src_path
                         return found(candidate, False)
 
