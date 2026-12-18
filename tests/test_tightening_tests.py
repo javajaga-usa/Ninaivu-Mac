@@ -91,7 +91,7 @@ def test_the_tray_brings_its_own_pinned_dependencies():
         assert name in pinned, name
 
 
-@pytest.mark.parametrize("job", ["test", "basic-tier", "browser"])
+@pytest.mark.parametrize("job", ["full-tier", "browser"])
 def test_the_jobs_on_the_shipped_python_install_the_shipped_versions(job):
     assert "requirements/constraints-tested.txt" in _job(job), job
 

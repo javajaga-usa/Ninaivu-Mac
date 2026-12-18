@@ -6,8 +6,7 @@ name: On-device AI engine · real models
 # those models are run or pinned, and on request. Not part of the release
 # gate (tests.yml): it says whether search without PyTorch gives PyTorch's
 # vectors, whether the descriptions read as English, and how long each takes
-# on a Linux machine and on Apple silicon, which is what the household's Mac
-# mini is.
+# on the one Apple-silicon Mac this edition runs on.
 on:
   pull_request:
     branches: [main]
@@ -34,13 +33,14 @@ concurrency:
 jobs:
   models:
     name: Real models · ${{ matrix.os }}
-    runs-on: ${{ matrix.os == 'macos-15' && (vars.MAC_RUNNER || 'macos-15') || (vars.LINUX_RUNNER || 'ubuntu-latest') }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        # macos-15 is Apple silicon: ONNX Runtime's Core ML provider is there.
-        os: [ubuntu-latest, macos-15]
+        # One machine, one edition: macos-15 is Apple silicon, so ONNX
+        # Runtime's Core ML provider is there, as it is on the Mac Studio.
+        os: [macos-15]
     env:
       NINAIVU_AI_MODELS_DIR: ${{ github.workspace }}/.ai-models
       NINAIVU_STATE_DIR: ${{ github.workspace }}/.state

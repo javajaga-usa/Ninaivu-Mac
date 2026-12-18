@@ -13,24 +13,22 @@ on:
     - cron: "23 2 * * *"
   workflow_dispatch:
 
-# Nothing in the four jobs below is allowed to fail quietly. A check that
-# reports and then passes anyway is worse than no check: it costs the same
-# minutes, prints the same red text, and teaches everyone reading the summary
-# that red text means nothing. The one exception is the audit job at the
-# bottom, which on a pull request blocks only one that changes the
-# dependencies (a push to main always blocks); the reason is written there.
+# None of the jobs below is allowed to fail quietly. A check that reports
+# and then passes anyway is worse than no check: it costs the same minutes,
+# prints the same red text, and teaches everyone reading the summary that
+# red text means nothing. The one exception is the audit job at the bottom,
+# which on a pull request blocks only one that changes the dependencies (a
+# push to main always blocks); the reason is written there.
 #
 # Every job has a time limit, a few times what it takes on a good day, and
 # every test has one too (pytest-timeout, pyproject.toml): a test that hangs
 # fails in minutes, by name, instead of holding a runner for six hours.
 
-# Where the jobs run. With no repository variables set, on GitHub's own
-# runners, as always. A private repository on GitHub Free has 2,000 minutes a
-# month (macOS counts ten times), which this suite spends in about two runs,
-# so the household's Mac mini runs it instead
-# (docs/development/self-hosted-runners.md): MAC_RUNNER names its macOS
-# runner, LINUX_RUNNER the Linux ones in Docker on it, BASIC_TIER_RUNNER the
-# one held to 2 GB.
+# Where the jobs run. This edition is for one Apple-silicon Mac, so every job
+# asks for macOS: with no repository variables set, on GitHub's own macos-15
+# runners; the household's Mac Studio can run them instead
+# (docs/development/self-hosted-runners.md), and MAC_RUNNER names it. There
+# are no Linux or Windows jobs: this edition is installed on one Mac Studio.
 
 # Nothing here writes to the repository.
 permissions:
@@ -48,67 +46,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
-    name: Tests · ${{ matrix.os }} · Python ${{ matrix.python-version }}
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && (vars.LINUX_RUNNER || 'ubuntu-latest') || matrix.os }}
-    # The limit is for a hang, not for a slow machine.
-    timeout-minutes: 100
-    strategy:
-      # Every combination runs even after one fails: "it broke on one system"
-      # and "it broke everywhere" are different problems, and cancelling the
-      # rest hides which one this is.
-      fail-fast: false
-      matrix:
-        # (Names, not runners: the job's runs-on maps them, and the checks
-        # keep their names whichever machine runs them.)
-        os: ["ubuntu-latest"]
-        # One Python: the one the downloads carry (installers/python-version.txt),
-        # 3.14 since Ninaivu 4.1. Until then both 3.12 and 3.14 ran here, which
-        # doubled every job to learn the same thing twice.
-        python-version: ["3.14"]
-        # No macOS run: it was the slowest job (close to an hour) and said
-        # little the Linux runs do not. The Mac build is still made and
-        # opened on every pull request that touches it (release.yml), and
-        # the model stack still runs on Apple silicon (full-tier below).
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: "pip"
-
-      # With the exact versions the installers ship
-      # (requirements/constraints-tested.txt): the release workflow publishes
-      # only a commit these jobs passed on, so what ships is what was tested.
-      - name: Install dependencies
-        shell: bash
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-          pip install -r requirements/requirements-dev.txt -c requirements/constraints-tested.txt
-
-      # The whole suite, and it has to pass. The runners ship Node, so the
-      # browserless UI checks under tests/*.mjs run here too — the pytest
-      # wrappers that drive them skip only where Node is missing. No extension
-      # is installed for this run: the core has to pass on its own, which is
-      # what a fresh install is.
-      - name: Run the test suite (core only)
-        run: pytest -q
-
-      # Then with every extension in the repository installed, so their tests
-      # run too instead of skipping themselves. Every file that skips without
-      # an extension has to be named here; test_tightening_tests.py checks the list.
-      - name: Install the extensions
-        run: pip install -e . -e extensions/gemini -e extensions/creative-studio
-
-      - name: Run the extension tests
-        run: pytest -q tests/test_gemini_key.py tests/test_gemini_media.py tests/test_extensions.py tests/test_ai_server.py tests/test_generative_editing.py tests/test_data_security_gemini.py tests/test_data_security_cloud.py tests/test_audit_2026_09_29_security.py tests/test_audit_2026_10_06_gemini.py tests/test_audit_2026_10_06_studio.py tests/test_review_fixes_control.py tests/test_audit_2026_10_10_egress.py tests/test_audit_2026_10_10_gemini_key.py
-
   lint:
     name: Lint
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -179,56 +119,11 @@ jobs:
             -r requirements/requirements-ai.txt \
             . ./extensions/gemini ./extensions/creative-studio
 
-  # The two kinds of computer Ninaivu is tested on (docs/ROADMAP.md, server/tiers.py).
-  basic-tier:
-    name: Basic tier · 2 GB, no GPU
-    runs-on: ${{ vars.BASIC_TIER_RUNNER || vars.LINUX_RUNNER || 'ubuntu-latest' }}
-    # It takes about 40 minutes; on 30 Nov 2026, with two runs of main at
-    # once, it was cancelled at 45 in its last part. For a hang, not a slow runner.
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: "pip"
-      # At the versions the portable builds ship, as the test jobs above:
-      # the small machine this stands in for runs exactly those.
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-          pip install -r requirements/requirements-dev.txt -c requirements/constraints-tested.txt
-      # The whole suite inside a 2 GB memory cgroup, as the Basic machine
-      # would run it, in four processes one after another so what thousands
-      # of tests leave behind is not counted against the one running
-      # (tools/run_in_parts.py): a test that only passes with more memory fails here,
-      # and swap is off so it fails rather than crawls. The tier is set
-      # outright, so "auto" resolves to the light engine as it would on
-      # that box.
-      - name: Run the suite as a Basic machine
-        env:
-          NINAIVU_HARDWARE_TIER: basic
-        run: |
-          # In a container (a runner in Docker on the Mac mini) there is no
-          # systemd: the container itself is held to 2 GB with no swap
-          # (installers/ci-runner/docker-compose.yml), and checked here.
-          if [ ! -d /run/systemd/system ]; then
-            limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo max)
-            [ "$limit" != max ] && [ "$limit" -le $((2 * 1024 * 1024 * 1024)) ] || {
-              echo "::error::no systemd and no 2 GB limit on this runner (memory.max: $limit)"; exit 1; }
-            exec python tools/run_in_parts.py 4 -q -m "not tier_full"
-          fi
-          sudo systemd-run --wait --pipe --collect --same-dir \
-            --uid="$(id -u)" --gid="$(id -g)" \
-            -p MemoryMax=2G -p MemorySwapMax=0 \
-            --setenv=NINAIVU_HARDWARE_TIER=basic --setenv=PATH="$PATH" \
-            --setenv=HOME="$HOME" --setenv=LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" \
-            "$(which python)" tools/run_in_parts.py 4 -q -m "not tier_full"
-
   full-tier:
     name: Full tier · Apple silicon, model stack
-    # macos-15 runners are Apple silicon (M1): the image model runs on MPS,
-    # as it does on the household's Mac mini when that runs it.
+    # The whole suite, on the one machine this edition runs on: macos-15
+    # runners are Apple silicon, so the image model runs on MPS there, as it
+    # does on the household's Mac Studio when that runs the job.
     runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     # About 40 minutes on macos-14; the macos-15 runners took 57 to reach
     # 94% on their first run. By late November 2026 they took 72 to 86
@@ -252,11 +147,16 @@ jobs:
         with:
           python-version: "3.14"
           cache: "pip"
+      # The browserless UI checks under tests/*.mjs run through pytest wrappers
+      # that skip only where Node is missing, so the job brings Node too.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
       - name: Install dependencies and the model stack
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          pip install -r requirements/requirements-dev.txt -r requirements/requirements-ai.txt
-          pip install -e . -e extensions/creative-studio
+          pip install -r requirements/requirements-dev.txt -r requirements/requirements-ai.txt -c requirements/constraints-tested.txt
+          pip install -e . -e extensions/gemini -e extensions/creative-studio
       - name: Test the Mac Viewer photo store
         if: runner.os == 'macOS'
         run: |
@@ -271,20 +171,26 @@ jobs:
           pytest -q -m tier_full
           pytest -q -m "not tier_full"     # the rest; the Full-tier ones just ran
 
+      # Then the extension tests by name, as the list test_tightening_tests.py
+      # keeps: every file that skips itself without an extension is named here.
+      - name: Run the extension tests
+        run: pytest -q tests/test_gemini_key.py tests/test_gemini_media.py tests/test_extensions.py tests/test_ai_server.py tests/test_generative_editing.py tests/test_data_security_gemini.py tests/test_data_security_cloud.py tests/test_audit_2026_09_29_security.py tests/test_audit_2026_10_06_gemini.py tests/test_audit_2026_10_06_studio.py tests/test_review_fixes_control.py tests/test_audit_2026_10_10_egress.py tests/test_audit_2026_10_10_gemini_key.py
+
   upgrade:
     # 6.0: a checkout updated from the latest release (git pull and a
-    # restart, as the home server and the Linux PC are updated) must take the
-    # index over, a bundle saved before the update must restore after it, and
-    # the previous release must restore that bundle and start again
+    # restart, as the Mac Studio is updated) must take the index over, a
+    # bundle saved before the update must restore after it, and the previous
+    # release must restore that bundle and start again
     # (tools/check_upgrade_source.py). The portable downloads are checked the
     # same way by the release workflow (tools/check_bring_across.py).
     name: Upgrade and roll back · ${{ matrix.os }}
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && (vars.LINUX_RUNNER || 'ubuntu-latest') || (vars.MAC_RUNNER || matrix.os) }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        # One machine, one edition: the check runs where the app runs.
+        os: [macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -320,7 +226,7 @@ jobs:
     # worse fails it (tools/bench_compare.py): a shared runner is noisy.
     name: Speed against the base branch
     if: github.event_name == 'pull_request'
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -358,7 +264,7 @@ jobs:
 
   browser:
     name: Browser tests (${{ matrix.engine }})
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     # Room for a slow package mirror (tools/ci_apt_install.sh tries again,
     # another mirror first) as well as the tests: 30 minutes went on ffmpeg
     # alone once, and 28 on ffmpeg and WebKit's libraries the same day.
@@ -396,22 +302,32 @@ jobs:
       # Playwright at the version build-tools.txt gives the guide builds, so a
       # new release cannot change what these tests see without a commit.
       # ffmpeg makes the Live Photo clips in the pairs fixture real videos;
-      # without it they are empty files the viewer cannot play.
+      # without it they are empty files the viewer cannot play. The macOS
+      # runners bring it themselves; the apt branch is for a self-hosted Linux
+      # runner, where tools/ci_apt_install.sh fetches it behind the cache.
       - name: Install dependencies
         run: |
-          export CI_APT_CACHE="$HOME/.cache/ci-apt"     # what the step above keeps
-          tools/ci_apt_install.sh ffmpeg
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            export CI_APT_CACHE="$HOME/.cache/ci-apt"     # what the step above keeps
+            tools/ci_apt_install.sh ffmpeg
+          else
+            command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          fi
           python -m pip install --upgrade pip setuptools wheel
           pip install -r requirements/requirements-dev.txt -c requirements/constraints-tested.txt
           npm install --no-save playwright@1.63.0
-          tools/ci_apt_install.sh --run npx playwright install --with-deps ${{ matrix.engine }}
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            tools/ci_apt_install.sh --run npx playwright install --with-deps ${{ matrix.engine }}
+          else
+            npx playwright install ${{ matrix.engine }}
+          fi
 
       - name: Run browser tests
         run: python tests/run_browser_tests.py --engine ${{ matrix.engine }}
 
   audit:
     name: Dependency audit
-    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-15' }}
     timeout-minutes: 30
     # On a pull request it blocks only when the change touches what Ninaivu
     # depends on. An advisory somebody published this morning about a library

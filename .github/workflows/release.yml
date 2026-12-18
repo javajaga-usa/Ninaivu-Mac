@@ -214,8 +214,7 @@ jobs:
           [ "$code" = 200 ] || { echo "::error::could not read the jobs of run $run (HTTP $code)"; exit 1; }
           bad=$(jq -r '[.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .name] | join(", ")' "$RUNNER_TEMP/api.json")
           [ -z "$bad" ] || { echo "::error::in run $run these did not pass: $bad"; exit 1; }
-          for wanted in "Tests · ubuntu-latest · Python 3.14" \
-                        "Full tier · Apple silicon" "Basic tier" "Lint"; do
+          for wanted in "Full tier · Apple silicon" "Browser tests" "Lint"; do
             found=$(jq --arg w "$wanted" '[.jobs[] | select((.name | startswith($w)) and .conclusion == "success")] | length' "$RUNNER_TEMP/api.json")
             [ "$found" -gt 0 ] || { echo "::error::run $run has no passing '$wanted' job; run Tests & Linting on main with Run workflow, which includes every system, and try again"; exit 1; }
           done

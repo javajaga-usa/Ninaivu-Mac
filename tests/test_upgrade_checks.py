@@ -65,10 +65,11 @@ def test_a_checkout_runs_its_own_package(tmp_path):
     assert env["NINAIVU_STATE_DIR"] == str(tmp_path / "state")
 
 
-def test_the_workflow_runs_both_on_linux_and_apple_silicon():
+def test_the_workflow_runs_on_apple_silicon():
     jobs = yaml.safe_load((ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8"))["jobs"]
     upgrade = jobs["upgrade"]
-    assert set(upgrade["strategy"]["matrix"]["os"]) == {"ubuntu-latest", "macos-15"}
+    # One machine, one edition: the upgrade check runs where the app runs.
+    assert set(upgrade["strategy"]["matrix"]["os"]) == {"macos-15"}
     steps = "\n".join(step.get("run", "") for step in upgrade["steps"])
     assert "tools/check_upgrade_source.py" in steps and "git worktree add" in steps
     speed = "\n".join(step.get("run", "") for step in jobs["speed"]["steps"])

@@ -196,9 +196,10 @@ def _runs(*runs, event="push"):
 
 
 #: The jobs of a Tests & Linting run: what the release gate looks for in
-#: this edition (one Mac Studio; CI checks the suite on GitHub's runners).
-EVERY_SYSTEM = ("Lint", "Tests · ubuntu-latest · Python 3.14",
-                "Basic tier · 2 GB, no GPU", "Full tier · Apple silicon, model stack")
+#: this edition (one Mac Studio; CI checks the suite on macOS runners).
+EVERY_SYSTEM = ("Lint", "Browser tests (chromium)", "Browser tests (webkit)",
+                "Full tier · Apple silicon, model stack",
+                "Upgrade and roll back · macos-15", "Dependency audit")
 
 
 def _jobs(*names, failed=()):
@@ -331,9 +332,9 @@ def test_a_cancelled_run_stops_the_release(gate):
 
 def test_failed_tests_stop_the_release(gate):
     """A run that ended as a failure stops the release: every job passed."""
-    (gate.fake / "jobs").write_text(_jobs(*EVERY_SYSTEM, failed=("Tests · ubuntu-latest · Python 3.14",)))
+    (gate.fake / "jobs").write_text(_jobs(*EVERY_SYSTEM, failed=("Full tier · Apple silicon, model stack",)))
     done, _ = gate(runs=_runs(("completed", "failure")))
-    assert done.returncode == 1 and "did not pass: Tests · ubuntu-latest · Python 3.14" in done.stdout
+    assert done.returncode == 1 and "did not pass: Full tier · Apple silicon, model stack" in done.stdout
 
 
 def test_tests_still_running_are_waited_for(gate):
@@ -527,8 +528,9 @@ def test_with_no_variables_set_every_job_runs_where_it_always_did():
             else:
                 assert runs_on in hosted, (path.name, name, runs_on)
     flow = _workflow("tests.yml")
-    # One machine, one CI matrix: the suite runs where GitHub's runners are.
-    assert flow["jobs"]["test"]["strategy"]["matrix"]["os"] == ["ubuntu-latest"]
+    # One machine, one CI matrix: the suite runs once, on macOS.
+    assert "test" not in flow["jobs"]
+    assert flow["jobs"]["full-tier"]["runs-on"] == "${{ vars.MAC_RUNNER || 'macos-15' }}"
 
 
 # --- tightened on 4 November 2026 -------------------------------------------
@@ -561,9 +563,9 @@ def test_a_passing_run_without_the_mac_stops_the_release(gate):
 
 
 def test_a_failed_job_in_the_run_stops_the_release(gate):
-    (gate.fake / "jobs").write_text(_jobs(*EVERY_SYSTEM, failed=("Tests · ubuntu-latest · Python 3.14",)))
+    (gate.fake / "jobs").write_text(_jobs(*EVERY_SYSTEM, failed=("Full tier · Apple silicon, model stack",)))
     done, _ = gate()
-    assert done.returncode == 1 and "did not pass: Tests · ubuntu-latest · Python 3.14" in done.stdout
+    assert done.returncode == 1 and "did not pass: Full tier · Apple silicon, model stack" in done.stdout
 
 
 def test_a_run_workflow_run_of_the_commit_counts(gate):
