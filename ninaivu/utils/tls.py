@@ -41,6 +41,8 @@ import json
 import os
 import socket
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 from ..cloud.tempfiles import create_new
@@ -48,6 +50,7 @@ from ..cloud.tempfiles import create_new
 __all__ = [
     "ensure_certificate", "ca_certificate_path", "tls_dir",
     "describe", "CertificateUnavailable", "lan_addresses",
+    "resolve_own_name",
 ]
 
 #: Apple platforms refuse a server certificate valid for longer than this, so a
@@ -167,6 +170,84 @@ def _rank(address: str) -> int:
     return 3
 
 
+#: How long a caller waits for the machine's own name to resolve before
+#: carrying on without it, and how slow a resolution must be to be remembered.
+#:
+#: macOS routes every ``.local`` name through mDNSResponder, which ignores
+#: /etc/hosts: on a network with no multicast peer to answer — an isolated CI
+#: network, a filtered guest VLAN — resolving the machine's own name blocks for
+#: the full resolver timeout, about 35 seconds on GitHub's macOS runners, which
+#: outlasts any readiness check. Bounding the wait keeps start-up snappy on any
+#: network; the lookup still finishes in the background, and when it was slow
+#: the answer is remembered, so the stall is paid at most once per name.
+#: A resolution that was quick is not remembered: a healthy network resolves the
+#: name at once, and keeping that answer fresh per call is what the certificate's
+#: names and the console's locality checks expect.
+_OWN_NAME_WAIT = 5.0
+_OWN_NAME_REMEMBER_SLOWER_THAN = 1.0
+
+#: Completed slow resolutions, keyed by (resolver, hostname, family). The
+#: resolver function is part of the key so that a test which monkeypatches
+#: ``socket.getaddrinfo`` never sees another test's remembered answer.
+_OWN_NAME_LOCK = threading.Lock()
+_OWN_NAME_CACHE: dict = {}
+_OWN_NAME_PENDING: dict = {}
+
+
+class _PendingName:
+    """One resolution of this machine's own name, in flight."""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.addresses: list[str] = []
+
+
+def _resolve_own_name_worker(key, lookup, resolver, hostname, family) -> None:
+    """Resolve on a daemon thread, so no caller can be stalled by it."""
+    started = time.monotonic()
+    addresses: list[str] = []
+    try:
+        for info in resolver(hostname, None, family):
+            addresses.append(str(info[4][0]).split("%", 1)[0])
+    except Exception:                                    # noqa: BLE001 — any failure means "no own-name addresses", never a stall
+        pass
+    slow = (time.monotonic() - started) > _OWN_NAME_REMEMBER_SLOWER_THAN
+    with _OWN_NAME_LOCK:
+        lookup.addresses = addresses
+        if slow:
+            _OWN_NAME_CACHE[key] = addresses
+        _OWN_NAME_PENDING.pop(key, None)
+    lookup.done.set()
+
+
+def resolve_own_name(wait: float = _OWN_NAME_WAIT,
+                     family: int = socket.AF_UNSPEC) -> list[str]:
+    """The addresses of this machine's own name, without being able to stall.
+
+    ``getaddrinfo`` cannot be interrupted, so the lookup runs on a daemon
+    thread and callers wait at most ``wait`` seconds for it; on a timeout they
+    carry on without the answer. Concurrent callers share one lookup, and a
+    resolution slow enough to be worth remembering is (see ``_OWN_NAME_WAIT``).
+    """
+    resolver = socket.getaddrinfo          # looked up per call: tests patch it
+    hostname = socket.gethostname()
+    key = (resolver, hostname, family)
+    with _OWN_NAME_LOCK:
+        remembered = _OWN_NAME_CACHE.get(key)
+        if remembered is not None:
+            return list(remembered)
+        lookup = _OWN_NAME_PENDING.get(key)
+        if lookup is None:
+            lookup = _PendingName()
+            _OWN_NAME_PENDING[key] = lookup
+            threading.Thread(target=_resolve_own_name_worker,
+                             args=(key, lookup, resolver, hostname, family),
+                             name=f"own-name-{hostname}", daemon=True).start()
+    if lookup.done.wait(wait):
+        return list(lookup.addresses)
+    return []
+
+
 def lan_addresses() -> list[str]:
     """Every address of this machine another device might reach it on.
 
@@ -187,11 +268,8 @@ def lan_addresses() -> list[str]:
                    "10.0.0.1", "172.16.0.1"):
         note(_probe(target))
 
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            note(info[4][0])
-    except (socket.gaierror, OSError):
-        pass
+    for address in resolve_own_name(family=socket.AF_INET):
+        note(address)
 
     ordered = sorted(found, key=lambda a: (_rank(a), a))
 

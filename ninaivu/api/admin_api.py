@@ -2792,14 +2792,15 @@ def from_this_machine() -> bool:
 
 
 def _own_addresses() -> set[str]:
-    """Every address this computer answers on, loopback included."""
-    found = set(LOOPBACK)
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None):
-            found.add(str(info[4][0]).split("%", 1)[0])
-    except OSError:
-        pass
-    return found
+    """Every address this computer answers on, loopback included.
+
+    The name resolution itself is bounded (:func:`tls.resolve_own_name`):
+    this runs on every admin request, and on a network where the machine's
+    own name takes the full resolver timeout to resolve, each request would
+    otherwise wait it out.
+    """
+    from ..utils import tls                            # noqa: PLC0415
+    return set(LOOPBACK) | set(tls.resolve_own_name())
 
 
 def from_this_computer() -> bool:
