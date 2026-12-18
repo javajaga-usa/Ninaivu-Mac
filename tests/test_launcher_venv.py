@@ -14,6 +14,7 @@ import subprocess
 import sys
 import venv
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -139,4 +140,61 @@ def test_the_floor_is_the_same_everywhere():
     for path in ("launcher/install-python-mac.sh", "launcher/Ninaivu.command"):
         found = re.findall(r"version_info >= \((\d+), (\d+)\)", (ROOT / path).read_text())
         assert found and all((int(a), int(b)) == floor for a, b in found), path
+
+
+# The Control Panel's window needs Tk, and Tk is not a pip package
+# ---------------------------------------------------------------------------
+
+def test_the_launcher_installs_tk_itself_when_it_is_missing(monkeypatch, capsys):
+    """Tk arrives with Homebrew's python-tk formula, and installing it is the
+    launcher's own setup — not an errand for the person."""
+    monkeypatch.setattr(start.sys, "platform", "darwin")
+    probes = []
+
+    def fake_run(argv, **kwargs):
+        if argv[0] == "/opt/homebrew/bin/brew":
+            assert argv[1:] == ["install", "python-tk@3.15"]
+            assert kwargs["env"]["HOMEBREW_NO_AUTO_UPDATE"] == "1"
+            return SimpleNamespace(returncode=0, stdout="")
+        if argv[2] == "import tkinter":
+            probes.append(argv)
+            return SimpleNamespace(returncode=0 if len(probes) > 1 else 1, stdout="")
+        if "version_info" in argv[2]:
+            return SimpleNamespace(returncode=0, stdout="3.15\n")
+        raise AssertionError(f"unexpected subprocess call: {argv}")
+
+    monkeypatch.setattr(start.subprocess, "run", fake_run)
+    monkeypatch.setattr(start.shutil, "which",
+                        lambda name: "/opt/homebrew/bin/brew" if name == "brew" else None)
+
+    start.ensure_tk(Path("/opt/homebrew/bin/python3.15"))
+
+    assert len(probes) == 2, "Tk is probed before and after the install"
+    assert "python-tk@3.15" in capsys.readouterr().out
+
+
+def test_a_tk_that_is_already_there_leaves_brew_alone(monkeypatch, capsys):
+    monkeypatch.setattr(start.sys, "platform", "darwin")
+    monkeypatch.setattr(start.subprocess, "run",
+                        lambda argv, **kwargs: SimpleNamespace(returncode=0, stdout=""))
+    monkeypatch.setattr(start.shutil, "which",
+                        lambda name: pytest.fail("brew was asked about"))
+
+    start.ensure_tk(Path("/opt/homebrew/bin/python3.15"))
+
+    assert capsys.readouterr().out == ""
+
+
+def test_without_homebrew_the_warning_names_python_org(monkeypatch, capsys):
+    monkeypatch.setattr(start.sys, "platform", "darwin")
+    monkeypatch.setattr(start.subprocess, "run",
+                        lambda argv, **kwargs: SimpleNamespace(returncode=1, stdout=""))
+    monkeypatch.setattr(start.shutil, "which", lambda name: None)
+    monkeypatch.setattr(start.os, "access", lambda path, mode: False)
+
+    start.ensure_tk(Path("/opt/homebrew/bin/python3.15"))
+
+    said = capsys.readouterr().out
+    assert "python.org/downloads/macos" in said
+    assert "Tk" in said
 

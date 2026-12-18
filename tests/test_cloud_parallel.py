@@ -17,6 +17,7 @@ from fake_drive import FakeDrive
 from ninaivu.cloud import drive as drive_mod
 from ninaivu.cloud import engine as engine_mod
 from ninaivu.cloud import limits, store
+from ninaivu.server import pressure
 from ninaivu.server import workload as workload_mod
 from ninaivu.storage import db
 
@@ -199,10 +200,19 @@ def test_the_speed_cap_is_shared_by_every_upload():
 
 # -- full speed ---------------------------------------------------------------
 
+#: What the memory reading says when the test controls it: every byte free.
+#: What these tests are about is the household's claim on the machine, not a
+#: machine running short.
+PLENTY = (36 * 1024 ** 3, 36 * 1024 ** 3)
+
+
 def workload(**settings):
     cfg = SimpleNamespace(workload_mode="quiet", workload_night_start="21:00",
                           workload_night_end="09:00", cloud_full_speed=False, **settings)
-    return workload_mod.Workload(cfg)
+    work = workload_mod.Workload(cfg)
+    # The memory reading the test controls, through Pressure's own seam.
+    work.pressure = pressure.Pressure(work, memory=lambda: PLENTY)
+    return work
 
 
 def test_quiet_makes_the_backup_wait_for_the_household():

@@ -1,3 +1,4 @@
+import os
 import shutil
 import sys
 from datetime import datetime, timedelta
@@ -119,6 +120,31 @@ def _sign_in_limits_start_empty():
     yield
     accounts_api._ATTEMPTS.clear()
     accounts_api._LOCKOUTS.clear()
+
+
+@pytest.fixture(autouse=True)
+def _ninaivu_env_does_not_outlive_the_test():
+    """Whatever a test's code leaves in the NINAIVU_* family, the run goes on
+    without it.
+
+    Production code writes Ninaivu's own variables into the environment of
+    whatever process it runs in: the restart helper tells the server which
+    interpreter starts it by writing NINAIVU_PYTHON (desktop/relaunch.py),
+    the portable build tells itself NINAIVU_STATE_DIR (desktop/portable.py).
+    In production that process is the program's own, and it exits; in a test
+    run it is the whole suite, and the write would outlive the test. The
+    monkeypatch fixture puts back what was there before a test, and a
+    variable that was not there is left behind — so the leak is cut here:
+    after each test the family is as it was before it, in any order.
+    """
+    before = {name: value for name, value in os.environ.items()
+              if name.startswith("NINAIVU_")}
+    yield
+    for name in [name for name in os.environ if name.startswith("NINAIVU_")]:
+        if name not in before:
+            del os.environ[name]
+        elif os.environ[name] != before[name]:
+            os.environ[name] = before[name]
 
 
 @pytest.fixture(autouse=True)

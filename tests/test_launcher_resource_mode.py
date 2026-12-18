@@ -1,12 +1,13 @@
-"""The launcher must read the saved resource mode without Flask.
+"""The launcher must size the server without Flask.
 
-On a first run the launcher has no `.venv` yet, so `start.py` runs under
-the system python3, which has no Flask. The launcher read the resource budget
-with `from ninaivu.utils.resources import …`, and that runs
-`ninaivu/__init__.py`, which imports Flask — so it failed, printed "Could not
-apply the saved resource mode", and started the server with neither the mode's
-`--workers` nor its thread limits. Later launches ran under `.venv` and never
-showed it.
+On a first run the launcher has no `.venv` yet, so `start.py` runs under the
+system python3, which has no Flask. The resource budget used to be imported
+from `ninaivu.utils.resources` — and that runs `ninaivu/__init__.py`, which
+imports Flask — so the import failed on exactly the launch that a fresh
+machine sees, and the server started with neither `--workers` nor the thread
+limits. The launcher now loads `resources.py` by path, and there is no
+resource mode to read: every start asks this computer how many logical cores
+it has and takes every one of them.
 """
 
 import json
@@ -44,16 +45,15 @@ else:
 ''')
 
 
-def test_the_launcher_reads_the_budget_without_flask():
+def test_the_launcher_sizes_the_server_without_flask():
     output = without_flask('''
 import json
+import sys
 sys.path.insert(0, 'launcher')
 import start
 loaded = start.load_resources()
 assert "ninaivu" not in sys.modules, "the launcher imported the ninaivu package"
-print(json.dumps({mode: [loaded.budget(mode), loaded.environment(mode)]
-                  for mode in loaded.MODES}))
+print(json.dumps([loaded.budget(), loaded.environment()]))
 ''')
-    expected = {mode: [resources.budget(mode), resources.environment(mode)]
-                for mode in resources.MODES}
+    expected = [resources.budget(), resources.environment()]
     assert json.loads(output) == json.loads(json.dumps(expected))

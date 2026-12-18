@@ -1,7 +1,7 @@
-"""The portable builds' inputs are consistent with the code they package: the
-entry points exist, the icons are there, the launchers set the folders.
-The builds themselves run on the release workflow's Windows, macOS and Linux
-runners; this is what can be checked on any machine."""
+"""The portable build's inputs are consistent with the code they package: the
+entry points exist, the icons are there, the launcher sets the folders.
+The build itself runs on the release workflow's macOS runner; this is what
+can be checked on any machine."""
 
 import importlib
 import re
@@ -27,7 +27,7 @@ def test_the_mac_app_carries_a_relocatable_python_not_a_venv():
 def test_signing_is_decided_at_job_level():
     text = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "if: env.PFX != ''" not in text and "if: env.P12 != ''" not in text
-    assert "HAS_PFX: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 != '' }}" in text
+    assert "HAS_P12: ${{ secrets.MAC_SIGN_P12_BASE64 != ''" in text
     assert "macos-13" not in text
 
 
@@ -58,30 +58,24 @@ def test_the_mac_app_opens_the_control_panel_and_keeps_its_files_in_its_folder_o
 def test_the_release_workflow_builds_the_platform_downloads_and_signs_only_with_secrets():
     yaml = pytest.importorskip("yaml")
     flow = yaml.safe_load((ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
-    # Three downloads: Windows x64, Apple silicon and Linux x64, the last
-    # also opened on Debian 13 (Debian 12 is not supported). No arm64 Linux build.
-    assert set(flow["jobs"]) == {"gate", "windows", "macos", "linux", "debian", "pair-across",
-                                 "release"}
-    assert flow["jobs"]["release"]["needs"] == ["gate", "windows", "macos", "linux", "debian",
-                                                "pair-across"]
-    # GitHub's runners unless a repository variable names one at home (the
-    # Mac mini, Apple silicon too; its Linux runners are arm64 as well).
+    # One machine, one download: the Mac portable folder, zipped (with the
+    # family app's Viewer beside it). Nothing else ships.
+    assert set(flow["jobs"]) == {"gate", "macos", "release"}
+    assert flow["jobs"]["release"]["needs"] == ["gate", "macos"]
+    # GitHub's runner unless a repository variable names one at home (the
+    # Mac mini, Apple silicon).
     assert flow["jobs"]["macos"]["runs-on"] == "${{ vars.MAC_RUNNER || 'macos-15' }}", "Apple silicon"
-    debian = flow["jobs"]["debian"]
-    assert debian["needs"] == "linux" and debian["container"] == "debian:${{ matrix.debian }}"
-    assert debian["strategy"]["matrix"]["debian"] == ["13"]
-    for job in ("windows", "macos", "linux"):
-        assert "strategy" not in flow["jobs"][job], f"{job}: one build, no matrix"
+    assert "strategy" not in flow["jobs"]["macos"], "one build, no matrix"
     files = next(s for s in flow["jobs"]["release"]["steps"] if s.get("uses", "").startswith("softprops/"))["with"]["files"]
-    for wanted in ("out/windows/*.zip", "out/macos/*.zip", "out/linux/*.deb"):
+    for wanted in ("out/macos/*.zip", "out/macos/*-packages.txt", "out/SHA256SUMS.txt"):
         assert wanted in files
     assert "out/linux/*.tar.gz" not in files
     assert "arm64-portable.tar" not in files and "linux-arm64" not in files
     for gone in (".exe", ".dmg", ".sh", "ninaivu.rb", "x86_64"):
         assert gone not in files
-    signing = [s for job in ("windows", "macos") for s in flow["jobs"][job]["steps"]
+    signing = [s for s in flow["jobs"]["macos"]["steps"]
                if "signing certificate" in s.get("name", "")]
-    assert len(signing) == 2 and all(s.get("if") for s in signing), "signing is skipped without the secret"
+    assert len(signing) == 1 and signing[0].get("if"), "signing is skipped without the secret"
 
 
 # -- no source inside -----------------------------------------------------------
@@ -156,22 +150,14 @@ def test_the_control_panel_falls_back_to_the_tray_without_tk(monkeypatch):
     assert app.main([]) == 7 and called == [True]
 
 
-def test_every_download_is_used_as_a_household_would_before_a_release():
-    """tools/check_portable.py, on each build's own runner, and Mugil's two
-    computers across Mac, Windows and Linux."""
+def test_the_macos_download_is_used_as_a_household_would_before_a_release():
+    """tools/check_portable.py, on the macOS job's own runner: the download
+    used the way a household uses it, and two copies of it paired."""
     yaml = pytest.importorskip("yaml")
     flow = yaml.safe_load((ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
-    for job in ("windows", "macos", "linux", "debian"):
-        runs = " ".join(s.get("run", "") for s in flow["jobs"][job]["steps"])
-        assert "tools/check_portable.py check" in runs, job
-        assert "tools/check_portable.py pair" in runs, job
-    across = flow["jobs"]["pair-across"]
-    pairs = {(e["pair"], e["role"]): e["os"] for e in across["strategy"]["matrix"]["include"]}
-    assert pairs == {("mac-linux", "primary"): "macos-15", ("mac-linux", "secondary"): "ubuntu-latest",
-                     ("windows-linux", "primary"): "windows-2022",
-                     ("windows-linux", "secondary"): "ubuntu-latest",
-                     ("mac-windows", "primary"): "macos-15", ("mac-windows", "secondary"): "windows-2022"}
-    assert across["strategy"]["fail-fast"] is False, "both halves of a pair run to the end"
+    runs = " ".join(s.get("run", "") for s in flow["jobs"]["macos"]["steps"])
+    assert "tools/check_portable.py check" in runs
+    assert "tools/check_portable.py pair" in runs
 
 
 def test_each_download_is_checked_by_opening_its_one_starter():

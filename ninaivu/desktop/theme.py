@@ -8,8 +8,8 @@ light, the same blue. A few colours the web pages do not need are added here
 looks rather than one colour inverted into the other.
 
 The choice is ``system`` (the default: follow the computer's own light or
-dark setting, and change with it), ``light`` or ``dark``. A choice made in the
-panel is kept in the Control Panel's settings beside the resource mode.
+dark setting, and change with it), ``light`` or ``dark``. A choice made in
+the panel is kept in the Control Panel's settings.
 """
 from __future__ import annotations
 
@@ -117,16 +117,13 @@ def palette(name):
         p[f'status_{state}_fg'] = word
         p[f'status_{state}_bg'] = blend(colour, bg, .12 if dark else .06) if state != 'stopped' else p['surface2']
         p[f'status_{state}_line'] = blend(colour, bg, .40) if state != 'stopped' else p['border']
-    # One small mark of colour per reading and per mode, nothing louder.
+    # One small mark of colour per reading, nothing louder.
     p['card_cpu'] = p['accent']
     p['card_ram'] = p['accent2']
     p['card_power'] = p['gold']
     p['card_server'] = p['success']
     p['card_battery'] = p['teal']
     p['card_disk'] = p['text3']
-    for mode, colour in (('standard', p['accent']), ('performance', p['accent2']), ('power-saving', p['success'])):
-        p[f'mode_{mode}'] = colour
-        p[f'mode_{mode}_tint'] = blend(colour, surface, .12 if dark else .06)
     return p
 
 

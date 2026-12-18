@@ -67,10 +67,11 @@ than showing nothing.
 ## The scan is slow
 
 **System → Performance** says what this computer can do and what would help.
-On a small machine, turn off the passes you do not need on **AI models**
-(text in photographs and video moments are the expensive ones), or choose
-*power-saving* on the Server page while the household is using the
-computer. A scan can be stopped and picks up where it left off.
+Ninaivu already gives every logical core to its work; if a scan is still
+slow, turn off the passes you do not need on **AI models** (text in
+photographs and video moments are the expensive ones), or choose *quiet* on
+the **Activity** page while the household is using the computer. A scan can
+be stopped and picks up where it left off.
 
 ## An import says some files could not be copied
 

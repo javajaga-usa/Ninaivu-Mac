@@ -157,8 +157,6 @@ admin | GET                  | /api/admin/setup-check | admin | reads | - | setu
 admin | POST                 | /api/admin/shutdown | machine | writes | same origin | admin.shutdown | -
 admin | GET                  | /api/admin/space | admin | reads | - | admin.space_report | -
 admin | GET                  | /api/admin/storage-report | admin | reads | - | admin.storage_report | -
-admin | GET                  | /api/admin/tuning | admin | reads | - | server.tuning_report | -
-admin | POST                 | /api/admin/tuning | admin | writes | same origin | server.tuning_settings | -
 admin | GET                  | /api/admin/tv-album | admin | reads | - | admin.tv_album_status | -
 admin | PUT                  | /api/admin/tv-album | admin | writes | same origin | admin.tv_album_set | -
 admin | POST                 | /api/admin/tv-album/secret | admin | writes | same origin | admin.tv_album_new_secret | -

@@ -78,6 +78,7 @@ EXTRAS = [
     "cryptography>=42",           # --https without an openssl binary
     "psutil>=5.9,<8",             # the Server page's readings and process monitoring
     "blake3>=1.0,<2",             # content fingerprints, the fast way
+    "pystray>=0.19.5,<1",         # the Control Panel's icon in the menu bar
 ]
 AI = ["torch", "open_clip_torch"]
 
@@ -214,9 +215,9 @@ def load_resources() -> ModuleType:
     Importing it as ``ninaivu.utils.resources`` runs ``ninaivu/__init__.py``
     first, and that imports Flask. On a first run the launcher is still the
     system python3 — the ``.venv`` that has Flask is only just being made — so
-    the import failed and the saved resource mode was dropped: no
-    ``--workers``, none of the mode's thread limits, on exactly the launch
-    that a fresh machine sees. The file itself needs nothing but :mod:`os`.
+    the import failed and the budget was dropped: no ``--workers``, none of the
+    thread limits, on exactly the launch that a fresh machine sees. The file
+    itself needs nothing but :mod:`os`.
     """
     spec = importlib.util.spec_from_file_location(
         "_ninaivu_launcher_resources", HERE / "ninaivu" / "utils" / "resources.py")
@@ -314,6 +315,88 @@ def setup(python: Path, want_ai: bool) -> None:
             pip_install(python, torch_gaps, "PyTorch (default index)")
         if other_gaps:
             pip_install(python, other_gaps, "OpenCLIP")
+
+
+def ensure_tk(python: Path) -> None:
+    """The Control Panel's window needs Tk, and Tk is not a pip package.
+
+    The python.org installers carry it; Homebrew's Python gets it from its
+    python-tk formula. This edition's one machine is a Mac Studio and its
+    front door is Ninaivu.command, so when the interpreter in use cannot
+    import tkinter and Homebrew is on the Mac, the formula is installed here
+    — as part of the program's own setup — rather than left to the person.
+    Without Tk there is no window: the panel can only be the menu-bar icon.
+    """
+    if sys.platform != "darwin":
+        return
+
+    def has_tk() -> bool:
+        return subprocess.run([str(python), "-c", "import tkinter"],
+                              stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0
+
+    if has_tk():
+        return
+
+    brew = shutil.which("brew")
+    if brew is None:
+        # A Terminal opened by Finder may not carry Homebrew's folder on PATH.
+        for candidate in ("/opt/homebrew/bin/brew", "/usr/local/bin/brew"):
+            if os.access(candidate, os.X_OK):
+                brew = candidate
+                break
+    if brew is None:
+        warn("The Control Panel needs Tk, which this Python does not have, "
+             "and there is no Homebrew to install it with.")
+        warn("Install Python from https://www.python.org/downloads/macos/ "
+             "(its installers carry Tk), then start Ninaivu again.")
+        return
+
+    try:
+        version = subprocess.run(
+            [str(python), "-c",
+             "import sys; print(f'{sys.version_info[0]}.{sys.version_info[1]}')"],
+            capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        version = ""
+    if not version:
+        version = f"{sys.version_info[0]}.{sys.version_info[1]}"
+    formula = f"python-tk@{version}"
+    say(f"The Control Panel needs Tk; installing {formula} with Homebrew…")
+    try:
+        # The program's own setup, not an errand for the person: no auto-update
+        # detour, no prompts — just the formula, then on with the start.
+        subprocess.run([brew, "install", formula], check=True,
+                       env={**os.environ, "HOMEBREW_NO_AUTO_UPDATE": "1"})
+    except (OSError, subprocess.CalledProcessError):
+        warn(f"Homebrew could not install {formula}; the Control Panel window "
+             f"may not open. Run it yourself: brew install python-tk")
+        return
+    if not has_tk():
+        warn(f"{formula} is installed but this Python still cannot import "
+             "tkinter; the Control Panel will open as a menu-bar icon only.")
+
+
+def open_control_panel(python: Path, env: dict) -> None:
+    """The Control Panel window, beside the server — on this edition's Mac.
+
+    Opening Ninaivu opens the Control Panel: the window the portable
+    Ninaivu.app opens, with Ninaivu's icon in the menu bar. It is its own
+    process, detached from this Terminal (start_new_session), so closing the
+    window puts it in the menu bar and the panel can start and stop the
+    server from there. Opening Ninaivu again brings the window that is open
+    to the front rather than opening a second one (desktop.instance).
+    """
+    try:
+        subprocess.Popen([str(python), "-m", "ninaivu.desktop.app"],
+                         cwd=str(HERE), env=env,
+                         stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except OSError:
+        warn("Could not open the Control Panel window; Ninaivu is still "
+             "starting. Open the panel any time with: "
+             ".venv/bin/python -m ninaivu.desktop.app")
 
 
 def requirements_stamp() -> str:
@@ -541,6 +624,7 @@ def main() -> int:
     python = Path(sys.executable) if args.no_setup else ensure_venv()
     if not args.no_setup:
         setup(python, want_ai)
+        ensure_tk(python)
 
     if args.setup_only:
         say("Everything is installed. Ninaivu is ready to start.")
@@ -594,23 +678,16 @@ def main() -> int:
     elif args.https is False:
         command.append("--http")
 
-    # Synchronize with desktop control center resource mode if present
-    settings_file = HERE / ".ninaivu-control" / "settings.json"
-    saved_mode = "standard"
-    if settings_file.is_file():
-        try:
-            saved_mode = json.loads(settings_file.read_text(encoding="utf-8")).get("mode", "standard")
-        except (OSError, ValueError):
-            pass
-
+    # Everything at its best: every logical core of this computer, sized
+    # from the machine itself rather than a saved choice.
     mode_env = {}
     try:
         resources = load_resources()
         if not any(arg == "--workers" or str(arg).startswith("--workers=") for arg in passthrough):
-            command += ["--workers", str(resources.budget(saved_mode)["workers"])]
-        mode_env = resources.environment(saved_mode)
+            command += ["--workers", str(resources.budget()["workers"])]
+        mode_env = resources.environment()
     except Exception as exc:
-        warn(f"Could not apply the saved resource mode ({saved_mode}): {exc}. "
+        warn(f"Could not size the worker budget from this computer ({exc}). "
              "Starting with the default settings.")
 
     command += passthrough
@@ -678,6 +755,12 @@ def main() -> int:
         except KeyboardInterrupt:
             print("\n  Stopped.")
             return 0
+
+    # This edition's one machine is a Mac Studio and its front door is
+    # Ninaivu.command: opening Ninaivu opens the Control Panel beside the
+    # server, which it finds and shows (docs/desktop-control.md).
+    if sys.platform == "darwin":
+        open_control_panel(python, env)
 
     with log_file:
         return follow(proc, (sys.stdout, log_file))

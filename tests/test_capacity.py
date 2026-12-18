@@ -35,7 +35,7 @@ MAC = {
     "scans": {"/Volumes/Red/MasterArchive": {"seconds": 220.4, "files": 210157,
                                              "files_per_second": 954}},
     "backlog": {"analysis": 0, "faces": 0},
-    "ninaivu": {"mode": "performance", "workers": 12, "schedule": "overnight",
+    "ninaivu": {"workers": 12, "schedule": "overnight",
                "night": ["23:00", "06:00"], "ai_enabled": True, "ai_gpu": True,
                "ai_semantic": True, "ffmpeg": True},
 }
@@ -129,7 +129,7 @@ def test_a_quick_scan_is_not_mentioned():
     assert advice(given, "scan") is None
 
 
-# --- memory, battery, the mode ----------------------------------------------------
+# --- memory ---------------------------------------------------------------------------
 
 def test_memory_that_is_fine_is_said_to_be():
     assert advice(facts(), "memory")["level"] == "good"
@@ -138,16 +138,6 @@ def test_memory_that_is_fine_is_said_to_be():
 def test_a_computer_short_of_memory_is_told_so():
     assert advice(facts(**{"load.memory_percent": 94.0}), "memory")["level"] == "act"
     assert advice(facts(**{"load.swap_used_bytes": 6 * GB}), "memory")["level"] == "act"
-
-
-def test_performance_mode_on_battery_is_questioned():
-    given = facts(**{"load.battery": {"percent": 40, "plugged": False}})
-    assert advice(given, "battery")["action"]["tab"] == "server"
-
-
-def test_power_saving_with_work_waiting_on_mains_power_is_questioned():
-    given = facts(**{"ninaivu.mode": "power-saving", "backlog.analysis": 5000})
-    assert advice(given, "mode")["level"] == "consider"
 
 
 def test_more_workers_than_cores_is_pointed_out():

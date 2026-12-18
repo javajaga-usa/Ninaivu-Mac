@@ -1,5 +1,5 @@
 """The slow passes use more of a machine that has room, and no more than the
-Tuning page allows: the orientation survey judges several photographs at once,
+plan allows: the orientation survey judges several photographs at once,
 tagging opens the next batch while the graphics processor works, and the face
 pass reads ahead only as far as the chosen workers."""
 
@@ -12,10 +12,10 @@ from ninaivu.media.scanner import AI_VERSION, CLAIM_STRAIGHTEN as CLAIM, Scanner
 
 
 @pytest.mark.parametrize("workers, readers", [
-    (1, 1),     # Power saving
-    (2, 1),     # a Raspberry Pi's small profile
+    (1, 1),     # one worker
+    (2, 1),     # half rounds to one
     (4, 2),
-    (12, 6),    # the Mac mini in Performance
+    (12, 6),    # half of twelve
     (14, 7),
     (19, 8),    # never more than MAX_READERS
     (None, 1),
@@ -145,7 +145,7 @@ def test_the_survey_runs_beside_the_scan_only_where_there_is_room(monkeypatch):
     assert _beside(monkeypatch, gpu=False) is False           # processor only
     assert _beside(monkeypatch, solid=False) is False         # spinning disk
     assert _beside(monkeypatch, solid=None) is False          # disk not known
-    assert _beside(monkeypatch, workers=2) is False           # Pi, Power saving
+    assert _beside(monkeypatch, workers=2) is False           # two workers
 
 
 def test_a_survey_beside_the_scan_still_holds_it_to_turn_photographs(monkeypatch, tmp_path):

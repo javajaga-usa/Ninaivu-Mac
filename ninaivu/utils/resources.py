@@ -1,11 +1,18 @@
-"""Bounded resource budgets selected when the Ninaivu server starts."""
-import math
+"""The resource budget Ninaivu starts with: everything at its best.
+
+The Spectrum edition runs on one machine — a Mac Studio — and there are no
+resource modes to choose. Every start asks this computer how many logical
+cores it has and takes every one of them for the background work: the scan's
+workers and the analysis threads get *count* each, the web server gets twice
+that many (between 8 and 32), and the numerical libraries are told the same.
+
+The server's own plan (server/tuning.py) is what the running server honours;
+this is the answer to the parts that ask before the plan is in.
+"""
 import os
 
-MODES = ('standard', 'performance', 'power-saving')
-
-#: What the Tuning page decided for this machine (server/tuning.py), once the
-#: server has started; the resource mode's numbers until then.
+#: What the server decided for this machine (server/tuning.py), once the
+#: server has started; the budget's numbers until then.
 _TUNED = {}
 
 
@@ -33,7 +40,7 @@ def helpers(workers, cap=MAX_HELPERS):
     """Threads for a pass's helper pool, from the scan workers the tuning
     chose: as many as the workers up to four, as before, and half of them
     beyond that, up to *cap*. Four was the limit whatever the machine, so an
-    eighteen-core Mac read four videos at a time with fourteen cores idle."""
+    eighteen-core machine read four videos at a time with fourteen cores idle."""
     try:
         workers = int(workers or 1)
     except (TypeError, ValueError):
@@ -41,28 +48,21 @@ def helpers(workers, cap=MAX_HELPERS):
     return max(1, min(cap, max(min(4, workers), workers // 2)))
 
 
-def budget(mode=None, cpus=None):
-    mode = mode or os.environ.get('NINAIVU_RESOURCE_MODE', 'standard')
-    if mode not in MODES:
-        mode = 'standard'
+def budget(cpus=None):
+    """Everything at its best: every logical core to the scan's workers and
+    the analysis threads, twice that many (8–32) to the web server."""
     count = max(1, cpus or os.cpu_count() or 4)
-    if mode == 'performance':
-        # The Peak plan's share (server/tuning.py): every core, 18 of 18.
-        workers, compute, requests = count, count, 16
-    elif mode == 'power-saving':
-        workers, compute, requests = 1, min(2,count), 4
-    else:
-        # Half the cores (Everyday computer in server/tuning.py): 9 of 18.
-        # It stopped at eight, whatever the machine.
-        half = max(1, math.floor(count * 0.5))
-        workers, compute, requests = half, half, 8
-    return {'mode':mode, 'workers':workers, 'compute_threads':compute, 'server_threads':requests,
-            'model_keep_alive':0}
+    workers, compute = count, count
+    requests = max(8, min(32, count * 2))
+    return {'workers': workers, 'compute_threads': compute, 'server_threads': requests,
+            'model_keep_alive': 0}
 
 
-def environment(mode):
-    values = budget(mode)
-    return {'NINAIVU_RESOURCE_MODE': values['mode'], 'NINAIVU_WORKERS': str(values['workers']),
+def environment():
+    """The environment the server should start with: the numerical libraries
+    told how many threads they may use."""
+    values = budget()
+    return {'NINAIVU_WORKERS': str(values['workers']),
             'NINAIVU_SERVER_THREADS': str(values['server_threads']),
             'OMP_NUM_THREADS': str(values['compute_threads']),
             'MKL_NUM_THREADS': str(values['compute_threads']),

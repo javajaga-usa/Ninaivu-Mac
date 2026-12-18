@@ -43,7 +43,7 @@ async function json(url, options = {}) {
 const api = {
   state: () => json('/api/admin/server'),
   log: (after) => json(`/api/admin/server/log${after != null ? `?after=${after}` : ''}`),
-  restart: (mode) => json('/api/admin/server/restart', { method: 'POST', body: mode ? { mode } : {} }),
+  restart: () => json('/api/admin/server/restart', { method: 'POST', body: {} }),
   stop: () => json('/api/admin/server/stop', { method: 'POST', body: {} }),
   network: (enabled) => json('/api/admin/server/network', { method: 'POST', body: { enabled } }),
   https: (enabled) => json('/api/admin/server/https', { method: 'POST', body: { enabled } }),
@@ -86,16 +86,14 @@ export class ServerPanel {
     this.cpu = [];                  // [{machine, ninaivu}]
     this.logPosition = null;
     this.follow = true;
-    this.selectedMode = null;
     this.phase = 'running';         // running | restarting | stopped
     this.waitingSince = 0;
     this.oldPid = null;
   }
 
   wire() {
-    $('#sv-restart')?.addEventListener('click', () => this.confirmRestart(null));
+    $('#sv-restart')?.addEventListener('click', () => this.confirmRestart());
     $('#sv-stop')?.addEventListener('click', () => this.confirmStop());
-    $('#sv-apply-mode')?.addEventListener('click', () => this.confirmRestart(this.selectedMode));
     $('#sv-net-toggle')?.addEventListener('change', (event) => {
       // The switch shows what is saved; it only moves once the change is confirmed.
       const wanted = event.target.checked;
@@ -138,9 +136,8 @@ export class ServerPanel {
     if (cert) cert.href = this.familyUrl('/cert');
     this.wireRemote();
     // What this panel drew itself is redrawn in the new language; the cached
-    // pieces (modes, addresses) are only redrawn when their signature changes.
+    // addresses are only redrawn when their signature changes.
     i18n.onChange(() => {
-      this.modesSignature = null;
       this.urlsSignature = null;
       if (this.state && this.phase === 'running') {
         // A redraw, not a reading: the CPU chart must not gain a sample.
@@ -297,11 +294,7 @@ export class ServerPanel {
     } else {
       pill.textContent = i18n.t('Running'); pill.className = 'sv-state good';
     }
-    const found = state.modes.find((x) => x.id === state.mode)?.label;
-    const modeLabel = found ? i18n.t(found) : state.mode;
-    $('#sv-summary').textContent = state.mode_chosen
-      ? i18n.t('Up {uptime} · {mode} mode', { uptime: uptime(since), mode: modeLabel })
-      : i18n.t('Up {uptime} · {mode} mode (default — no mode was chosen when it started)', { uptime: uptime(since), mode: modeLabel });
+    $('#sv-summary').textContent = i18n.t('Up {uptime}', { uptime: uptime(since) });
 
     const details = $('#sv-details');
     details.innerHTML = '';
@@ -334,7 +327,6 @@ export class ServerPanel {
     $('#sv-restart').title = state.restart_problem || '';
     $('#sv-stop').disabled = !idle || !state.can_stop;
 
-    this.renderModes(state, idle);
     this.renderNetwork(state, idle);
     this.renderHttps(state, idle);
     if (m) this.renderMetrics(state, m);
@@ -349,12 +341,10 @@ export class ServerPanel {
     $('#sv-summary').textContent = message;
     $('#sv-restart').disabled = true;
     $('#sv-stop').disabled = true;
-    $('#sv-apply-mode').disabled = true;
     const toggle = $('#sv-net-toggle');
     if (toggle) toggle.disabled = true;
     const https = $('#sv-https-toggle');
     if (https) https.disabled = true;
-    this.modesSignature = null;       // so the mode picker is redrawn when it is back
   }
 
   renderNetwork(state, idle) {
@@ -533,39 +523,6 @@ export class ServerPanel {
     this.renderWaiting(on ? i18n.t('Ninaivu is restarting to join the network…')
       : i18n.t('Ninaivu is restarting for this computer only…'));
     this.schedule(3000);
-  }
-
-  renderModes(state, idle) {
-    const box = $('#sv-modes');
-    if (!this.selectedMode) this.selectedMode = state.mode;
-    // Redrawn only when something on it changed: rebuilding the radios on every
-    // reading would take keyboard focus away from them every two seconds.
-    const signature = JSON.stringify([state.mode, this.selectedMode, idle, state.can_restart]);
-    if (signature === this.modesSignature) return;
-    this.modesSignature = signature;
-    box.innerHTML = '';
-    state.modes.forEach((mode) => {
-      const card = el('label', `sv-mode${mode.id === this.selectedMode ? ' selected' : ''}`);
-      const input = el('input');
-      input.type = 'radio'; input.name = 'sv-mode'; input.value = mode.id;
-      input.checked = mode.id === this.selectedMode;
-      input.onchange = () => {
-        this.selectedMode = mode.id;
-        this.renderModes(state, idle);
-        box.querySelector('input:checked')?.focus();
-      };
-      const head = el('span', 'sv-mode-head');
-      head.append(input, el('strong', '', i18n.t(mode.label)));
-      if (mode.id === state.mode) head.append(el('span', 'sv-mode-now', i18n.t('Running')));
-      card.append(head, el('span', 'sv-mode-text', i18n.t(mode.description)),
-        el('span', 'sv-mode-budget',
-          i18n.t('{workers} scan workers · {compute} AI/video threads · {requests} requests', { workers: mode.workers, compute: mode.compute_threads, requests: mode.server_threads })));
-      box.append(card);
-    });
-    const apply = $('#sv-apply-mode');
-    apply.disabled = !idle || !state.can_restart || this.selectedMode === state.mode;
-    apply.textContent = this.selectedMode === state.mode ? i18n.t('Apply and restart')
-      : i18n.t('Restart in {mode} mode', { mode: i18n.t(state.modes.find((x) => x.id === this.selectedMode)?.label || '') });
   }
 
   renderMetrics(state, m) {
@@ -795,21 +752,18 @@ export class ServerPanel {
     });
   }
 
-  async confirmRestart(mode) {
-    const found = mode ? this.state?.modes.find((x) => x.id === mode)?.label : null;
-    const label = found ? i18n.t(found) : null;
+  async confirmRestart() {
     const yes = await this.ask({
-      title: label ? i18n.t('Restart Ninaivu in {mode} mode?', { mode: label }) : i18n.t('Restart Ninaivu?'),
+      title: i18n.t('Restart Ninaivu?'),
       text: i18n.t('Everyone using Ninaivu is disconnected for a minute or so. Files being copied or indexed are finished first, which can take a while on a slow disk. This page reconnects by itself.'),
-      confirm: label ? i18n.t('Restart in {mode} mode', { mode: label }) : i18n.t('Restart'),
+      confirm: i18n.t('Restart'),
     });
     if (!yes) return;
     try {
-      const reply = await api.restart(mode);
+      const reply = await api.restart();
       this.oldPid = reply.pid;
       this.phase = 'restarting';
       this.waitingSince = Date.now();
-      if (mode) this.selectedMode = mode;
       this.renderWaiting(i18n.t('Ninaivu is finishing active work before it restarts…'));
       this.schedule(3000);
     } catch (error) {

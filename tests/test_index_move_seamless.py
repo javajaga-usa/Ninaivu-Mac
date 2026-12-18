@@ -228,8 +228,6 @@ class Progress(Base):
 
         controller.record = record
         controller.capture_running_settings = lambda: None
-        controller.save_mode = lambda _mode: None
-        controller.mode = None
         controller.runtime = self.base
         # A move that keeps going: its figure moves on at every look (one
         # that sat at the same figure for a quarter of an hour is stuck).

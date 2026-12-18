@@ -504,7 +504,7 @@ class ClipEngine(Engine):
         Only when the model runs on a graphics processor. Then the processor
         sits idle while the model works, and opening the next photographs in
         that time is free. On the processor alone the model already has every
-        thread the Tuning page gave it, and opening photographs alongside
+        thread the plan gave it, and opening photographs alongside
         would be more threads than were planned for.
         """
         return str(getattr(self, "device", "cpu")) != "cpu"

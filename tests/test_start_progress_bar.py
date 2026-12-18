@@ -91,7 +91,7 @@ def test_a_note_whose_process_is_gone_is_not_followed(state):
 def test_the_panel_is_told_how_far_while_it_waits(tmp_path, monkeypatch):
     c = control.Controller.__new__(control.Controller)
     c.cfg = SimpleNamespace(state_dir=tmp_path)
-    c.started, c.went_back, c.mode = None, False, "standard"
+    c.started, c.went_back = None, False
     launched = time.time()
     notes = iter([{"step": "checking the index: index.db", "progress": 0.4, "since": launched},
                   {"step": "checking the index: index.db", "progress": 0.9, "since": launched},
@@ -100,7 +100,6 @@ def test_the_panel_is_told_how_far_while_it_waits(tmp_path, monkeypatch):
     ticks = iter(range(100))
     monkeypatch.setattr(c, "record", lambda: {"pid": 1} if next(ticks) >= 3 else None)
     monkeypatch.setattr(c, "capture_running_settings", lambda: None)
-    monkeypatch.setattr(c, "save_mode", lambda *_: None)
     monkeypatch.setattr(c, "runtime", tmp_path, raising=False)
     monkeypatch.setattr(control, "PROGRESS_EVERY", 0)
     heard = []
@@ -160,15 +159,12 @@ def test_the_restart_helper_keeps_its_note_until_the_new_server_runs(tmp_path, m
     class Panel:
         def __init__(self):
             self.cfg = SimpleNamespace(state_dir=tmp_path)
-            self.settings, self.mode, self.on_progress = {}, "standard", None
+            self.settings, self.on_progress = {}, None
 
         def stop(self):
             self.on_progress("finishing what is in hand", 3, None)
             seen.append(starting.RESTARTING.read(tmp_path)["step"])
             return "Ninaivu stopped cleanly."
-
-        def save_mode(self, _mode):
-            pass
 
         def start(self):
             seen.append(starting.RESTARTING.read(tmp_path)["step"])

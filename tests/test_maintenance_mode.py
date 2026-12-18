@@ -1,9 +1,9 @@
 """Maintenance mode: the whole computer for the administrators' work.
 
 The fourth choice under Activity → Sharing this computer (server/workload.py):
-nothing makes way and nothing waits for the computer to be idle, the Tuning
-profile is Peak while it lasts, family members are shown a downtime notice
-instead of the gallery, and leaving it puts back what was there before.
+nothing makes way and nothing waits for the computer to be idle, family
+members are shown a downtime notice instead of the gallery, and leaving it
+puts the workload mode back to what was there before.
 """
 
 import time
@@ -16,7 +16,7 @@ from ninaivu.server import workload as wl
 
 def make(mode="balanced", **extra):
     cfg = SimpleNamespace(workload_mode=mode, workload_night_start="23:00",
-                          workload_night_end="06:00", tuning_profile="auto",
+                          workload_night_end="06:00",
                           maintenance_before={}, **extra)
     return cfg, wl.Workload(cfg)
 
@@ -44,29 +44,30 @@ def test_the_daily_catch_up_starts_in_maintenance_even_when_switched_off():
     assert work.maintenance_since == 1000.0
 
 
-def test_leaving_puts_the_mode_and_the_tuning_profile_back():
+def test_leaving_puts_the_workload_mode_back():
     cfg, _ = make("quiet")
-    cfg.tuning_profile = "medium"
     assert wl.set_mode(cfg, wl.MAINTENANCE, now=5.0) is True
-    assert cfg.tuning_profile == "peak"
-    assert cfg.maintenance_before == {"mode": "quiet", "tuning_profile": "medium", "since": 5.0}
+    assert cfg.maintenance_before == {"mode": "quiet", "since": 5.0}
     snap = wl.maintenance_snapshot(cfg)
     assert snap == {"on": True, "since": 5.0, "returns_to": "quiet"}
     # Choosing maintenance again does not forget what came before it.
     assert wl.set_mode(cfg, wl.MAINTENANCE) is False
     assert cfg.maintenance_before["mode"] == "quiet"
     assert wl.leave_maintenance(cfg) is True
-    assert (cfg.workload_mode, cfg.tuning_profile, cfg.maintenance_before) == \
-        ("quiet", "medium", {})
+    assert (cfg.workload_mode, cfg.maintenance_before) == ("quiet", {})
     assert wl.leave_maintenance(cfg) is False          # nothing to leave
 
 
-def test_peak_already_needs_no_retune():
+def test_set_mode_says_only_when_the_mode_changed():
+    """True when the workload mode changed, so the caller knows whether the
+    running server has to hear about it."""
     cfg, _ = make()
-    cfg.tuning_profile = "peak"
+    assert wl.set_mode(cfg, wl.MAINTENANCE) is True
     assert wl.set_mode(cfg, wl.MAINTENANCE) is False
+    assert wl.set_mode(cfg, wl.BALANCED) is True
     assert wl.set_mode(cfg, wl.BALANCED) is False
-    assert cfg.tuning_profile == "peak"
+    with pytest.raises(ValueError):
+        wl.set_mode(cfg, "turbo")
 
 
 def test_the_catch_up_starts_the_owed_work_once_per_maintenance():
@@ -118,7 +119,6 @@ def test_family_members_get_the_downtime_notice_and_admins_carry_on(apps, people
     assert data["maintenance"]["returns_to"] == "balanced"
     assert all(job["holding"] is None and job["boost"] for job in data["jobs"])
     cfg = apps["services"].cfg
-    assert cfg.tuning_profile == "peak"
 
     refused = family.get("/api/assets")
     assert refused.status_code == 503
@@ -137,7 +137,7 @@ def test_family_members_get_the_downtime_notice_and_admins_carry_on(apps, people
     ended = console.post("/api/admin/workload", json={"leave_maintenance": True})
     assert ended.status_code == 200
     assert ended.get_json()["mode"] == "balanced"
-    assert cfg.tuning_profile == "auto" and cfg.maintenance_before == {}
+    assert cfg.maintenance_before == {}
     assert family.get("/api/assets").status_code == 200
     assert family.get("/api/maintenance").get_json() == {
         "on": False, "since": None, "returns_to": None}

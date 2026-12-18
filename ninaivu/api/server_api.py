@@ -1,9 +1,8 @@
 """The Server page's endpoints: the desktop control panel, in the console.
 
 Everything the native panel shows that a running server can report about
-itself - machine and process readings, the resource mode, the server log - and
-the two things it can do to itself: restart (optionally into another resource
-mode) and stop.
+itself - machine and process readings, the server log - and the two things it
+can do to itself: restart and stop.
 
 What it cannot do is start. A stopped Ninaivu has no console to press Start on,
 so that stays with the desktop panel and start.cmd.
@@ -27,7 +26,7 @@ from .. import __version__
 from ..server import auth, capacity, job_status, runfile
 from ..storage import db
 from ..server.auth import current_user, require_admin
-from ..utils.resources import MODES, budget
+from ..utils.resources import budget
 from ._body import json_body, json_object
 from ..words import refusal, said
 
@@ -50,12 +49,6 @@ RESTART_LOG = LOG_DIR / "restart.log"
 #: The most log text one request returns.
 LOG_CHUNK = 64 * 1024
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
-
-MODE_LABELS = {
-    "standard": (said("Standard"), said("Balanced resources for daily use.")),
-    "performance": (said("Performance"), said("More threads for intensive work.")),
-    "power-saving": (said("Power-saving"), said("Fewer threads and gentler scheduling.")),
-}
 
 
 def _cfg():
@@ -345,20 +338,12 @@ def _endpoints(network):
 @require_admin
 def server_state():
     cfg = _cfg()
-    mode = budget()
     network = _network()
     payload = {
         "pid": os.getpid(),
         "python": sys.version.split()[0],
         "platform": sys.platform,
-        "mode": mode["mode"],
-        "budget": mode,
-        # Set by the desktop panel; a server started some other way has no
-        # chosen mode and runs on the standard budget.
-        "mode_chosen": bool(os.environ.get("NINAIVU_RESOURCE_MODE")),
-        "modes": [{"id": m, "label": MODE_LABELS[m][0], "description": MODE_LABELS[m][1],
-                   **{k: v for k, v in budget(m).items() if k != "mode"}}
-                  for m in MODES],
+        "budget": budget(),
         "endpoints": _endpoints(network),
         # The remote-access settings as saved, beside what they resolve to in
         # endpoints, so the page can show the choice without a second request.
@@ -537,7 +522,7 @@ def _restart_in_progress():
     return _restart_process is not None and _restart_process.poll() is None
 
 
-def _spawn_relauncher(mode, network=None, https=None):
+def _spawn_relauncher(network=None, https=None):
     """Start the process that stops this server and starts the next one.
 
     It must outlive this process, so it is started detached - on Windows in its
@@ -554,8 +539,6 @@ def _spawn_relauncher(mode, network=None, https=None):
     except ValueError as exc:
         raise OSError(str(exc)) from None
     command = [python, "-m", "ninaivu.desktop.relaunch"]
-    if mode:
-        command += ["--mode", mode]
     if network is not None:
         command += ["--network", "on" if network else "off"]
     if https is not None:
@@ -581,18 +564,13 @@ def _spawn_relauncher(mode, network=None, https=None):
         log.close()
 
 
-def _begin_restart(mode=None, network=None, what="", https=None):
+def _begin_restart(network=None, what="", https=None):
     """Hand over to the helper; a (body, status) pair for the reply."""
     global _restart_process
     problem = _restart_problem()
     if problem:
         return {"error": problem}, 409
     supervisor = _supervisor()
-    if supervisor and mode is not None and mode != budget()["mode"]:
-        # The worker budget comes from how the service starts the server, which
-        # a restart from here cannot rewrite; restarting would only look as if
-        # the mode had changed.
-        return {**refusal("Ninaivu is started by {supervisor}, so its resource mode is set where that service is configured (NINAIVU_RESOURCE_MODE or --workers).", supervisor=SUPERVISOR_LABELS.get(supervisor, supervisor))}, 409
     with _restart_lock:
         if _restart_in_progress():
             return {"error": "A restart is already under way."}, 409
@@ -606,25 +584,20 @@ def _begin_restart(mode=None, network=None, what="", https=None):
             threading.Timer(0.5, current_app.config["MV_RESTART"]).start()
         else:
             try:
-                _restart_process = (_spawn_relauncher(mode, network) if https is None
-                                    else _spawn_relauncher(mode, network, https=https))
+                _restart_process = (_spawn_relauncher(network) if https is None
+                                    else _spawn_relauncher(network, https=https))
             except OSError as exc:
                 return {**refusal("Could not start the restart: {exc}", exc=exc)}, 500
     user = current_user()
     auth.audit(db.connect(_cfg().db_path), getattr(user, "id", None), "restart",
                f"restart from the console{what}")
-    return {"restarting": True, "mode": mode or budget()["mode"],
-            "pid": os.getpid()}, 202
+    return {"restarting": True, "pid": os.getpid()}, 202
 
 
 @server_bp.post("/api/admin/server/restart")
 @require_admin
 def restart_server():
-    data = json_object()
-    mode = data.get("mode") or None
-    if mode is not None and mode not in MODES:
-        return jsonify({"error": "Unknown resource mode."}), 400
-    body, status = _begin_restart(mode, what=f" into {mode} mode" if mode else "")
+    body, status = _begin_restart()
     return jsonify(body), status
 
 
@@ -776,8 +749,6 @@ def background_jobs():
 def workload_settings():
     """Choose Balanced, Quiet, Overnight or Maintenance, and the night hours.
     ``{"leave_maintenance": true}`` puts back the mode from before maintenance."""
-    from .. import ai                                        # noqa: PLC0415
-    from ..server import tuning                              # noqa: PLC0415
     from ..server import workload as workload_mod            # noqa: PLC0415
 
     data = json_body()
@@ -798,13 +769,10 @@ def workload_settings():
         return jsonify({"error": "Use two different 24-hour times for the night, "
                         "like 23:00 and 06:00.", "status": 400}), 400
     was = cfg.workload_mode
-    retune = workload_mod.set_mode(cfg, mode)
+    workload_mod.set_mode(cfg, mode)
     cfg.workload_night_start, cfg.workload_night_end = start, end
     cfg.save()
     services = current_app.config["MV_SERVICES"]
-    if retune:
-        # Maintenance runs on every core; leaving it puts the profile back.
-        tuning.apply(cfg, ai.get_engine(), services)
     # Takes effect at once: every job asks again before its next piece of work.
     services.cloud.apply_settings()
     if mode == workload_mod.MAINTENANCE and was != mode:
@@ -832,54 +800,6 @@ def performance_report():
     """What this computer can do for Ninaivu, and what would help it do more."""
     from .. import ai                                     # noqa: PLC0415
     return jsonify(capacity.assess(_cfg(), db.connect(_cfg().db_path), ai.get_engine()))
-
-
-# ---------------------------------------------------------------------------
-# Tuning (ninaivu/server/tuning.py)
-# ---------------------------------------------------------------------------
-
-def _tuning_report(result=None):
-    from .. import ai                                     # noqa: PLC0415
-    from ..server import tuning                           # noqa: PLC0415
-    cfg = _cfg()
-    result = result or tuning.current(cfg, ai.get_engine())
-    result["restart_needed"] = tuning.restart_needed(cfg, result["values"])
-    result["can_restart"] = _restart_problem() is None
-    return result
-
-
-@server_bp.get("/api/admin/tuning")
-@require_admin
-def tuning_report():
-    """The machine, the profile chosen for it, every knob and what it is expected to use."""
-    return jsonify(_tuning_report())
-
-
-@server_bp.post("/api/admin/tuning")
-@require_admin
-def tuning_settings():
-    """Choose a profile, set knobs outright or put them back to automatic.
-
-    ``{"profile": "peak"}``, ``{"values": {"workers": 6, "db_cache_mb": null}}``
-    (null is back to automatic), or ``{"reset": true}`` for everything.
-    """
-    from .. import ai                                     # noqa: PLC0415
-    from ..server import tuning                           # noqa: PLC0415
-
-    data = json_object()
-    if set(data) - {"profile", "values", "reset"}:
-        return jsonify({"error": "Send profile, values or reset."}), 400
-    cfg = _cfg()
-    try:
-        tuning.save(cfg, data.get("profile"), data.get("values"), bool(data.get("reset")))
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    cfg.save()
-    result = tuning.apply(cfg, ai.get_engine(), current_app.config.get("MV_SERVICES"))
-    auth.audit(db.connect(cfg.db_path), current_user().id, "tuning",
-               "back to automatic" if data.get("reset") else
-               f"{result['profile']}: " + ", ".join(f"{k} {v}" for k, v in result["values"].items()))
-    return jsonify(_tuning_report(result))
 
 
 # ---------------------------------------------------------------------------

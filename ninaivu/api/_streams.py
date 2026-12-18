@@ -9,7 +9,7 @@ them all, and the console stopped answering anything else — Stop and Pause
 included. Together they now leave at least half of the threads for ordinary
 requests; a stream refused here is answered 429, and the page polls instead.
 
-"At least half" holds at every thread count the Tuning page allows. The limit
+"At least half" holds at every thread count the plan allows. The limit
 was once ``max(2, threads // 2)``, which at the two-thread minimum let two
 streams take both threads and left none for Stop (external audit 2026-10-11,
 PERF-01). One stream is always allowed, so a console still gets live progress

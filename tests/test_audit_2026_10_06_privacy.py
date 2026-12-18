@@ -576,8 +576,13 @@ def test_every_library_read_by_ffmpeg_is_local_only(tmp_path, monkeypatch):
     audio_art.waveform(source)
     stripped_video.stripped_copy(tmp_path / "state", 1, source)
     commands.append(proxies.live_command(str(source)))
-    assert len(commands) == 6, commands
-    for command in commands:
+    # Building a command asks the binary which encoders it has (``-encoders``)
+    # so the hardware encoder can be used where there is one. That query reads
+    # no library file, so it is the one command without a protocol whitelist;
+    # every other command is a library read, and every library read is local.
+    reads = [command for command in commands if "-encoders" not in command]
+    assert len(reads) == 6, reads
+    for command in reads:
         assert "-protocol_whitelist" in command, command
         allowed = command[command.index("-protocol_whitelist") + 1]
         assert allowed == "file", command

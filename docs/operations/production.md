@@ -213,8 +213,9 @@ Under systemd (recognised by `INVOCATION_ID` with systemd as the parent),
 `Restart=always` in the unit starts it again, so `systemctl stop` still
 reaches it. `systemctl stop` lets the server finish what is in hand; the unit
 allows 45 seconds (`TimeoutStopSec=45s`), and Docker the same
-(`stop_grace_period: 45s` in `docker-compose.yml`). A resource-mode change from the console is refused there; set
-`NINAIVU_RESOURCE_MODE` or `--workers` in the unit instead.
+(`stop_grace_period: 45s` in `docker-compose.yml`). Ninaivu takes every
+logical core at every start; to hold it back, set `NINAIVU_WORKERS` or
+`--workers` in the unit.
 
 #### 4. Monitor & Inspect Service
 ```bash

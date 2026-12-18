@@ -28,7 +28,7 @@ from ninaivu.server import starting
 def _controller(tmp_path):
     c = control.Controller.__new__(control.Controller)
     c.cfg = SimpleNamespace(state_dir=tmp_path)
-    c.started, c.went_back, c.mode, c.on_progress = None, False, "standard", None
+    c.started, c.went_back, c.on_progress = None, False, None
     c.runtime = tmp_path
     return c
 
@@ -56,7 +56,6 @@ def test_a_start_that_keeps_moving_is_waited_on(tmp_path, monkeypatch):
     ticks = iter(range(10 ** 6))
     monkeypatch.setattr(c, "record", lambda: {"pid": 1} if next(ticks) > 100 else None)
     monkeypatch.setattr(c, "capture_running_settings", lambda: None)
-    monkeypatch.setattr(c, "save_mode", lambda *_: None)
     clock = iter(range(0, 10 ** 6, 30))             # 50 minutes of a moving bar
     assert c._wait_for_start(launched, clock=lambda: next(clock), sleep=lambda _s: None) == "Ninaivu is running."
 
@@ -195,9 +194,9 @@ def test_a_restart_the_panel_leaves_is_handed_to_the_helper(tmp_path, monkeypatc
     started = []
     monkeypatch.setattr(control, "python_for_server", lambda _root: Path(sys.executable))
     monkeypatch.setattr(control.subprocess, "Popen", lambda command, **kw: started.append((command, kw)))
-    c.hand_over_restart("performance")
+    c.hand_over_restart()
     command, kwargs = started[0]
-    assert command[1:] == ["-m", "ninaivu.desktop.relaunch", "--stopping", "--mode", "performance"]
+    assert command[1:] == ["-m", "ninaivu.desktop.relaunch", "--stopping"]
     assert kwargs["env"]["NINAIVU_STATE_DIR"] == str(tmp_path)
     if sys.platform != "win32":
         assert kwargs["start_new_session"] is True       # outlives the panel
@@ -205,12 +204,17 @@ def test_a_restart_the_panel_leaves_is_handed_to_the_helper(tmp_path, monkeypatc
 
 def test_the_helper_finishes_a_stop_without_asking_again(tmp_path, monkeypatch):
     from ninaivu.desktop import relaunch
+    # relaunch.main() writes NINAIVU_PYTHON into this process's environment
+    # (the restart helper tells the server it starts which interpreter to
+    # use). The conftest fixture _ninaivu_env_does_not_outlive_the_test cuts
+    # that write at the test's end: whatever runs next, in any order, sees
+    # none of it.
     said = []
 
     class Panel:
         def __init__(self):
             self.cfg = SimpleNamespace(state_dir=tmp_path)
-            self.settings, self.mode, self.on_progress = {}, "standard", None
+            self.settings, self.on_progress = {}, None
 
         def record(self):
             return {"pid": 1}
@@ -221,9 +225,6 @@ def test_the_helper_finishes_a_stop_without_asking_again(tmp_path, monkeypatch):
         def wait_for_stop(self, server):
             said.append("waited")
             return "Ninaivu stopped cleanly."
-
-        def save_mode(self, _mode):
-            pass
 
         def start(self):
             said.append("started")
@@ -327,11 +328,11 @@ def test_closing_half_way_through_a_restart_hands_it_over(window):
     root, make, _app = window
     dashboard = make()
     handed = []
-    dashboard.controller.hand_over_restart = handed.append
-    dashboard.busy, dashboard.operation_label, dashboard.restart_mode = True, "Restarting", "power-saving"
+    dashboard.controller.hand_over_restart = lambda: handed.append(None)
+    dashboard.busy, dashboard.operation_label = True, "Restarting"
     dashboard.controller.started = None
     dashboard.close()
-    assert handed == ["power-saving"] and dashboard.finished.is_set()
+    assert handed == [None] and dashboard.finished.is_set()
 
 
 @pytest.mark.fresh_process

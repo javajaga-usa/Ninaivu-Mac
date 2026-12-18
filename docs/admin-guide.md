@@ -317,40 +317,31 @@ had, the TV album still runs and the TV can be given its address by hand.
 
 ## Tuning to the machine
 
-At every start Ninaivu measures the computer (its cores, memory, graphics
-processor, whether it is a single-board computer, and
-whether the library is on a spinning disk) and picks a profile: **Small box**
-(under 6 GB of memory, or two cores), **Everyday computer**, or
-**Powerful computer** (eight cores and 16 GB, or a graphics processor and
-16 GB). The profile sizes the indexing workers, the analysis threads, the web
-threads, the image model's batch, the moments described per video, the backup
-uploads at once and the index cache. **Peak performance** is only ever chosen
-by hand (or by the desktop panel's Performance mode): every core (18 of 18)
-and up to 95% of the memory, the rest of the memory left for the operating
-system. The desktop panel's Standard mode is **Everyday computer**, half the
-cores (9 of 18). **Powerful computer** uses 80% of the cores and keeps at
-least two back (14 of 18). Every core the system reports is counted, of every kind:
-an Apple chip's Super, Performance and Efficiency cores alike. Where the
+The Spectrum edition runs on one machine and has everything at its best:
+there is no profile to choose. At every start Ninaivu measures the computer
+(its cores, memory, graphics processor, whether the library is on a spinning
+disk) and gives every logical core to the background work: the indexing
+workers and the analysis threads get every core, the web server twice that
+many (between 8 and 32), the image model a batch of 64, six backup uploads at
+once and 128 MB of index cache per connection. Every core the system reports
+is counted, of every kind: an Apple chip's Super, Performance and Efficiency
+cores alike. What physics demands is still honoured, because it is not a
+matter of taste: the plan is held under 95% of the machine's memory, a
+spinning library is read by at most four readers at once, and where the
 orientation survey runs beside the scan (a graphics processor and a
-solid-state library), its readers are part of the same share: Peak keeps two
-cores for it. A profile chosen on the Tuning page wins over the panel's mode,
-so set it back to automatic there for Performance mode to take effect.
+solid-state library) it keeps two cores for itself.
 
-The console's **System → Tuning** page shows what was measured, the profile,
-what the numbers are expected to use, and every number with where it came
-from. Any of them can be set outright and put back to automatic; most apply
-at once, the indexing workers at the next scan, and the web threads and the
-index cache after a restart, which the page offers. A number given at start
-(`--workers`, `NINAIVU_SERVER_THREADS`, `NINAIVU_COMPUTE_THREADS`, or written
-into `config.json` by hand) is kept unless it is set on the page. The choices
-are saved in `config.json` as `tuning_profile` and `tuning`.
+A number given at start (`--workers`, `NINAIVU_SERVER_THREADS`,
+`NINAIVU_COMPUTE_THREADS`, or written into `config.json` by hand under
+`tuning`) still wins over the plan and is kept; the plan fills in everything
+else. The Server page shows the machine, the plan's usage and the log.
 
 ### The job engine
 
 Since 3.0 every scan works on the job engine; the 2.x `job_engine` switch is
 gone, and a `config.json` that still says it is read as before with the word
 left out. A scan indexes new and changed files, reads text and finds faces in
-worker processes, one per scan worker (the Tuning page's number), held to what
+worker processes, one per scan worker (the plan's number), held to what
 half the free memory allows at about 350 MB each. Text and faces are tasks in
 `engine.db` beside the index: they run side by side, carry on after a stop or a
 restart, and a file that crashes a worker is tried alone and set aside after
@@ -381,16 +372,16 @@ downtime. While it is on:
   way for a video or for somebody browsing, and the daily catch-up's stretch
   and its wait for an idle computer are lifted. The analysis a library still
   owes is started straight away, whether or not the daily catch-up is on.
-- the Tuning profile is **Peak**, every core (on the Mac mini, 12 cores and
-  up to 95% of its 48 GB). A scan that was already running keeps the number of
-  workers it started with; the next one takes the new number.
+- the computer gives everything to the work: every core to the scan and the
+  analysis. A scan that was already running keeps the number of workers it
+  started with; the next one takes the new number.
 - family members and guests see a **Down for maintenance** notice in the
   family app instead of albums, and share links answer the same. The notice
   goes by itself, and the gallery comes back, within half a minute of the
   end. Administrators keep the console and the family app.
 
 Nothing is changed or lost. **End maintenance** (or choosing another mode)
-puts back the mode and the Tuning profile that were there before. Switches
+puts back the workload mode that was there before. Switches
 that are off stay off: maintenance does not describe photographs while
 **Describe photos** is off.
 

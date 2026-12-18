@@ -7,14 +7,13 @@ by release, is the [changelog](CHANGELOG.md).
 
 ## Where it stands
 
+This is the Spectrum edition: one household, one machine — a Mac Studio.
+
 - One server with two faces: the family app and the administrator's console.
-- Portable downloads for Windows (x64), Apple-silicon Macs and Linux (x64),
-  each carrying its own Python (a Docker setup is built from the checkout, with no published image). One Python, 3.14.
-- Two computers ([Primary and Secondary](two-computers.md)): the Secondary
-  keeps a checked copy of every original and can serve the family when the
-  Primary is asleep.
-- Backups beside that: a second copy on another disk, an encrypted off-site
-  copy to an S3-compatible bucket, and Mugil on Google Drive.
+- One machine: the portable download is for Apple silicon and carries its
+  own Python. One Python, 3.14.
+- Backups: a second copy on another disk, an encrypted off-site copy to an
+  S3-compatible bucket, and Mugil on Google Drive.
 - On-device AI only, each model fetched when it is asked for on the AI
   models page.
 

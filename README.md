@@ -5,8 +5,11 @@
 > spectral mark, the Spectrum theme on the gallery and console) and only the
 > macOS parts of the project: the Windows and Linux installers, the Docker
 > and systemd deployments and the Windows launcher scripts are gone, and the
-> tests that checked them went with them. Everything else is the library it
-> was: your family's photographs, at home.
+> tests that checked them went with them. Double-clicking
+> `launcher/Ninaivu.command` opens the Control Panel window beside the
+> server, and installs anything missing — Tk for Homebrew's Python, the
+> tray's pystray — as part of its own setup. Everything else is the library
+> it was: your family's photographs, at home.
 
 **நினைவு** · *memory*
 
@@ -22,9 +25,9 @@ It has three parts, and each has a name:
 | **Mugil** (முகில், *cloud*) | Backup: an encrypted copy of the library on Google Drive, and your phone's photographs sent to the house |
 | **Sudar** (சுடர், *glow*) | The photo studio: adjustments, straightening, crops and suggestions, done in the browser without changing the original |
 
-> **Status: 5.5.0.** Ninaivu is the general edition of a server that has run one household's library for a year. It has about 8,000 tests, and the Windows and Apple-silicon Mac portable downloads and the Linux Debian installer each carry their own Python. They are not yet signed; see [ROADMAP.md](docs/ROADMAP.md) for what comes next.
+> **Status: 6.0.0.** Ninaivu-Spectrum is the private edition of a server that has run one household's library for a year, built for one Apple-silicon Mac Studio. It has about 8,000 tests, and the launcher installs anything missing — Tk for Homebrew's Python, the tray's pystray — as part of its own setup; see [ROADMAP.md](docs/ROADMAP.md) for what comes next.
 
-[Download](https://github.com/javajaga-usa/Ninaivu/releases) · [Read the guide](https://javajaga-usa.github.io/Ninaivu/) · [What's changed](docs/CHANGELOG.md) · [Report a problem](https://github.com/javajaga-usa/Ninaivu/issues)
+[The repository](https://github.com/javajaga-usa/Ninaivu-Spectrum) · [Read the guide](https://javajaga-usa.github.io/Ninaivu/) · [What's changed](docs/CHANGELOG.md) · [Report a problem](https://github.com/javajaga-usa/Ninaivu-Spectrum/issues)
 
 ## A look
 
@@ -45,44 +48,27 @@ One **administrator** runs it. **Family members** see everything marked for the 
 
 ## Try it
 
-Downloads for Windows (x64), Macs with Apple silicon and Linux (x64)
-are on the [releases page](https://github.com/javajaga-usa/Ninaivu/releases).
-Windows and Mac use portable folders: open **Ninaivu.exe** or **Ninaivu.app**.
-On Debian or Ubuntu, install the Linux **.deb** with your software installer,
-or run `sudo apt install ./Ninaivu-5.5.0-linux-x64.deb`, then open **Ninaivu**
-from the applications menu (`ninaivu --server ~/Pictures` without a desktop).
-All three include their own Python. Linux keeps your library, settings and
-models in `~/.ninaivu`, including when the package is upgraded or removed.
-It opens the Ninaivu Control Panel and starts Ninaivu; closing the
-window puts it in the tray (the menu bar on a Mac) and Ninaivu keeps running.
-From a checkout:
+This edition runs from the repository on your Mac Studio — there is nothing
+to download and nothing else to install. Double-click
+`launcher/Ninaivu.command` in Finder: it prepares a private `.venv` beside
+the repository, installs anything missing (Tk for Homebrew's Python, the
+tray's pystray), finds free ports, starts the server and opens the Ninaivu
+Control Panel. From a terminal, `sh launcher/start.sh` does the same.
+Closing the Control Panel window puts it in the tray (the menu bar) and
+Ninaivu keeps running. Your library, settings and models stay in
+`~/.ninaivu`, across upgrades of this folder.
+
+From a fresh clone:
 
 ```bash
-git clone https://github.com/javajaga-usa/Ninaivu.git
-cd Ninaivu
+git clone https://github.com/javajaga-usa/Ninaivu-Spectrum.git
+cd Ninaivu-Spectrum
+sh launcher/start.sh
 ```
 
-```bash
-python -m pip install -e . -r requirements/requirements-desktop.txt
-python -m ninaivu ~/Pictures
-```
-
-`python -m ninaivu.desktop.app` opens the Control Panel with its tray icon.
-The starters in `launcher/` do the setting up for you: `launcher\start.cmd`
-on Windows (installing Python 3.14 first if there is none) and
-`sh launcher/start.sh ~/Pictures` on macOS or Linux make a virtual
-environment, install what is missing, find free ports and open your browser.
 The first screen makes the administrator; after that, add the household under
-**People**. New Linux installations keep the index in `~/.ninaivu/` in your
-home folder; existing libraries are preserved.
+**People**.
 [More on the Control Panel.](docs/desktop-control.md)
-
-Docker:
-
-```bash
-cp installers/docker/.env.example installers/docker/.env   # set MEDIA_DIR to your photo folder
-docker compose -f installers/docker/docker-compose.yml up -d
-```
 
 Python 3.14 or newer. Everything AI-related is optional: the gallery, roles, albums and sharing work with the core dependencies alone, and the models download only when you turn a feature on — search by description, the largest at about 2 GB, is added from the first-day walk-through if you want it. Ninaivu is tested on two kinds of computer — a small box with no graphics processor, and a machine with a GPU, Apple silicon or plenty of memory — and works out at start which yours is.
 
@@ -110,12 +96,12 @@ The root holds only the files Git, GitHub, pip and mkdocs look for by name
 Everything else is in a folder for what it is:
 
 ```
-launcher/       start.py and start.sh — set up a virtual environment and run the server
+launcher/       Ninaivu.command, start.py and start.sh — set up a virtual environment and run the server
 ninaivu/        the server package: api/ storage/ media/ cloud/ archive/ server/ utils/
                 templates/ static/ (the browser app) and static/i18n/ (languages)
 requirements/   what pip installs: the core, the developer tools, and each optional AI extra
 tests/          the Python, JavaScript and browser suites
-installers/     the Windows, macOS and Linux portable builds, Docker, systemd, Caddy and nginx examples
+installers/     the macOS portable build, and the Caddy and nginx examples
 extensions/     optional pieces that are not part of the core (see extensions/README.md)
 tools/          setup, diagnostics and maintenance commands
 docs/           operator and user documentation, CHANGELOG, ROADMAP, CONTRIBUTING, SECURITY

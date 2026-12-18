@@ -120,12 +120,12 @@ THIS_COMPUTER = ("host", "network_access", "https", "port", "admin_port",
                  "allowed_hosts", "trusted_proxies", "tailnet_https",
                  "remote_access", "remote_networks", "remote_hostname",
                  "tv_port", "workers", "server_threads", "tuning",
-                 "tuning_profile", "hardware_tier", "ai_gpu",
+                 "hardware_tier", "ai_gpu",
                  "ai_image_device", "ai_models_dir",
                  # How it is running now: an export made in Maintenance mode
                  # put the computer it landed on into Maintenance too, the
                  # family shut out, and leaving it put back the other
-                 # computer's mode and Tuning profile.
+                 # computer's mode.
                  "workload_mode", "maintenance_before",
                  # A read-only replica's own: which hand-over it serves from
                  # and how it reaches and wakes the Mac.

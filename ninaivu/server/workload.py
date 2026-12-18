@@ -41,11 +41,10 @@ catch-up; indexing, uploads and storage checks still follow the mode.
     The whole computer goes to the administrators' work, as downtime for the
     household: every job — indexing, analysis, the daily catch-up, uploads,
     storage checks — runs at once and flat out, with no making way and no
-    waiting for the computer to be idle, and the Tuning profile is Peak
-    (every core) for as long as it lasts. The family app shows family members
-    a downtime notice instead of the gallery (``maintenance_gate`` in
-    ninaivu/__init__.py); administrators keep the console and the app.
-    Leaving it puts back the mode and the Tuning profile from before
+    waiting for the computer to be idle, for as long as it lasts. The family
+    app shows family members a downtime notice instead of the gallery
+    (``maintenance_gate`` in ninaivu/__init__.py); administrators keep the
+    console and the app. Leaving it puts back the mode from before
     (:func:`set_mode`).
 
 What is *not* governed here: a consolidation, a restore from Drive, an
@@ -82,8 +81,6 @@ __all__ = ["Workload", "MODES", "JOBS", "INDEX", "ANALYSIS", "UPLOAD", "CHECK",
 
 BALANCED, QUIET, OVERNIGHT, MAINTENANCE = "balanced", "quiet", "overnight", "maintenance"
 MODES = (BALANCED, QUIET, OVERNIGHT, MAINTENANCE)
-#: The Tuning profile maintenance runs with: every core (server/tuning.py).
-MAINTENANCE_PROFILE = "peak"
 
 #: The kinds of background work this governs.
 INDEX = "index"            # walking the library and thumbnailing new files
@@ -529,25 +526,21 @@ def maintenance_snapshot(cfg: Any) -> dict[str, Any]:
 
 
 def set_mode(cfg: Any, mode: str, now: float | None = None) -> bool:
-    """Choose *mode*, keeping maintenance's swap of the Tuning profile in step:
-    going in remembers the mode and profile from before and sets Peak; coming
-    out puts the profile back. True when the Tuning profile changed, so the
-    caller re-tunes the running server (tuning.apply). Does not save."""
+    """Choose *mode* — the Workload mode: when the background work runs, not
+    how hard it works. Going into maintenance remembers the mode from before,
+    so coming out can put it back. True when the mode changed, so the caller
+    re-tunes the running server (tuning.apply, which is idempotent). Does not
+    save."""
     if mode not in MODES:
         raise ValueError(mode)
     old = str(getattr(cfg, "workload_mode", BALANCED) or BALANCED)
-    profile = getattr(cfg, "tuning_profile", "auto")
     if mode == MAINTENANCE and old != MAINTENANCE:
         cfg.maintenance_before = {"mode": old if old in MODES else BALANCED,
-                                  "tuning_profile": profile,
                                   "since": time.time() if now is None else now}
-        cfg.tuning_profile = MAINTENANCE_PROFILE
     elif old == MAINTENANCE and mode != MAINTENANCE:
-        before = getattr(cfg, "maintenance_before", None) or {}
-        cfg.tuning_profile = str(before.get("tuning_profile") or "auto")
         cfg.maintenance_before = {}
     cfg.workload_mode = mode
-    return getattr(cfg, "tuning_profile", "auto") != profile
+    return mode != old
 
 
 def leave_maintenance(cfg: Any) -> bool:

@@ -98,7 +98,7 @@ class ExclusiveThreadedServer(ThreadedWSGIServer):
 
 
 def make_threaded_server(host, port, app, ssl_files=None, threads=None):
-    """The listener HTTPS uses. *threads* is the Tuning page's web threads:
+    """The listener HTTPS uses. *threads* is the plan's web threads:
     with keep-alive, a browser holds several connections open while idle, so
     the bound is a few connections for each thread, never fewer than 32."""
     server = ExclusiveThreadedServer(host, port, app, handler=IdleClosingHandler,

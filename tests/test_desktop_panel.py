@@ -1,16 +1,13 @@
 """The Control Panel window (ninaivu/desktop/app.py) and its launchers.
 
 Most of it is Tk, which needs a display; what is tested here is everything
-that is not: the certificate steps it shares with the tray, the numbers it
-shows under each resource mode, the running server's mode it follows, and
-what it says when it cannot open at all. The window itself is built once, when
-there is a display to build it on.
+that is not: the certificate steps it shares with the tray, what it says when
+it cannot open at all. The window itself is built once, when there is a
+display to build it on.
 """
 
-import importlib.util
 import sys
 import time
-from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -132,19 +129,6 @@ def test_on_a_mac_saying_no_changes_nothing(tmp_path, ninaivu_ca, monkeypatch):
 # What the panel shows
 # ---------------------------------------------------------------------------
 
-def test_each_mode_says_what_it_gives_this_computer():
-    """Worked out from the budget, not written down: a fixed "4 workers" was
-    wrong on most machines."""
-    from ninaivu.utils.resources import budget
-    for cpus in (2, 8, 16):
-        for mode, _title, _description in app.MODES:
-            b = budget(mode, cpus)
-            hint = app.budget_hint(mode, cpus)
-            assert hint.startswith(f"{b['workers']} worker")
-            assert f"{b['compute_threads']} AI threads" in hint
-    assert app.budget_hint("power-saving", 16).startswith("1 worker ·")
-
-
 def test_log_lines_are_coloured_by_what_they_say():
     assert app.line_tag("Traceback (most recent call last):") == "error"
     assert app.line_tag("WARNING: slow disk") == "warning"
@@ -169,40 +153,6 @@ def test_the_log_pane_follows_the_server_or_the_local_ai(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# The mode a running server was started in
-# ---------------------------------------------------------------------------
-
-class FakeProcess:
-    def __init__(self, environ=None, denied=False):
-        self._environ, self._denied = environ or {}, denied
-
-    def environ(self):
-        if self._denied:
-            from ninaivu.desktop import control
-            raise control._PsutilError("access denied")
-        return self._environ
-
-
-def test_the_running_mode_is_read_from_the_servers_environment():
-    from ninaivu.desktop.control import running_mode
-    process = FakeProcess({"NINAIVU_RESOURCE_MODE": "power-saving"})
-    assert running_mode(process, ["--workers", "8"], "standard") == "power-saving"
-
-
-def test_standard_on_sixteen_cores_is_not_taken_for_performance(monkeypatch):
-    """Standard gives a sixteen-core machine eight workers; the old fixed table
-    read eight as performance, ticked it in the panel and saved it."""
-    from ninaivu.desktop.control import running_mode
-    monkeypatch.setattr("ninaivu.utils.resources.os.cpu_count", lambda: 16)
-    denied = FakeProcess(denied=True)
-    assert running_mode(denied, ["--host", "0.0.0.0", "--workers", "8"], "standard") == "standard"
-    assert running_mode(denied, ["--workers=16"], "standard") == "performance"
-    assert running_mode(denied, ["--workers", "1"], "standard") == "power-saving"
-    assert running_mode(denied, ["--https"], "performance") == "performance"
-    assert running_mode(None, ["--workers", "3"], "standard") == "standard"
-
-
-# ---------------------------------------------------------------------------
 # The window itself, where there is a display
 # ---------------------------------------------------------------------------
 
@@ -223,7 +173,6 @@ def test_the_window_opens_with_the_logs_hidden_until_asked(tmp_path, monkeypatch
     try:
         root.withdraw()
         dashboard = app.Dashboard(root, controller)
-        assert dashboard.mode_description.get() != ""
         assert dashboard.logs_visible is False
         assert len(dashboard.split.panes()) == 1
         assert dashboard.log_button_text.get() == "View logs"
@@ -313,18 +262,6 @@ def test_hiding_the_logs_gives_the_height_back(tmp_path, monkeypatch, look):
 # The Windows launcher and the entry point
 # ---------------------------------------------------------------------------
 
-VBS = ROOT / "launcher" / "Start - Ninaivu Control Panel.vbs"
-PYW = ROOT / "launcher" / "ninaivu_control.pyw"
-
-
-def test_the_windows_launcher_runs_the_panel_with_the_venvs_pythonw():
-    text = VBS.read_text(encoding="utf-8")
-    assert r".venv\Scripts\pythonw.exe" in text
-    assert "launcher\\ninaivu_control.pyw" in text
-    assert "GetParentFolderName(files.GetParentFolderName(" in text, "the checkout, one folder up"
-    assert "MsgBox" in text, "a missing .venv must be said, not a silent failure"
-
-
 def test_line_endings_are_pinned_for_the_launchers():
     rules = (ROOT / ".gitattributes").read_text(encoding="utf-8").split()
     for pattern, ending in (("*.vbs", "eol=crlf"), ("*.command", "eol=lf"), ("*.sh", "eol=lf")):
@@ -332,34 +269,10 @@ def test_line_endings_are_pinned_for_the_launchers():
         assert ending in rules[at + 1:at + 3], pattern
 
 
-def _load_pyw():
-    loader = SourceFileLoader("ninaivu_control_pyw", str(PYW))
-    spec = importlib.util.spec_from_loader(loader.name, loader)
-    module = importlib.util.module_from_spec(spec)
-    loader.exec_module(module)
-    return module
-
-
-def test_a_python_without_tk_is_told_what_to_install(monkeypatch):
-    entry = _load_pyw()
-    told = []
-    monkeypatch.setattr(entry, "tell", told.append)
-    monkeypatch.setitem(sys.modules, "tkinter", None)       # import tkinter now fails
-    monkeypatch.setattr(sys, "platform", "darwin")
-    assert entry.main() == 1
-    assert "python-tk@3.14" in told[0] and "tray" in told[0]
-
-
-def test_a_panel_that_cannot_start_says_why(monkeypatch):
-    entry = _load_pyw()
-    told = []
-    monkeypatch.setattr(entry, "tell", told.append)
-
-    def broken():
-        raise RuntimeError("no configuration")
-    monkeypatch.setattr(app, "main", broken)
-    assert entry.main() == 1
-    assert "no configuration" in told[0]
+# The Control Panel's window needs Tk; the launcher's own tests (in
+# test_launcher_venv.py) hold what happens when it is missing and the
+# launcher installs it as part of its setup. A panel that cannot start says
+# why: tests/test_desktop_startup_errors.py.
 
 
 # ---------------------------------------------------------------------------
@@ -418,16 +331,14 @@ def test_the_computers_own_setting_is_read_on_each_system():
     assert theme.system_prefers_dark("linux", run=missing) is False
 
 
-def test_the_chosen_look_is_kept_beside_the_mode(tmp_path):
+def test_the_chosen_look_is_kept(tmp_path):
     from ninaivu.desktop.control import Controller
     cfg = SimpleNamespace(state_dir=tmp_path / "state", host="127.0.0.1", port=443, admin_port=3000)
     controller = Controller(root=tmp_path, cfg=cfg)
     assert app.theme_preference(controller) == "system"
     app.save_theme_preference(controller, "dark")
-    controller.save_mode("performance")
     again = Controller(root=tmp_path, cfg=cfg)
     assert app.theme_preference(again) == "dark"
-    assert again.mode == "performance"
     with pytest.raises(ValueError):
         app.save_theme_preference(controller, "sepia")
     assert app.theme_preference(SimpleNamespace(settings={"theme": "sepia"})) == "system"

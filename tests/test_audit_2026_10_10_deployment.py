@@ -1,7 +1,8 @@
 """The deployment files, from the audit of 10 October 2026: the two proxy
-configurations (M1, L-1), the Linux service (L-16), the container image
-(L-17), what git must never take (L-18), the Mac setup's quarantine clearing
-(L-19), the portable README (I-2) and the release's provenance (I-1).
+configurations (M1, L-1), what git must never take (L-18), the Mac setup's
+quarantine clearing (L-19), the portable README (I-2) and the release's
+provenance (I-1). The Linux service (L-16) and the container image (L-17)
+are gone with the other OS: this edition is one Mac Studio.
 
 Each test reads the shipped file and asserts what the finding asked for, so
 that a later edit cannot quietly put the hole back.
@@ -119,17 +120,6 @@ def test_every_nginx_location_that_proxies_forwards_who_called():
             assert f"proxy_set_header {header};" in body, body
 
 
-# --- L-16: the systemd unit is hardened ------------------------------------------------
-# (The Linux installer that wrote its own unit is gone: Ninaivu ships for Linux
-# as a portable folder, and the unit in installers/systemd is the one to use.)
-
-
-def test_dependabot_moves_the_docker_digest():
-    config = _yaml(ROOT / ".github" / "dependabot.yml")
-    docker = [u for u in config["updates"] if u["package-ecosystem"] == "docker"]
-    assert [u["directory"] for u in docker] == ["/installers/docker"]
-
-
 # --- L-18: keys stay out of git, and a secret out of a commit ------------------------------
 
 def test_git_ignores_keys_certificates_and_a_state_folder_in_the_checkout():
@@ -161,17 +151,15 @@ def test_the_release_attests_the_provenance_of_what_it_attaches():
     job = flow["jobs"]["release"]
     assert job["permissions"]["id-token"] == "write"
     assert job["permissions"]["attestations"] == "write"
-    # The builders never attest; the docker job does, through the workflow it calls.
-    for name in ("gate", "windows", "macos", "linux", "debian"):
+    # Only the release job attests; the builders do not.
+    for name in ("gate", "macos"):
         assert "attestations" not in flow["jobs"][name].get("permissions", {}), name
     step = next(s for s in job["steps"] if "attest-build-provenance" in s.get("uses", ""))
     assert re.fullmatch(r"actions/attest-build-provenance@[0-9a-f]{40}", step["uses"])
     assert re.search(r"attest-build-provenance@[0-9a-f]{40} # v\d+\.\d+\.\d+", text)
     subjects = step["with"]["subject-path"].split()
     assert "out/SHA256SUMS.txt" in subjects
-    for pattern in ("out/windows/*.zip", "out/macos/*.zip", "out/linux/*.deb"):
-        assert pattern in subjects, pattern
-    assert "out/linux/*.tar.gz" not in subjects
+    assert "out/macos/*.zip" in subjects
     names = [s.get("name") or s.get("uses") for s in job["steps"]]
     assert names.index("Checksums") < names.index("Build provenance") < names.index("Publish the release")
 

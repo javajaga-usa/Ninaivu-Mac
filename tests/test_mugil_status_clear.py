@@ -159,11 +159,6 @@ def test_no_two_elements_of_the_console_share_an_id():
 def test_each_status_is_one_card_not_one_paragraph():
     js = ROOT / "ninaivu/static/js"
     second = (js / "second-copy.js").read_text(encoding="utf-8")
-    two = (js / "two-computers.js").read_text(encoding="utf-8")
     assert "renderStatus($('#sc-status')" in second and "#sc-progress" not in second
-    assert "renderStatus($('#tc-status')" in two and "#tc-progress" not in two
-    assert "renderStatus($('#tc-update-status')" in two
     # A check is called a check, and what the last run came to is said.
     assert "i18n.t('Checking')" in second and "lastRun(status.last)" in second
-    # An update under way is asked about every few seconds.
-    assert "Boolean(this.updateBusy)" in two

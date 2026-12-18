@@ -500,11 +500,10 @@ def _settings_text(cfg) -> str:
 def take_workers(cfg, workers: int) -> None:
     """Use ``--workers`` for this start without making it a saved choice.
 
-    The desktop panel passes its resource mode's count on every start: how
-    this start was asked to run, not a number the household picked. Kept out
-    of config.json like a value from the environment (see Config.save); saved,
-    the panel's count became the household's for good and outlived the mode
-    it came from.
+    The desktop panel passes the machine's own worker count on every start:
+    how this start was asked to run, not a number the household picked. Kept
+    out of config.json like a value from the environment (see Config.save);
+    saved, the panel's count became the household's for good.
     """
     cfg.workers = workers
     cfg._env_seeded = {**(getattr(cfg, "_env_seeded", {}) or {}), "workers": workers}

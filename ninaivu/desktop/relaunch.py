@@ -6,8 +6,7 @@ This then does exactly what the desktop panel's Restart does: asks the server
 to stop properly (active files finish, jobs checkpoint), waits for it to go,
 and starts it again with the arguments it was running with.
 
-    python -m ninaivu.desktop.relaunch [--mode standard|performance|power-saving]
-                                      [--network on|off] [--https on|off]
+    python -m ninaivu.desktop.relaunch [--network on|off] [--https on|off]
 
 Output goes to restart.log in the log folder (.ninaivu-control, or logs/ in the
 portable build), which the console points at if the
@@ -20,8 +19,6 @@ import os
 import sys
 import time
 import traceback
-
-from ..utils.resources import MODES
 
 #: How long a stop may take before giving up. A consolidation copying a large
 #: video finishes that file first, and a slow USB disk can make that minutes.
@@ -88,7 +85,6 @@ def say(message):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--mode', choices=MODES)
     parser.add_argument('--network', choices=('on', 'off'))
     parser.add_argument('--https', choices=('on', 'off'))
     # The Control Panel closed half-way through its own restart: the server
@@ -120,11 +116,7 @@ def main(argv=None):
         if what == 'finishing what is in hand':
             starting.RESTARTING.step('waiting for Ninaivu to finish what is in hand')
     controller.on_progress = progress
-    # The running server's own mode, not the panel's last saved choice: the
-    # server may have been started some other way.
-    mode = args.mode or os.environ.get('NINAIVU_RESOURCE_MODE') or controller.mode
-    say(f'restart requested (mode {mode}'
-        + (f', network {args.network})' if args.network else ')'))
+    say('restart requested' + (f' (network {args.network})' if args.network else ''))
     deadline = time.monotonic() + STOP_PATIENCE
     if args.stopping:
         from .control import _server_process
@@ -138,11 +130,10 @@ def main(argv=None):
             if 'did not accept' in str(exc) or time.monotonic() > deadline:
                 raise
             say(f'still stopping: {exc}')
-    # stop() re-reads the running settings, which can guess the mode back from
-    # the worker count; the choice made in the console is the one to start with.
-    # Without the running server's arguments the panel starts from its own
-    # defaults, and the saved setting alone decides; rewriting an empty list
-    # would replace those defaults with a lone flag.
+    # stop() re-reads the running settings; the choice made in the console is
+    # the one to start with. Without the running server's arguments the panel
+    # starts from its own defaults, and the saved setting alone decides;
+    # rewriting an empty list would replace those defaults with a lone flag.
     if args.network and controller.settings.get('arguments'):
         controller.settings['arguments'] = with_network(
             controller.settings['arguments'], args.network == 'on')
@@ -154,7 +145,6 @@ def main(argv=None):
         # read this until the new server writes its own.
         controller.settings['scheme'] = 'https' if args.https == 'on' else 'http'
         controller.settings.pop('port', None)
-    controller.save_mode(mode)
     from .control import ninaivu_root, python_for_server
     if not python_for_server(ninaivu_root()).is_file():
         # This server was started on another interpreter than the checkout's

@@ -132,7 +132,6 @@
       <button role="tab" data-tab="server" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg><span class="tab-label" data-i18n="Server">Server</span></button>
       <button role="tab" data-tab="activity" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="tab-label" data-i18n="Activity">Activity</span></button>
       <button role="tab" data-tab="performance" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/><path d="M4 17h2M18 17h2M12 9V7"/></svg><span class="tab-label" data-i18n="Performance">Performance</span></button>
-      <button role="tab" data-tab="tuning" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v6M6 14v6M12 4v2M12 10v10M18 4v10M18 18v2"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="18" cy="16" r="2"/></svg><span class="tab-label" data-i18n="Tuning">Tuning</span></button>
       <button role="tab" data-tab="advanced" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16M8 4v4M14 10v4M10 16v4"/></svg><span class="tab-label" data-i18n="Advanced settings">Advanced settings</span></button>
       <button role="tab" data-tab="migration" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h12M12 4l4 4-4 4M20 16H8M12 12l-4 4 4 4"/></svg><span class="tab-label" data-i18n="Move to another computer">Move to another computer</span></button>
     </div>
@@ -1174,176 +1173,6 @@
       </div>
       <p class="hint" id="os-problem" hidden></p>
       <p class="hint subtle" id="os-progress"></p>
-    </div>
-
-    <!-- two computers: ninaivu/mugil/, static/js/two-computers.js -->
-    <div class="block" id="tc-block">
-      <div class="block-head">
-        <h2 data-i18n="Two computers">Two computers</h2>
-        <span class="ar-indexer" id="tc-state" data-i18n="One computer">One computer</span>
-      </div>
-      <p class="hint" data-i18n="With one computer, it keeps everything, as always. With two, the Primary runs the library and the Secondary, always on with the big disk, keeps every original exactly as it was sent: nothing there is ever changed, written over or deleted.">With one computer, it keeps everything, as always. With two, the Primary
-        runs the library and the Secondary, always on with the big disk, keeps every
-        original exactly as it was sent: nothing there is ever changed, written over or deleted.</p>
-      <div class="ar-add">
-        <select class="input" id="tc-role" aria-label="This computer" data-i18n-label="This computer">
-          <option value="single" data-i18n="One computer: everything here">One computer: everything here</option>
-          <option value="primary" data-i18n="Primary: runs the library">Primary: runs the library</option>
-          <option value="secondary" data-i18n="Secondary: keeps the originals">Secondary: keeps the originals</option>
-        </select>
-        <button class="btn ghost" id="tc-save-role" type="button" data-i18n="Save">Save</button>
-        <button class="btn" id="tc-guide" type="button" data-i18n="Set up step by step">Set up step by step</button>
-      </div>
-
-      <p class="hint subtle" id="tc-network" hidden data-i18n="The family app answers this computer only, so the other computer cannot reach it. Turn on network access on the Server page.">The family app answers this computer only, so the other computer cannot reach it. Turn on network access on the Server page.</p>
-
-      <div id="tc-secondary" hidden>
-        <div class="ar-add">
-          <input type="text" class="input" id="tc-folder" placeholder="/srv/n300/originals"
-                 aria-label="Originals folder" data-i18n-label="Originals folder" autocomplete="off" spellcheck="false">
-          <button class="btn ghost" id="tc-save-folder" type="button" data-i18n="Use this folder">Use this folder</button>
-        </div>
-        <p class="hint subtle" id="tc-keeping"></p>
-        <div id="tc-waiting-row" hidden>
-          <p class="hint" id="tc-waiting"></p>
-          <ul class="tc-found" id="tc-introduced"></ul>
-          <div class="ar-actions">
-            <button class="btn ghost" id="tc-wait" type="button" data-i18n="Wait for the Primary again">Wait for the Primary again</button>
-          </div>
-        </div>
-        <details class="tc-by-hand" id="tc-code-row" hidden>
-          <summary data-i18n="Pair by address instead">Pair by address instead</summary>
-          <p class="hint subtle" data-i18n="When the Primary cannot find this computer (a firewall, or another network), show a code and type it there with this computer's address.">When the Primary cannot find this computer (a firewall, or another network), show a code and type it there with this computer's address.</p>
-          <div class="ar-actions">
-            <button class="btn ghost" id="tc-code" type="button" data-i18n="Show a pairing code">Show a pairing code</button>
-          </div>
-          <p class="tc-code" id="tc-code-out" hidden></p>
-        </details>
-      </div>
-
-      <div id="tc-primary" hidden>
-        <div id="tc-look-row" hidden>
-          <p class="hint" id="tc-looking" data-i18n="Looking for the Secondary on the house network and on Tailscale…">Looking for the Secondary on the house network and on Tailscale…</p>
-          <ul class="tc-found" id="tc-found"></ul>
-          <details class="tc-by-hand">
-            <summary data-i18n="Pair by address instead">Pair by address instead</summary>
-            <div class="ar-add" id="tc-pair-row">
-              <input type="text" class="input" id="tc-url" placeholder="http://linux-pc"
-                     aria-label="The Secondary's address" data-i18n-label="The Secondary's address" autocomplete="off" spellcheck="false">
-              <input type="text" class="input" id="tc-pair-code" placeholder="ABCD-EFGH"
-                     aria-label="Pairing code" data-i18n-label="Pairing code" autocomplete="off" spellcheck="false">
-              <button class="btn ghost" id="tc-pair" type="button" data-i18n="Pair">Pair</button>
-            </div>
-          </details>
-        </div>
-        <div id="tc-send-row" hidden>
-          <div class="ar-add">
-            <select class="input" id="tc-every" aria-label="Send by itself" data-i18n-label="Send by itself">
-              <option value="24" data-i18n="Every day">Every day</option>
-              <option value="168" data-i18n="Every week">Every week</option>
-              <option value="0" data-i18n="Only when asked">Only when asked</option>
-            </select>
-            <button class="btn primary" id="tc-send" type="button" data-i18n="Send the originals now">Send the originals now</button>
-            <button class="btn ghost" id="tc-stop" type="button" hidden data-i18n="Stop">Stop</button>
-          </div>
-          <label class="sc-on"><input type="checkbox" id="tc-family-copy">
-            <span data-i18n="Let the family browse on the Secondary while this computer is off">Let the family browse on the Secondary while this computer is off</span></label>
-          <div class="jst-host" id="tc-status" aria-live="polite" hidden></div>
-          <div id="tc-free" hidden>
-            <p class="hint" id="tc-free-says"></p>
-            <div class="ar-actions" id="tc-free-actions">
-              <button class="btn primary" id="tc-bring-back" type="button" hidden data-i18n="Bring every original back">Bring every original back</button>
-              <button class="btn ghost" id="tc-free-stop" type="button" hidden data-i18n="Stop">Stop</button>
-            </div>
-          </div>
-          <div id="tc-copies" hidden>
-            <p class="hint" id="tc-copies-says"></p>
-            <div class="ar-actions">
-              <input id="tc-copies-password" type="password" autocomplete="current-password"
-                     placeholder="Your password" data-i18n-placeholder="Your password"
-                     aria-label="Your password" data-i18n-label="Your password">
-              <button class="btn" id="tc-copies-go" type="button" data-i18n="Set the spare copies aside">Set the spare copies aside</button>
-            </div>
-          </div>
-          <div id="tc-rebuild" hidden>
-            <h3 data-i18n="Rebuild a library from the Secondary">Rebuild a library from the Secondary</h3>
-            <p class="hint" data-i18n="For a new Mac, or a library disk that failed: the originals the Secondary keeps are copied back into a folder here, each checked as it arrives. Nothing is removed on either computer.">For a new Mac, or a library disk that failed: the originals the Secondary keeps are copied back into a folder here, each checked as it arrives. Nothing is removed on either computer.</p>
-            <div class="ar-actions">
-              <select id="tc-rebuild-lib" aria-label="Library" data-i18n-label="Library"></select>
-              <input id="tc-rebuild-folder" type="text" spellcheck="false" autocomplete="off"
-                     placeholder="/Volumes/Photos/Library" aria-label="Folder" data-i18n-label="Folder">
-              <button class="btn" id="tc-rebuild-go" type="button" data-i18n="Rebuild">Rebuild</button>
-              <button class="btn ghost" id="tc-rebuild-stop" type="button" hidden data-i18n="Stop">Stop</button>
-            </div>
-            <p class="hint subtle" id="tc-rebuild-says"></p>
-          </div>
-          <div id="tc-only" hidden>
-            <h3 data-i18n="Only on the Secondary">Only on the Secondary</h3>
-            <p class="hint" data-i18n="Photographs and videos the Secondary keeps that this computer never had: imported there while the two ran apart, or copied there by hand. Look first: nothing is copied until you say so, and nothing on the Secondary is changed or removed.">Photographs and videos the Secondary keeps that this computer never had: imported there while the two ran apart, or copied there by hand. Look first: nothing is copied until you say so, and nothing on the Secondary is changed or removed.</p>
-            <p class="hint subtle" id="tc-only-says"></p>
-            <div class="ar-actions">
-              <button class="btn" id="tc-only-look" type="button" data-i18n="Look on the Secondary">Look on the Secondary</button>
-              <button class="btn primary" id="tc-only-bring" type="button" hidden data-i18n="Bring them in">Bring them in</button>
-              <button class="btn ghost" id="tc-only-stop" type="button" hidden data-i18n="Stop">Stop</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="ar-actions" id="tc-paired" hidden>
-        <span class="hint subtle" id="tc-paired-with"></span>
-        <button class="btn ghost" id="tc-unpair" type="button" data-i18n="Unpair">Unpair</button>
-      </div>
-      <div id="tc-safe" hidden>
-        <h3 data-i18n="Census, plan and proof">Census, plan and proof</h3>
-        <p class="hint subtle" id="tc-safe-standing"></p>
-        <p class="hint tc-away" id="tc-safe-warn" hidden data-i18n="Take the census on each computer before pairing, with the disk that holds the photographs plugged in: the proof afterwards compares against it, and a disk that is away is not counted.">Take the census on each computer before pairing, with the disk that holds the photographs plugged in: the proof afterwards compares against it, and a disk that is away is not counted.</p>
-        <div class="ar-actions">
-          <button class="btn" id="tc-census-go" type="button" hidden data-i18n="Take a census">Take a census</button>
-          <select class="input" id="tc-plan-which" hidden aria-label="Which change" data-i18n-label="Which change">
-            <option value="pair" data-i18n="Pairing: bring in what only one computer had">Pairing: bring in what only one computer had</option>
-            <option value="replace_secondary_disk" data-i18n="Replacing the Secondary's disk">Replacing the Secondary's disk</option>
-            <option value="move_primary" data-i18n="Moving the Primary to another computer">Moving the Primary to another computer</option>
-            <option value="unpair" data-i18n="Unpairing">Unpairing</option>
-          </select>
-          <button class="btn" id="tc-plan-go" type="button" hidden data-i18n="Plan">Plan</button>
-          <button class="btn primary" id="tc-prove-go" type="button" hidden data-i18n="Prove nothing was lost">Prove nothing was lost</button>
-        </div>
-        <p class="hint subtle" id="tc-safe-says"></p>
-        <div id="tc-disk-plan" hidden>
-          <p class="hint" id="tc-disk-says"></p>
-          <ul class="tc-machines" id="tc-disk-only"></ul>
-        </div>
-        <div id="tc-plan" hidden>
-          <ul class="tc-machines" id="tc-plan-totals"></ul>
-          <select class="input" id="tc-plan-filter" aria-label="Which files" data-i18n-label="Which files"></select>
-          <ul class="tc-machines" id="tc-plan-list"></ul>
-          <button class="btn ghost" id="tc-plan-more" type="button" hidden data-i18n="Show more">Show more</button>
-        </div>
-        <div id="tc-proof" hidden>
-          <p class="hint" id="tc-proof-says"></p>
-          <ul class="tc-machines" id="tc-proof-missing"></ul>
-        </div>
-      </div>
-      <div id="tc-machines-row" hidden>
-        <h3 data-i18n="The two computers">The two computers</h3>
-        <ul class="tc-machines" id="tc-machines"></ul>
-        <p class="hint" id="tc-version" hidden></p>
-        <div class="ar-actions" id="tc-update-row" hidden>
-          <input id="tc-update-file" type="file" accept=".gz,application/gzip"
-                 aria-label="The Linux portable download" data-i18n-label="The Linux portable download">
-          <button class="btn" id="tc-update-send" type="button" data-i18n="Update the Secondary">Update the Secondary</button>
-        </div>
-        <div class="jst-host" id="tc-update-status" aria-live="polite" hidden></div>
-      </div>
-      <div id="tc-checklist-row" hidden>
-        <h3 data-i18n="Mugil checklist">Mugil checklist</h3>
-        <p class="hint subtle" id="tc-checklist-says"></p>
-        <ul class="tc-checklist" id="tc-checklist"></ul>
-        <div class="ar-actions" id="tc-wake-row" hidden>
-          <button class="btn ghost" id="tc-wake-now" type="button" data-i18n="Wake the Primary now">Wake the Primary now</button>
-        </div>
-      </div>
     </div>
 
     <!-- the Google account -->
@@ -2675,21 +2504,6 @@
     <div class="block">
       <div class="block-head">
         <div>
-          <h2 data-i18n="Resource mode">Resource mode</h2>
-          <p class="hint" data-i18n="How many threads Ninaivu may use for scanning, AI and video. Changing it restarts Ninaivu. Image resolution and quality stay the same.">How many threads Ninaivu may use for scanning, AI and
-            video. Changing it restarts Ninaivu. Image resolution and quality
-            stay the same.</p>
-        </div>
-      </div>
-      <div class="sv-modes" id="sv-modes" role="radiogroup" aria-label="Resource mode" data-i18n-label="Resource mode"></div>
-      <div class="ar-actions">
-        <button class="btn primary" id="sv-apply-mode" disabled data-i18n="Apply and restart">Apply and restart</button>
-      </div>
-    </div>
-
-    <div class="block">
-      <div class="block-head">
-        <div>
           <h2 data-i18n="Server log">Server log</h2>
           <p class="sv-meta" id="sv-log-where"></p>
         </div>
@@ -2811,54 +2625,6 @@
     </div>
   </section>
 
-  <section class="panel" data-panel="tuning">
-    <div class="admin-guide">
-      <svg class="admin-guide-art" viewBox="51 17 86 82" aria-hidden="true" focusable="false"><rect class="guide-sheet" x="52" y="18" width="84" height="80" rx="16"/><svg x="70" y="34" width="48" height="48" viewBox="0 0 24 24"><path d="M6 4v6M6 14v6M12 4v2M12 10v10M18 4v10M18 18v2"/><circle cx="6" cy="12" r="2"/><circle cx="12" cy="8" r="2"/><circle cx="18" cy="16" r="2"/></svg></svg>
-      <div class="admin-guide-copy">
-        <p class="admin-guide-kicker" data-i18n="Your guide">Your guide</p>
-        <h2 data-i18n="Fit Ninaivu to this computer.">Fit Ninaivu to this computer.</h2>
-        <p class="admin-guide-description" data-i18n="Ninaivu sizes its work from this computer's cores, memory and drives. Choose how much of the machine it may use, or set each number yourself.">Ninaivu sizes its work from this computer's cores, memory and drives. Choose how much of the machine it may use, or set each number yourself.</p>
-        <ul class="admin-guide-topics" aria-label="At a glance" data-i18n-label="At a glance"><li data-i18n="Profile">Profile</li><li data-i18n="Expected use">Expected use</li><li data-i18n="Every setting">Every setting</li></ul>
-      </div>
-    </div>
-    <!-- drawn by tuning.js from /api/admin/tuning (ninaivu/server/tuning.py) -->
-    <div class="block">
-      <div class="block-head">
-        <div>
-          <h2 data-i18n="Profile">Profile</h2>
-          <p class="hint" id="tn-summary" data-i18n="Measuring this computer…">Measuring this computer…</p>
-        </div>
-        <div class="fold-actions">
-          <button class="btn ghost small" id="tn-reset" data-i18n="Back to automatic">Back to automatic</button>
-        </div>
-      </div>
-      <div class="pf-chips" id="tn-facts"></div>
-      <div class="choices" id="tn-profiles" role="radiogroup" aria-label="Profile" data-i18n-label="Profile"></div>
-      <button class="btn primary" id="tn-use-profile" data-i18n="Use this profile">Use this profile</button>
-    </div>
-
-    <div class="block">
-      <div class="block-head"><h2 data-i18n="Expected use">Expected use</h2></div>
-      <div class="cards" id="tn-usage"></div>
-      <p class="hint" id="tn-ceiling"></p>
-    </div>
-
-    <div class="block">
-      <div class="block-head">
-        <div>
-          <h2 data-i18n="Every setting">Every setting</h2>
-          <p class="hint" data-i18n="Each number comes from the profile until you change it. A number you set stays until you put it back to automatic.">Each number comes from the profile until you change it. A number you set stays until you put it back to automatic.</p>
-        </div>
-      </div>
-      <div class="tn-restart" id="tn-restart-row" hidden>
-        <span id="tn-restart-text"></span>
-        <button class="btn small" id="tn-restart" data-i18n="Restart now">Restart now</button>
-      </div>
-      <div class="tn-knobs" id="tn-knobs"></div>
-      <button class="btn primary" id="tn-save" data-i18n="Save changes">Save changes</button>
-    </div>
-  </section>
-
   <section class="panel" data-panel="activity">
     <div class="admin-guide">
       <svg class="admin-guide-art" viewBox="51 17 86 82" aria-hidden="true" focusable="false"><rect class="guide-sheet" x="52" y="18" width="84" height="80" rx="16"/><svg x="70" y="34" width="48" height="48" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></svg>
@@ -2965,14 +2731,13 @@
 </div>
 
 <!-- The first day: opens once, after the administrator is made, and walks
-     through what a new library needs, beginning with one computer or two
-     (static/js/first-day.js writes the steps for the part chosen). Every step can be skipped;
+     through what a new library needs on this one Mac Studio
+     (static/js/first-day.js writes the steps). Every step can be skipped;
      every step uses the same routes the pages behind it use. -->
 <div class="modal" id="first-day" hidden role="dialog" aria-modal="true" aria-labelledby="fd-title">
   <div class="modal-card wide fd-card">
     <div class="fd-head">
       <ol class="fd-steps" id="fd-steps" aria-label="Steps" data-i18n-label="Steps">
-        <li data-step="computers" data-i18n="Computers">Computers</li>
         <li data-step="start" data-i18n="New or imported">New or imported</li>
         <li data-step="library" data-i18n="Library">Library</li>
         <li data-step="people" data-i18n="Household">Household</li>

@@ -82,11 +82,12 @@ The portable downloads open it (above). From a checkout, after
 python -m ninaivu.desktop.app            # any system
 ```
 
-`launcher\Start - Ninaivu Control Panel.vbs` (Windows) and
-`launcher/Start - Ninaivu Control Panel.sh` (Linux) open it without a
-terminal once `launcher\start.cmd` or `sh launcher/start.sh` has made the
-checkout's `.venv`; `sh launcher/start.sh --add-to-menu` puts it in a Linux
-desktop's application menu.
+On this edition's one machine — a Mac Studio — you do not need any of the
+above: double-clicking `launcher/Ninaivu.command` opens the Control Panel
+window beside the server, and installs anything missing as part of its own
+setup (Tk for Homebrew's Python, via `brew install python-tk@3.15`, and the
+tray's pystray). The Windows and Linux starters that used to do the same
+are gone with the editions that needed them.
 
 **If you used Setup Ninaivu.command or Setup Ninaivu.sh.** They are gone in
 4.0. On a Mac use the portable download and open `Ninaivu.app`; it offers to bring
@@ -107,8 +108,8 @@ that location. The Debian installer uses `~/.ninaivu/` too. For an older app-loc
 library, stop the old copy and copy that state to `~/.ninaivu`, or set
 `NINAIVU_STATE_DIR` to its existing location.
 
-**Start**, **Stop**, **Restart**, resource modes and logs work through the same
-controller as on the Mac. **Start Ninaivu when I sign in** is available on Linux
+**Start**, **Stop**, **Restart** and logs work through the same controller
+as on the Mac. **Start Ninaivu when I sign in** is available on Linux
 through a user XDG autostart entry; stopping Ninaivu leaves it stopped until the
 next sign-in. A different portable copy cannot disable your selected copy's
 sign-in entry. If Python has no Tk, install it on Mint/Ubuntu/Debian with
@@ -163,12 +164,13 @@ What it shows:
   absolute wattage (Windows); on AC power or other hardware it shows
   unavailable rather than inventing a per-app estimate. Ollama, when used,
   is a separate process; its use shows in the computer's totals.
-- The **resource mode**. Standard is the default; Performance allows more
-  scanner workers, AI threads and request threads; Power-saving uses fewer
-  and, on Windows, asks for execution-speed throttling. Each mode shows what
-  it gives this computer. **Apply mode** gracefully restarts a running server
-  so the new limits take effect, keeping its other arguments, ports included.
-  Modes change neither image quality nor the system power plan.
+- **Everything at its best.** There is no resource mode to choose: every
+  start asks this computer how many logical cores it has and takes every one
+  of them for the background work, with the web server on twice that many
+  threads (between 8 and 32). Physics is still honoured: a spinning library is
+  read by at most four readers at once, and the plan is held under the
+  machine's memory. **Restart** gracefully restarts a running server so a
+  changed setting takes effect, keeping its other arguments, ports included.
 - **View logs** opens a live log pane below the dashboard. Drag the divider to
   resize it, choose **Server** or **Local AI**, pause updates, turn off
   auto-scroll to read earlier output, or find text. **Clear view** clears

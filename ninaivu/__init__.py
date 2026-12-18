@@ -53,7 +53,7 @@ from .server.config import Config
 from .scan_plan import ScanPlanning
 from . import extensions
 
-__version__ = "5.5.0"
+__version__ = "6.0.0"
 APP_NAME = "Ninaivu"
 TAGLINE = "Your family's media, at home."
 #: Who holds the copyright, shown in About and the console. The licence stays
@@ -173,8 +173,8 @@ class Services(ScanPlanning):
         self.tier = tiers.current(cfg)
         tiers.apply(cfg, self.tier["tier"])
         logging.getLogger(__name__).info("hardware tier: %s (%s)", self.tier["tier"], self.tier["why"])
-        # How hard to work this computer: sized from its cores, memory and
-        # drives, or as the administrator set it on the Tuning page.
+        # How hard to work this computer: everything at its best, sized from
+        # its cores, memory and drives (server/tuning.py).
         from .server import tuning                                  # noqa: PLC0415
         try:
             tuning.apply(cfg)
@@ -446,8 +446,7 @@ class Services(ScanPlanning):
         # administrator chooses one. See ninaivu/server/tv_album.py.
         from .server.tv_album import TvAlbum                     # noqa: PLC0415
         self.tv_album = TvAlbum(cfg, lambda: db.connect(cfg.db_path))
-        from .utils.resources import budget
-        self.power = PowerPolicy(profile=budget()['mode'])
+        self.power = PowerPolicy()
         self.guardian = ArchiveGuardian(is_scanning)
         # One supervisor for the background loops (server/supervisor.py),
         # handed to each keeper that has moved onto it.

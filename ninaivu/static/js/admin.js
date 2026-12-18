@@ -33,7 +33,6 @@ import { claimBanner, HandoverPanel } from './handover.js';
 import { AdvancedPanel } from './advanced.js';
 import { ServerPanel } from './server.js';
 import { PerformancePanel } from './performance.js';
-import { TuningPanel } from './tuning.js';
 import { FacesPanel } from './faces.js';
 import { StraightenPanel } from './straighten.js';
 import { OldDatesPanel } from './old-dates.js';
@@ -83,7 +82,6 @@ let screenLock;
 let aiServer;
 let serverPanel;
 let performancePanel;
-let tuningPanel;
 let aiModels;
 let firstDay;
 let drivePrompt;
@@ -315,9 +313,6 @@ async function start(user) {
     pickFolder: (options) => openFolderPicker(options),
   });
   firstDay.maybeOpen();
-  // Mugil → Two computers opens the same steps again, any time.
-  const guide = document.getElementById('tc-guide');
-  if (guide) guide.onclick = () => firstDay.openTwoComputers();
   // A drive, memory card or phone plugged into the Ninaivu computer: asked
   // about here, with Import as the first answer (drives.js).
   drivePrompt ||= new DrivePrompt({
@@ -635,11 +630,6 @@ function wireChrome() {
     restart: () => { showTab('server'); serverPanel.confirmRestart(null); },
   });
   performancePanel.wire();
-  tuningPanel = new TuningPanel({
-    toast,
-    restart: () => { showTab('server'); serverPanel.confirmRestart(null); },
-  });
-  tuningPanel.wire();
 
   // The Faces tab: same self-contained shape, and it only asks the server
   // anything while it is the tab on screen.
@@ -689,9 +679,8 @@ const PAGE_DESCRIPTIONS = {
   handover: i18n.key('Who looks after the library if you cannot: written down, printed, and a safe way for them to take over.'),
   advanced: i18n.key('Every setting in its group, with what it means and its default.'),
   'setup-check': i18n.key('Ports, drives, Tailscale and permissions: what is set up, and what to do about what is not.'),
-  server: i18n.key('Watch the machine Ninaivu runs on, change its resource mode, restart it and read its log.'),
+  server: i18n.key('Watch the machine Ninaivu runs on, restart it and read its log.'),
   performance: i18n.key('What this computer can do for Ninaivu, and what would help it do more.'),
-  tuning: i18n.key('How much of this computer Ninaivu may use, sized to its cores, memory and drives.'),
 };
 
 // Keep in step with the sidebar breakpoint in admin.css.
@@ -934,7 +923,6 @@ function showTab(name) {
     openPage('uploads').then((page) => page?.loadTvAlbum());
   } else serverPanel?.hide();
   if (name === 'performance') performancePanel?.show(); else performancePanel?.hide();
-  if (name === 'tuning') tuningPanel?.show(); else tuningPanel?.hide();
   if (name === 'ai-models') aiModels?.show(); else aiModels?.hide();
   if (name === 'ai-models' || name === 'settings') openPage('extensions').then((page) => page?.show());
   if (name === 'settings') extras?.show(); else extras?.hide();

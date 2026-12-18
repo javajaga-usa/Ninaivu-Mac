@@ -10,7 +10,7 @@ sign in", or ``--enable`` here), the computer starts it at sign-in:
 * on Windows, a value under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run.
 
 Either runs this module with ``--start``, which starts Ninaivu the way the
-control panel does, with the arguments and resource mode it last ran with.
+control panel does, with the arguments it last ran with.
 It starts it once and does not keep it alive, so Stop in the panel stays
 stopped. It first waits, a couple of minutes at most, for two things that
 arrive a few seconds after sign-in: a network address, without which the name

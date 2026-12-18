@@ -1,7 +1,7 @@
 /**
  * The first day's "new library, or bring one in?" step, in a real browser.
  *
- *   · it comes after "how many computers", before the library folder
+ *   · it is the first step of the walk-through, before the library folder
  *   · bringing one in shows the three steps, and Next becomes Go to Import
  *   · Go to Import opens the Move to another computer page, the first day
  *     left open for next time
@@ -24,7 +24,6 @@ await page.evaluate(async () => {
   const answers = {
     '/api/admin/first-day': { done: false, library: { chosen: false, root: '' }, people: 0,
       ai: {}, faces_model: false, image_model: {}, backup: { enabled: false } },
-    '/api/admin/mugil': { role: 'single' },
   };
   window.__posted = [];
   window.__opened = null;
@@ -41,9 +40,8 @@ await page.evaluate(async () => {
 });
 await page.waitForSelector('#first-day:not([hidden])', { timeout: 5000 });
 const steps = await page.$$eval('#fd-steps li', (lis) => lis.map((li) => li.dataset.step));
-ok('the choice comes after the computers and before the library',
-  steps.indexOf('start') === steps.indexOf('computers') + 1
-  && steps.indexOf('library') === steps.indexOf('start') + 1, JSON.stringify(steps));
+ok('the walk-through opens with the choice, before the library',
+  steps[0] === 'start' && steps[1] === 'library', JSON.stringify(steps));
 
 await page.click('#fd-next');
 await page.waitForFunction(() => /bring one from another computer/.test(document.querySelector('#fd-title').textContent));
@@ -64,7 +62,7 @@ ok('and closes the first day without finishing it',
   await page.evaluate(() => document.querySelector('#first-day').hidden
     && !window.__posted.includes('/api/admin/first-day')));
 
-await page.evaluate(() => { window.__fd.beginning = 'new'; window.__fd.step = 1; window.__fd.render(); document.querySelector('#first-day').hidden = false; });
+await page.evaluate(() => { window.__fd.beginning = 'new'; window.__fd.step = 0; window.__fd.render(); document.querySelector('#first-day').hidden = false; });
 await page.click('#fd-next');
 await page.waitForFunction(() => /Where are the photographs/.test(document.querySelector('#fd-title').textContent));
 ok('a new library goes on to the folder', true);
@@ -75,11 +73,10 @@ await signInAtConsole(phone);
 await phone.goto(ADMIN, { waitUntil: 'networkidle' });
 await phone.evaluate(async () => {
   const { FirstDay } = await import('/static/js/first-day.js');
-  const fd = new FirstDay({ json: async (url) => (url === '/api/admin/mugil' ? { role: 'single' }
-    : { done: false, library: { chosen: false, root: '' }, people: 0, ai: {}, backup: {} }),
+  const fd = new FirstDay({ json: async () => ({ done: false, library: { chosen: false, root: '' }, people: 0, ai: {}, backup: {} }),
   toast: () => {}, pickFolder: () => {}, refresh: () => {}, openPage: () => {} });
   await fd.maybeOpen();
-  fd.beginning = 'import'; fd.step = 1; fd.render();
+  fd.beginning = 'import'; fd.step = 0; fd.render();
 });
 const card = await phone.evaluate(() => {
   const r = document.querySelector('#first-day .fd-card').getBoundingClientRect();

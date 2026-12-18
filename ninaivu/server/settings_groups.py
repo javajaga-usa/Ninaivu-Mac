@@ -85,7 +85,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "ai_server_colorize_workflow", "ai_server_inpaint_workflow", "ai_server_timeout", "ai_server_max_side",
     ),
     said("Advanced"): (
-        "workers", "ai_runtime", "describe_photos", "memory_films", "our_year", "video_moments",
+        "workers", "tuning", "ai_runtime", "describe_photos", "memory_films", "our_year", "video_moments",
         "then_and_now", "life_story", "festival_albums", "event_albums", "letters_aloud", "young_faces", "easy_view", "photo_talk", "find_print",
         "photo_stacks", "share_blur_strangers", "voice_search",
         "colour_photos", "thumb_sizes", "thumb_quality", "thumb_format",
@@ -94,7 +94,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "occasion_gap_hours", "occasion_radius_km", "occasion_min_items",
         "content_fingerprints", "change_journal", "proxy_cache_mb", "workload_mode", "maintenance_before", "workload_night_start",
         "workload_night_end", "daily_catchup", "daily_catchup_at", "daily_catchup_hours",
-        "tuning_profile", "tuning", "page_size", "max_page_size",
+        "page_size", "max_page_size",
         # How this process was started. Shown, never saved: see RUNTIME_ONLY.
         "state_dir", "host", "port", "admin_host", "admin_port", "debug",
         "server_threads", "trusted_proxies", "max_upload_mb",
@@ -128,7 +128,7 @@ FOLLOW_THEIR_MODEL: tuple[str, ...] = (
 )
 #: Tuning a household never needs: config.json and the command line only.
 TUNING_ONLY: tuple[str, ...] = (
-    "lock_roots", "follow_symlinks", "import_voice_audio_only", "straighten_requires_face",
+    "tuning", "lock_roots", "follow_symlinks", "import_voice_audio_only", "straighten_requires_face",
     "straighten_auto", "straighten_auto_apply", "detect_orientation", "orientation_ai",
     "watch", "southern_hemisphere", "letters_aloud", "video_moments", "debug",
     # 5.2: the device is chosen by the hardware tier, the backup's speed by its
@@ -169,14 +169,14 @@ MANAGED: dict[str, str] = {
     # (cloud_api.mirror_settings); typed in here, a folder inside the library
     # would be copied into itself.
     "mirror_dir": said("Mugil"),
-    # Each knob is checked against its bounds and the running server is
-    # re-tuned when it is saved (server/tuning.py).
-    "tuning_profile": said("System → Tuning"),
-    # Maintenance swaps the Tuning profile and puts it back when it ends
-    # (workload.set_mode); set here, the swap was missed.
+    # Each knob is checked against its bounds when the plan is made
+    # (server/tuning.py). Edited in config.json only: the plan is otherwise
+    # the machine's own, every start.
+    "tuning": said("config.json"),
+    # Maintenance remembers the mode from before and puts it back when it
+    # ends (workload.set_mode); set here, that was missed.
     "workload_mode": said("Activity → Sharing this computer"),
     "maintenance_before": said("Activity → Sharing this computer"),
-    "tuning": said("System → Tuning"),
     # Choosing the album checks it exists, and both start, stop or move the
     # TV album's server while Ninaivu runs (api/tv_album_api.py).
     "tv_album": said("System → Server"),
@@ -202,7 +202,6 @@ MANAGED: dict[str, str] = {
 CHOICES: dict[str, tuple[str, ...]] = {
     "ai_engine": ("auto", "clip", "light", "off"),
     "hardware_tier": ("auto", "basic", "full"),
-    "tuning_profile": ("auto", "small", "medium", "large", "peak"),
     "thumb_format": ("WEBP", "JPEG"),
     "face_model": ("sface", "arcface"),
     "ai_image_device": ("auto", "cpu", "coreml", "coreml-gpu"),

@@ -620,8 +620,8 @@ class Config:
     #: administrators' work and shows the family app's members a downtime
     #: notice. See ninaivu/server/workload.py.
     workload_mode: str = "balanced"
-    #: While Maintenance mode is on: the mode and Tuning profile it put aside,
-    #: and when it began, so leaving it puts them back. Empty otherwise.
+    #: While Maintenance mode is on: the workload mode it put aside, and when
+    #: it began, so leaving it puts the mode back. Empty otherwise.
     maintenance_before: dict = field(default_factory=dict)
     #: The night, for ``overnight``, as local ``HH:MM``. Crosses midnight.
     workload_night_start: str = "23:00"
@@ -641,13 +641,9 @@ class Config:
     daily_catchup_at: str = "02:00"
     #: How many hours the daily catch-up's stretch lasts (24: all day, whenever idle).
     daily_catchup_hours: int = 6
-    #: How hard Ninaivu works this computer: ``auto`` (measured at start as a
-    #: small box, an everyday computer or a powerful one), or ``small``,
-    #: ``medium``, ``large`` or ``peak`` (every core and up to 95% of the
-    #: memory). Set on the console's Tuning page; see server/tuning.py.
-    tuning_profile: str = "auto"
-    #: Tuning knobs the administrator set outright on the Tuning page, by
-    #: name. Anything not here is sized from the profile.
+    #: Overrides of the machine's plan, set outright in config.json, by name.
+    #: Anything not here is sized from the machine at start: every logical
+    #: core, and up to 95% of the memory. See server/tuning.py.
     tuning: dict = field(default_factory=dict)
 
     # --- State -----------------------------------------------------------

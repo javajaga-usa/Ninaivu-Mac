@@ -374,7 +374,6 @@ class Controller:
         # it without.
         if 'arguments' in self.settings:
             self.settings['arguments'] = without_one_shot_options(self.settings['arguments'])
-        self.mode = budget(self.settings.get('mode', 'standard'))['mode']
         self.started = None
         self.went_back = False
         #: Told ``(what, seconds, share)`` while a start or a stop is waited
@@ -424,16 +423,10 @@ class Controller:
                 self.settings['admin_port'] = record['admin_port']
                 if 'scheme' in record:
                     self.settings['scheme'] = record['scheme']
-                self.mode = running_mode(process, self.settings['arguments'], self.mode)
             except (_PsutilError, ValueError): pass
 
-    def save_mode(self, mode):
-        if mode not in ('standard','performance','power-saving'): raise ValueError('Unknown resource mode.')
-        self.mode = mode
-        self.save_setting('mode', mode)
-
     def save_setting(self, name, value):
-        """Keep one of the panel's settings (the mode, the look) in settings.json.
+        """Keep one of the panel's settings in settings.json.
 
         The panel saves from more than one thread (a start on its worker, the
         look on another), and two writers of the one temporary file could
@@ -542,8 +535,7 @@ class Controller:
         if other and _pid_alive(other.get('pid')):
             self.started = None
             return self._wait_for_start(float(other.get('since') or time.time()))
-        self.save_mode(self.mode)
-        env = with_tool_folders(dict(os.environ, **environment(self.mode)))
+        env = with_tool_folders(dict(os.environ, **environment()))
         env['NINAIVU_STATE_DIR'] = str(self.cfg.state_dir)
         self._start_ollama(env)
         python = python_for_server(self.root)
@@ -557,7 +549,7 @@ class Controller:
             if arg=='--workers': skip=True;continue
             if str(arg).startswith('--workers='): continue
             clean.append(str(arg))
-        clean += ['--workers',str(budget(self.mode)['workers'])]
+        clean += ['--workers',str(budget()['workers'])]
         # Its own session on macOS, so closing the panel — or the Terminal it
         # was opened from — leaves the server running, as it does on Windows.
         # Windows ignores start_new_session; HIDDEN is its half of this.
@@ -585,7 +577,6 @@ class Controller:
         while True:
             if self.record():
                 self.capture_running_settings()
-                self.save_mode(self.mode)
                 (self.runtime / FAILED_STARTS).unlink(missing_ok=True)
                 return 'Ninaivu is running.'
             if getattr(self, 'stopping_start', False):
@@ -701,7 +692,6 @@ class Controller:
                 raise RuntimeError('Ninaivu is still starting. Wait for Running before stopping it.')
             return 'Ninaivu is stopped.'
         self.capture_running_settings()
-        self.save_mode(self.mode)
         # Reuse the existing authenticated local shutdown protocol. Never force-kill.
         args=self.settings.get('arguments',[])
         scheme = self.scheme(record, args)
@@ -773,7 +763,7 @@ class Controller:
         return 'Ninaivu is not starting.'
 
 
-    def hand_over_restart(self, mode=None):
+    def hand_over_restart(self):
         """Leave a restart this panel began to the restart helper, which
         lives on when the panel closes: the server already asked to stop is
         waited for, then started again (desktop/relaunch.py)."""
@@ -781,8 +771,6 @@ class Controller:
         if not python.is_file():
             python = Path(sys.executable)
         command = [str(python), '-m', 'ninaivu.desktop.relaunch', '--stopping']
-        if mode:
-            command += ['--mode', mode]
         env = dict(os.environ, NINAIVU_STATE_DIR=str(self.cfg.state_dir), PYTHONUNBUFFERED='1')
         with open_log(self.logs / 'restart.log') as log:
             kwargs = dict(cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
@@ -795,58 +783,12 @@ class Controller:
                     return subprocess.Popen(command, creationflags=detached | HIDDEN, **kwargs)
             return subprocess.Popen(command, start_new_session=True, **kwargs)
 
-    def apply_mode(self, mode):
-        if mode not in ('standard', 'performance', 'power-saving'):
-            raise ValueError('Unknown resource mode.')
-        running=bool(self.record())
-        if running:
-            # Stop captures the old process's mode. Save the requested mode
-            # after that capture so Start uses the new selection.
-            self.stop()
-        self.save_mode(mode)
-        if running:
-            return self.start()
-        return 'Mode saved for the next start.'
-
-
 def describe_wait(seconds):
     """*seconds* as a person says it: '45 seconds', '3 minutes'."""
     seconds = int(seconds)
     if seconds < 90:
         return f'{seconds} seconds'
     return f'{round(seconds / 60)} minutes'
-
-
-def running_mode(process, arguments, current='standard'):
-    """The resource mode a running server was started in.
-
-    The mode it was given is in its environment (``NINAIVU_RESOURCE_MODE``),
-    which is the answer whenever this account may read it. Otherwise it is
-    worked out from ``--workers``, against what each mode gives this
-    computer: the numbers used to be fixed (1, 4, 8), and on a machine with
-    sixteen cores standard's eight workers read as performance, so the
-    control panel ticked the wrong mode and saved it for the next start.
-    *current* wins a tie, and stays when nothing can be told.
-    """
-    try:
-        told = (process.environ() or {}).get('NINAIVU_RESOURCE_MODE') if process else None
-    except (_PsutilError, OSError, AttributeError):
-        told = None
-    if told in ('standard', 'performance', 'power-saving'):
-        return told
-    workers = None
-    arguments = [str(arg) for arg in arguments or []]
-    for i, arg in enumerate(arguments):
-        if arg == '--workers' and i + 1 < len(arguments):
-            workers = arguments[i + 1]
-        elif arg.startswith('--workers='):
-            workers = arg.split('=', 1)[1]
-    if workers is None:
-        return current
-    for mode in (current, 'standard', 'performance', 'power-saving'):
-        if str(budget(mode)['workers']) == workers:
-            return budget(mode)['mode']
-    return current
 
 
 #: Where a Mac's package managers put the tools Ninaivu runs (ffmpeg above all).

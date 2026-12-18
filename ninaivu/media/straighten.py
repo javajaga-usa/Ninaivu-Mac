@@ -262,14 +262,14 @@ def library_on_solid_state(cfg: Any) -> bool:
 def readers_for(cfg: Any, held: bool = False) -> int:
     """How many photographs a survey judges at the same time.
 
-    Half the scan workers the Tuning page chose, and never more than
+    Half the scan workers the plan chose, and never more than
     :data:`MAX_READERS`. Each judgement is one thread from start to finish:
     OpenCV is held to one thread per call (upright._face_cascades), so a
     survey that judged one photograph at a time used one core of the machine
     however many it had. Half, not all, because the survey runs while the
     family is using the gallery, and each reader holds its own copy of the
-    orientation network. A Raspberry Pi, or any machine in Power saving,
-    gets one: the survey runs as it always did.
+    orientation network. A machine with few workers gets one: the survey runs
+    as it always did.
 
     Beside the scan (*held* false), once the server is tuned, it is the
     tuning's own number instead (server/tuning.survey_beside): what the scan's
@@ -456,7 +456,7 @@ class Straightener:
         side, each took twice as long. Neither is true everywhere. With the
         image model on a graphics processor the scan's analysis leaves most of
         the processor free, a solid-state disk does not slow down for two
-        readers, and the survey uses only half the workers the Tuning page
+        readers, and the survey uses only half the workers the plan
         chose. On such a machine both now carry on together. Anything not
         known to be so — a spinning or unknown disk, no graphics processor, a
         small machine — is held as before. Only the look: turning photographs

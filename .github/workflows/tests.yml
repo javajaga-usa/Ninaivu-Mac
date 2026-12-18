@@ -11,8 +11,6 @@ on:
   # day of a release. Started by hand from the Actions page as well.
   schedule:
     - cron: "23 2 * * *"
-    # Sundays: Windows, when WINDOWS_TESTS is "weekly" (see the test job).
-    - cron: "41 3 * * 0"
   workflow_dispatch:
 
 # Nothing in the four jobs below is allowed to fail quietly. A check that
@@ -28,12 +26,11 @@ on:
 
 # Where the jobs run. With no repository variables set, on GitHub's own
 # runners, as always. A private repository on GitHub Free has 2,000 minutes a
-# month (Windows counts twice, macOS ten times), which this suite spends in
-# about two runs, so the household's Mac mini runs it instead
+# month (macOS counts ten times), which this suite spends in about two runs,
+# so the household's Mac mini runs it instead
 # (docs/development/self-hosted-runners.md): MAC_RUNNER names its macOS
 # runner, LINUX_RUNNER the Linux ones in Docker on it, BASIC_TIER_RUNNER the
-# one held to 2 GB. WINDOWS_TESTS "weekly" keeps Windows, which has no runner
-# at home, to Sunday night and "Run workflow".
+# one held to 2 GB.
 
 # Nothing here writes to the repository.
 permissions:
@@ -54,21 +51,17 @@ jobs:
   test:
     name: Tests · ${{ matrix.os }} · Python ${{ matrix.python-version }}
     runs-on: ${{ matrix.os == 'ubuntu-latest' && (vars.LINUX_RUNNER || 'ubuntu-latest') || matrix.os }}
-    # Windows runners take 30 to 45 minutes for the whole suite, and a run that
-    # reached its last tests was cancelled at 45, which the release gate reads
-    # as a failure. The limit is for a hang, not for a slow machine. On
-    # 23 Oct 2026 Windows with Python 3.12 took 73 minutes for the core suite
-    # and was cancelled at 75 in the extension tests that come after it.
+    # The limit is for a hang, not for a slow machine.
     timeout-minutes: 100
     strategy:
-      # Every combination runs even after one fails: "it broke on Windows"
+      # Every combination runs even after one fails: "it broke on one system"
       # and "it broke everywhere" are different problems, and cancelling the
       # rest hides which one this is.
       fail-fast: false
       matrix:
         # (Names, not runners: the job's runs-on maps them, and the checks
         # keep their names whichever machine runs them.)
-        os: ${{ fromJSON((vars.WINDOWS_TESTS != 'weekly' || github.event_name == 'workflow_dispatch' || github.event.schedule == '41 3 * * 0') && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
+        os: ["ubuntu-latest"]
         # One Python: the one the downloads carry (installers/python-version.txt),
         # 3.14 since Ninaivu 4.1. Until then both 3.12 and 3.14 ran here, which
         # doubled every job to learn the same thing twice.

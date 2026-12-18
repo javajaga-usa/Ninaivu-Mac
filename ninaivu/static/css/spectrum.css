@@ -274,3 +274,93 @@ html[data-edition="spectrum"] .spectrum-sign {
 @media (prefers-reduced-motion: no-preference) {
   html[data-edition="spectrum"] .spectrum-sign { animation: spectrum-drift 12s linear infinite; }
 }
+/* ==========================================================================
+   The modern pass — jaga's edition, one step further
+
+   The base sheets already carry the scale (style.css), the glass and the
+   motion discipline (premium.css). This is the last layer: the moves that
+   make a 2020s console read as current in the hand — a navigation the
+   system draws as a segmented control, a primary button that wears the
+   edition's own gradient, data that reads as data, and a panel that changes
+   with a breath instead of a cut. Everything here is scoped to
+   data-edition="spectrum", so no other look is touched; everything that
+   moves is inside prefers-reduced-motion, as the sheets above require.
+   ========================================================================== */
+
+/* ---- the console's navigation: a segmented control ------------------------
+   Two rows of flat tabs become the control macOS draws around a selection:
+   a sunken track, the chosen chip raised out of it. The track is the page's
+   own sunken colour, so light and dark both get the depth for free; the chip
+   is the raised surface, with the shadow the scale already defines. */
+html[data-edition="spectrum"] .admin-groups,
+html[data-edition="spectrum"] .admin-tabs {
+  background: var(--bg-sunken);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-pill);
+  padding: 3px;
+  gap: 2px;
+}
+html[data-edition="spectrum"] .admin-groups button,
+html[data-edition="spectrum"] .admin-tabs button {
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-pill);
+}
+html[data-edition="spectrum"] .admin-groups button:hover,
+html[data-edition="spectrum"] .admin-tabs button:hover {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+html[data-edition="spectrum"] .admin-groups button.active,
+html[data-edition="spectrum"] .admin-tabs button.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- the primary button wears the edition -------------------------------
+   The base primary is a flat accent; the edition's is its two hues in one
+   button — blue into purple, the accent pair the tokens already carry — with
+   a highlight along the top lip, the way a system button catches the light.
+   Hover lifts it a breath; press puts it back down. The lift is motion, so
+   it belongs to the gentle block at the end of this section. */
+html[data-edition="spectrum"] .btn.primary {
+  background: linear-gradient(120deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+html[data-edition="spectrum"] .btn.primary:hover {
+  filter: brightness(1.07) saturate(1.06);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+html[data-edition="spectrum"] .btn.primary:active {
+  box-shadow: var(--shadow-xs), inset 0 1px 2px rgba(0, 0, 0, .18);
+}
+
+/* ---- data reads as data ------------------------------------------------
+   Counts, tables and the console's numbers set in tabular figures: digits of
+   the same width, columns that line up without being asked to. */
+html[data-edition="spectrum"] .tab-count,
+html[data-edition="spectrum"] .panel table td,
+html[data-edition="spectrum"] .panel table th {
+  font-variant-numeric: tabular-nums;
+}
+/* A row under the pointer takes a breath of the page's own ink — enough to
+   say which row is being read, never enough to shout. */
+html[data-edition="spectrum"] .panel tbody tr:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* ---- the panel changes with a breath ------------------------------------
+   Switching a tab is a cut today: the new panel is simply there. A short
+   fade lets the eye follow where it went. Opacity only — a transform here
+   would move the scroll position of whatever was just read. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="spectrum"] .panel.active { animation: panel-breathe .22s var(--ease-out); }
+  @keyframes panel-breathe { from { opacity: 0; } }
+  html[data-edition="spectrum"] .btn.primary:hover { transform: translateY(-1px); }
+  html[data-edition="spectrum"] .btn.primary { transition: all .15s var(--ease), transform .15s var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-edition="spectrum"] .btn.primary:hover { transform: none; }
+}

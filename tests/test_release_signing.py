@@ -1,11 +1,11 @@
-"""The Mac signing path in the release workflow, and the update check each
+"""The Mac signing path in the release workflow, and the update check the
 build is put through (docs/development/signing-releases.md).
 
 Neither can run here: they need Apple's tools and the repository's secrets.
 What is held is what a release depends on: the secret names the guide tells
 the owner to create are the ones the workflow reads, the certificate's name
-and team are read from it when not given, and the Linux and Mac builds are
-both updated to from the latest release before anything is published.
+and team are read from it when not given, and the Mac build is updated to
+from the latest release before anything is published.
 """
 
 from __future__ import annotations
@@ -80,17 +80,17 @@ def test_the_app_says_why_it_asks_for_each_folder():
         assert plist[key].startswith("Ninaivu "), key
 
 
-def test_linux_and_mac_builds_are_updated_to_from_the_latest_release():
-    for job, asset in (("linux", "linux-x64-portable.tar.gz"), ("macos", "macos-arm64-portable.zip")):
-        steps = [step.get("name", "") for step in _jobs()[job]["steps"]]
-        check = _step(job, "Bring a library from the latest release")
-        assert steps.index(check["name"]) > steps.index("Build"), job
-        # The latest release (gh release view with no tag), from the public
-        # releases repository first, as the source repository is private.
-        assert "gh release view --repo" in check["run"] and asset in check["run"]
-        assert "RELEASES_REPO" in check["run"]
-        assert "SHA256SUMS.txt" in check["run"], "the older download is checked first"
-        assert "tools/check_bring_across.py" in check["run"]
+def test_the_mac_build_is_updated_to_from_the_latest_release():
+    job, asset = "macos", "macos-arm64-portable.zip"
+    steps = [step.get("name", "") for step in _jobs()[job]["steps"]]
+    check = _step(job, "Bring a library from the latest release")
+    assert steps.index(check["name"]) > steps.index("Build")
+    # The latest release (gh release view with no tag), from the public
+    # releases repository first, as the source repository is private.
+    assert "gh release view --repo" in check["run"] and asset in check["run"]
+    assert "RELEASES_REPO" in check["run"]
+    assert "SHA256SUMS.txt" in check["run"], "the older download is checked first"
+    assert "tools/check_bring_across.py" in check["run"]
     paths = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))[True]["pull_request"]["paths"]
     for path in ("tools/check_bring_across.py", "ninaivu/desktop/portable.py", "ninaivu/storage/upgrade.py"):
         assert any(fnmatch.fnmatch(path, glob) for glob in paths), path

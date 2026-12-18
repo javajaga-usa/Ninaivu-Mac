@@ -195,8 +195,9 @@ def _runs(*runs, event="push"):
                                          for i, (s, c) in enumerate(runs)]})
 
 
-#: The jobs of a Tests & Linting run that tested all three computers.
-EVERY_SYSTEM = ("Lint", "Tests · ubuntu-latest · Python 3.14", "Tests · windows-latest · Python 3.14",
+#: The jobs of a Tests & Linting run: what the release gate looks for in
+#: this edition (one Mac Studio; CI checks the suite on GitHub's runners).
+EVERY_SYSTEM = ("Lint", "Tests · ubuntu-latest · Python 3.14",
                 "Basic tier · 2 GB, no GPU", "Full tier · Apple silicon, model stack")
 
 
@@ -329,7 +330,7 @@ def test_a_cancelled_run_stops_the_release(gate):
 
 
 def test_failed_tests_stop_the_release(gate):
-    """A run that ended as a failure counts only if the job that failed is Windows."""
+    """A run that ended as a failure stops the release: every job passed."""
     (gate.fake / "jobs").write_text(_jobs(*EVERY_SYSTEM, failed=("Tests · ubuntu-latest · Python 3.14",)))
     done, _ = gate(runs=_runs(("completed", "failure")))
     assert done.returncode == 1 and "did not pass: Tests · ubuntu-latest · Python 3.14" in done.stdout
@@ -351,7 +352,7 @@ def test_only_the_publishing_jobs_may_write():
     assert release["jobs"]["release"]["permissions"] == {
         "contents": "write", "id-token": "write", "attestations": "write"}
     assert release["jobs"]["gate"]["permissions"] == {"contents": "read", "actions": "read"}
-    for job in ("windows", "macos", "linux"):
+    for job in ("macos",):
         assert "permissions" not in release["jobs"][job]
         assert release["jobs"][job]["needs"] == "gate"
     # The Docker workflow is gone with the Docker installers: this edition runs
@@ -514,7 +515,7 @@ def test_releases_run_one_at_a_time_and_are_never_cancelled():
 def test_with_no_variables_set_every_job_runs_where_it_always_did():
     """The runners at home are chosen by repository variables; unset, GitHub's runners."""
     import re
-    hosted = {"ubuntu-latest", "windows-latest", "windows-2022", "macos-15", "ubuntu-24.04-arm"}
+    hosted = {"ubuntu-latest", "macos-15"}
     for path in (ROOT / ".github" / "workflows").glob("*.yml"):
         for name, job in _workflow(path.name)["jobs"].items():
             runs_on = job.get("runs-on")
@@ -526,7 +527,8 @@ def test_with_no_variables_set_every_job_runs_where_it_always_did():
             else:
                 assert runs_on in hosted, (path.name, name, runs_on)
     flow = _workflow("tests.yml")
-    assert "vars.WINDOWS_TESTS != 'weekly'" in flow["jobs"]["test"]["strategy"]["matrix"]["os"]
+    # One machine, one CI matrix: the suite runs where GitHub's runners are.
+    assert flow["jobs"]["test"]["strategy"]["matrix"]["os"] == ["ubuntu-latest"]
 
 
 # --- tightened on 4 November 2026 -------------------------------------------
@@ -551,14 +553,6 @@ def test_the_version_is_newer_than_the_latest_release(gate, latest, ok):
         assert "not newer than the latest release" in done.stdout and output == ""
 
 
-def test_a_passing_run_without_windows_still_releases(gate):
-    """5.0: the Windows tests are not a condition (WINDOWS_TESTS=weekly leaves them out)."""
-    names = [n for n in EVERY_SYSTEM if "windows" not in n]
-    (gate.fake / "jobs").write_text(_jobs(*names))
-    done, _ = gate()
-    assert done.returncode == 0, done.stdout
-
-
 def test_a_passing_run_without_the_mac_stops_the_release(gate):
     names = [n for n in EVERY_SYSTEM if "Apple silicon" not in n]
     (gate.fake / "jobs").write_text(_jobs(*names))
@@ -570,13 +564,6 @@ def test_a_failed_job_in_the_run_stops_the_release(gate):
     (gate.fake / "jobs").write_text(_jobs(*EVERY_SYSTEM, failed=("Tests · ubuntu-latest · Python 3.14",)))
     done, _ = gate()
     assert done.returncode == 1 and "did not pass: Tests · ubuntu-latest · Python 3.14" in done.stdout
-
-
-def test_a_failed_windows_test_job_does_not_stop_the_release(gate):
-    (gate.fake / "jobs").write_text(_jobs(*EVERY_SYSTEM, failed=("Tests · windows-latest · Python 3.14",)))
-    # The run as a whole ends as a failure when Windows fails (the 5.1.0 release met this).
-    done, _ = gate(runs=_runs(("completed", "failure")))
-    assert done.returncode == 0, done.stdout
 
 
 def test_a_run_workflow_run_of_the_commit_counts(gate):

@@ -22,7 +22,6 @@ import { reportUnauthorized } from './api.js';
 import * as i18n from './i18n.js';
 import { RestoreWizard } from './restore.js';
 import { IndexCopyStatus, RestoreTests } from './restore-tests.js';
-import { TwoComputers } from './two-computers.js';
 import { SecondCopy } from './second-copy.js';
 import { Offsite } from './offsite.js';
 
@@ -109,7 +108,6 @@ export class CloudPanel {
     this.restore = new RestoreWizard({ toast: this.toast });
     this.tests = new RestoreTests({ toast: this.toast });
     this.indexCopy = new IndexCopyStatus({ toast: this.toast });
-    this.twoComputers = new TwoComputers({ toast: this.toast });
     this.secondCopy = new SecondCopy({ toast: this.toast, pickFolder });
     this.offsite = new Offsite({ toast: this.toast });
   }
@@ -157,7 +155,6 @@ export class CloudPanel {
     this.restore.wire();
     this.tests.wire();
     this.indexCopy.wire();
-    this.twoComputers.wire();
     this.secondCopy.wire();
     this.offsite.wire();
 
@@ -190,7 +187,6 @@ export class CloudPanel {
     this.refresh();
     this.tests.show();
     this.indexCopy.show();
-    this.twoComputers.show();
     this.secondCopy.show();
     this.offsite.show();
   }
@@ -199,7 +195,6 @@ export class CloudPanel {
     this.visible = false;
     this.tests.hide();
     this.indexCopy.hide();
-    this.twoComputers.hide();
     this.secondCopy.hide();
     this.offsite.hide();
     clearTimeout(this.timer);

@@ -79,7 +79,6 @@ nav:
       - Backup and recovery (tools): backup-recovery.md
       - Encryption and the recovery file: encryption-files.md
       - Moving to another machine: moving-to-another-machine.md
-      - Two computers, Primary and Secondary: two-computers.md
       - Date access: date-access.md
       - Changelog: CHANGELOG.md
       - Roadmap: ROADMAP.md

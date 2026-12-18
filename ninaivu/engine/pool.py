@@ -46,7 +46,7 @@ _ONE_THREAD = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
 
 
 def processes_for(cfg) -> int:  # noqa: ANN001
-    """How many worker processes: the scan workers the Tuning page chose,
+    """How many worker processes: the scan workers the plan chose,
     held to what half the free memory takes at :data:`PROCESS_BYTES` each."""
     try:
         wanted = max(1, int(getattr(cfg, "workers", 0) or 0))

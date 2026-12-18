@@ -135,8 +135,6 @@ def test_a_long_import_is_not_called_late(monkeypatch, tmp_path):
     answers = iter([None] * 3 + [{"pid": 1}])
     panel.record = lambda: next(answers)
     panel.capture_running_settings = lambda: None
-    panel.save_mode = lambda mode: None
-    panel.mode = "standard"
     panel.runtime = tmp_path
     clock = iter([0, 0, control.START_CEILING_SECONDS + 10, control.START_CEILING_SECONDS + 20,
                   control.START_CEILING_SECONDS + 30])

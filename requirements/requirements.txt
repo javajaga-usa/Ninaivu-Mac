@@ -33,6 +33,8 @@ comtypes>=1.4,<2; sys_platform == 'win32'
 cryptography>=51.0.1     # --https without needing an openssl binary on the machine;
                      # without it Ninaivu falls back to the openssl CLI
 psutil>=5.9,<8       # system metrics and process tree monitoring for desktop control
+pystray>=0.19.5,<1   # the Control Panel's icon in the menu bar; on macOS it
+                     # brings PyObjC with it, on Linux python-xlib
 blake3>=1.0.12,<2       # content fingerprints (the content_fingerprints setting):
                      # several times faster than SHA-256, on every core for a
                      # large video; without it they are BLAKE2b, more slowly

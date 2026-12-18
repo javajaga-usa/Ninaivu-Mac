@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from ninaivu.engine import pool
 from ninaivu.media import faceindex, ocr
 from ninaivu.models.faces import engine as faces_mod
 from ninaivu.media.scanner import Scanner
@@ -31,6 +32,12 @@ def test_text_is_read_by_several_readers_and_stored_in_order(scanned, monkeypatc
     monkeypatch.setattr(ocr, "available", lambda: True)
     monkeypatch.setattr(ocr, "_own_engine", lambda: object())   # a reader that loaded
     monkeypatch.setattr(ocr, "read", read)
+    # The two memory readings this takes from the machine — how many reading
+    # threads and worker processes free memory holds — are the test's to
+    # control, like the clock and the processor elsewhere: cfg.workers of
+    # readers, and no memory cap on the workers.
+    monkeypatch.setattr(ocr, "readers_room", lambda: cfg.workers)
+    monkeypatch.setattr(pool, "PROCESS_BYTES", 1)
     conn.execute("UPDATE assets SET ocr_version=0")
     conn.commit()
     stored: list[int] = []

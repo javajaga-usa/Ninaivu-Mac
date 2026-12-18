@@ -76,7 +76,7 @@ def test_a_running_servers_password_is_not_captured(tmp_path, monkeypatch):
                "--rescan", "--open", "--host", "0.0.0.0"]
     controller = _controller(tmp_path, monkeypatch, record=record, cmdline=command)
     assert controller.settings["arguments"] == ["/photos", "--host", "0.0.0.0"]
-    controller.save_mode("standard")
+    controller.save_setting("scheme", "https")
     assert "secret" not in controller.settings_path.read_text()
 
 
@@ -89,7 +89,7 @@ def test_a_settings_file_saved_before_the_fix_is_cleaned(tmp_path, monkeypatch):
     }))
     controller = _controller(tmp_path, monkeypatch)
     assert controller.settings["arguments"] == ["--workers", "4"]
-    controller.save_mode("standard")
+    controller.save_setting("scheme", "https")
     saved = json.loads(controller.settings_path.read_text())
     assert saved["arguments"] == ["--workers", "4"]
 
@@ -191,16 +191,6 @@ def test_a_supervised_restart_exits_instead_of_starting_a_helper(as_admin, super
     assert supervised.asked == [True]
     assert supervised.spawned == [], "a helper would start a server outside systemd"
     assert as_admin.post("/api/admin/server/restart", json={}).status_code == 409
-
-
-def test_a_supervised_server_cannot_change_mode_by_restarting(as_admin, supervised):
-    from ninaivu.utils.resources import budget
-
-    other = next(m for m in ("standard", "performance", "power-saving")
-                 if m != budget()["mode"])
-    reply = as_admin.post("/api/admin/server/restart", json={"mode": other})
-    assert reply.status_code == 409
-    assert supervised.asked == [] and supervised.spawned == []
 
 
 def test_a_supervised_server_is_not_stopped_from_the_console(as_admin, app, supervised):

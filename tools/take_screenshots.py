@@ -2,7 +2,7 @@
 """Retake every picture in docs/screens from the app as it is now.
 
     python tools/take_screenshots.py                 # all of them, into docs/screens
-    python tools/take_screenshots.py --only console-tuning family-viewer
+    python tools/take_screenshots.py --only console-server family-viewer
     python tools/take_screenshots.py --out /tmp/shots --keep
 
 Builds the sample household the guides show (tools/make_sample.py's generated
@@ -64,7 +64,6 @@ CONSOLE = {
     "console-server": "server",
     "console-activity": "activity",
     "console-performance": "performance",
-    "console-tuning": "tuning",
     "console-advanced": "advanced",
     "console-migration": "migration",
 }

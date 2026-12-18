@@ -364,7 +364,7 @@ here before installing a newer one), the addresses to give the household, **Away
 household reaches Ninaivu from outside ([remote access](remote-access.md)) —
 **Network access** and whether the console may be opened from other devices
 at home too (it never opens from the internet; see [remote
-access](remote-access.md#home-and-the-internet)), the resource mode (standard, performance, power-saving), a
+access](remote-access.md#home-and-the-internet)), a
 restart, the log, the **HTTPS** switch (off by default; turning it on restarts
 Ninaivu), and, while on HTTPS, the certificate. The ports are shown here; they
 are set when Ninaivu starts (`--port`, `--admin-port`).
@@ -383,19 +383,6 @@ keeps the heavy work for the night hours and runs it flat out then.
 What this computer can do for Ninaivu — which kind of computer it is
 ([Basic or Full](ai.md)), the processor, memory, graphics, drives, how fast
 the last scans went, what is waiting — and what would help it do more.
-
-### Tuning
-
-![Tuning](../screens/console-tuning.jpg)
-
-How hard Ninaivu works this computer. At every start it measures the
-processor, memory, graphics and drives and picks a profile: **Small box**
-(a small or low-power computer), **Everyday computer** or **Powerful
-computer**. **Peak performance**, which uses every core and up to 95% of the
-memory, is only chosen by hand. The page shows what was measured, what the
-numbers are expected to use, and every number with where it came from; each
-can be changed, or put back to automatic. [The
-details.](../admin-guide.md#tuning-to-the-machine)
 
 ### Advanced settings
 

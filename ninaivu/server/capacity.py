@@ -432,7 +432,6 @@ def assess(cfg: Any, conn, engine: Any) -> dict[str, Any]:
         "scans": {root: scan_speed(conn, root) for root in roots},
         "backlog": backlog(conn, cfg),
         "ninaivu": {
-            "mode": plan["mode"],
             "workers": int(getattr(cfg, "workers", 0) or plan["workers"]),
             "compute_threads": compute_threads(),
             "server_threads": int(getattr(cfg, "server_threads", 0) or plan["server_threads"]),
@@ -618,7 +617,7 @@ def recommend(facts: dict[str, Any]) -> list[dict[str, Any]]:
                     "rate": f"{rate:,}", "drive": _connection(drive),
                     **({"filesystem": drive["filesystem"].upper()} if drive.get("filesystem") else {})}))
 
-    # -- memory, battery and the resource mode ---------------------------------
+    # -- memory ----------------------------------------------------------------
     memory_percent = load_now.get("memory_percent")
     swap = load_now.get("swap_used_bytes") or 0
     total = facts.get("machine", {}).get("memory_bytes") or 0
@@ -626,7 +625,7 @@ def recommend(facts: dict[str, Any]) -> list[dict[str, Any]]:
         if memory_percent >= 90 or (total and swap > 0.25 * total):
             out.append(_advice(
                 "memory", "act", said("This computer is short of memory"),
-                said("{percent}% in use and {swap} swapped to disk. Ninaivu itself uses {used}. Closing other apps, or the Power-saving mode, would stop the computer slowing down."),
+                said("{percent}% in use and {swap} swapped to disk. Ninaivu itself uses {used}. Closing other apps would stop the computer slowing down."),
                 {"kind": "tab", "tab": "server", "label": said("Open Server")},
                 params={"percent": f"{memory_percent:.0f}", "swap": _size(swap),
                         "used": _size(load_now.get("ninaivu_memory_bytes"))}))
@@ -637,25 +636,12 @@ def recommend(facts: dict[str, Any]) -> list[dict[str, Any]]:
                 params={"available": _size(load_now.get("memory_available_bytes")),
                         "used": _size(load_now.get("ninaivu_memory_bytes"))}))
 
-    battery = load_now.get("battery")
     waiting = int(backlog_now.get("analysis", 0)) + int(backlog_now.get("faces", 0))
-    if battery and not battery.get("plugged") and ninaivu.get("mode") == "performance":
-        out.append(_advice(
-            "battery", "consider", said("Performance mode on battery"),
-            said("The computer is running on its battery with every core given to Ninaivu. Standard or Power-saving would last much longer."),
-            {"kind": "tab", "tab": "server", "label": said("Change mode")}))
-    elif ninaivu.get("mode") == "power-saving" and waiting >= 1000 and not (
-            battery and not battery.get("plugged")):
-        out.append(_advice(
-            "mode", "consider", said("A faster resource mode would clear the backlog sooner"),
-            said("{count} items are waiting to be analysed, and Power-saving gives Ninaivu one worker. The computer is on mains power; Standard or Performance would finish them far sooner."),
-            {"kind": "tab", "tab": "server", "label": said("Change mode")},
-            params={"count": f"{waiting:,}"}))
     logical = facts.get("machine", {}).get("logical_cores") or 0
     if logical and ninaivu.get("workers", 0) > logical:
         out.append(_advice(
             "workers", "consider", said("More workers than the processor has cores"),
-            said("Ninaivu is set to {workers} workers on {cores} cores; the extra ones only take turns. The resource mode sets this from the computer."),
+            said("Ninaivu is set to {workers} workers on {cores} cores; the extra ones only take turns."),
             {"kind": "tab", "tab": "server", "label": said("Open Server")},
             params={"workers": ninaivu["workers"], "cores": logical}))
 

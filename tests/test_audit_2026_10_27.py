@@ -237,7 +237,7 @@ def test_a_full_import_keeps_this_computers_maintenance_state(tmp_path, monkeypa
     there.mkdir()
     (here / "config.json").write_text(json.dumps({
         "home_name": "there", "workload_mode": "maintenance",
-        "maintenance_before": {"mode": "overnight", "tuning_profile": "gentle", "since": 1}}))
+        "maintenance_before": {"mode": "overnight", "since": 1}}))
     (there / "config.json").write_text(json.dumps({"workload_mode": "balanced"}))
     restore._keep_this_computer(there / "config.json", here / "config.json")
     settings = json.loads((here / "config.json").read_text())

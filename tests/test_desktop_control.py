@@ -1,4 +1,3 @@
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -7,13 +6,19 @@ from ninaivu.desktop.control import Controller, discharge_watts
 from ninaivu.utils import power
 
 
-def test_resource_modes_are_bounded_and_ordered():
-    standard=budget('standard',16);fast=budget('performance',16);saving=budget('power-saving',16)
-    assert saving['compute_threads'] < standard['compute_threads'] < fast['compute_threads']
-    assert saving['workers'] < standard['workers'] < fast['workers']
-    assert budget('nonsense',1)['mode']=='standard'
-    assert all(budget(mode,1)['workers']==1 for mode in ('standard','performance','power-saving'))
-    assert environment('power-saving')['OMP_NUM_THREADS']=='2'
+def test_the_budget_gives_every_core_to_the_work():
+    """Everything at its best: there is no mode to choose, so the budget is
+    the machine's own cores — and there is no mode key or mode environment
+    left behind."""
+    b=budget(16)
+    assert b['workers']==16 and b['compute_threads']==16
+    assert b['server_threads']==32 and 'mode' not in b
+    small=budget(1)
+    assert small['workers']==1 and small['server_threads']==8
+    env=environment()
+    assert env['NINAIVU_WORKERS']==str(budget()['workers'])
+    assert env['OMP_NUM_THREADS']==str(budget()['compute_threads'])
+    assert 'NINAIVU_RESOURCE_MODE' not in env
 
 
 def test_only_valid_battery_discharge_is_reported_in_watts():
@@ -42,14 +47,6 @@ def control(tmp_path,monkeypatch):
     from ninaivu.desktop import control as module
     monkeypatch.setattr(module,'_server_process',lambda record:None)
     return Controller(root=tmp_path,cfg=SimpleNamespace(state_dir=tmp_path/'state',host='127.0.0.1',port=5000,admin_port=3000,ai_engine='off'))
-
-
-def test_mode_persistence_and_stopped_transition(tmp_path,monkeypatch):
-    c=control(tmp_path,monkeypatch)
-    assert c.mode=='standard';c.apply_mode('power-saving')
-    assert json.loads(c.settings_path.read_text())['mode']=='power-saving'
-    assert Controller(root=tmp_path,cfg=c.cfg).mode=='power-saving'
-    with pytest.raises(ValueError):c.save_mode('turbo')
 
 
 def test_desktop_https_urls_match_defaults_and_explicit_ports(tmp_path,monkeypatch):
@@ -90,14 +87,6 @@ def test_the_open_buttons_use_this_computers_address(tmp_path,monkeypatch):
     assert c.local_url()=='https://127.0.0.1:8443'
     c.settings.update(arguments=['--host','127.0.0.1'],port=5000)
     assert c.local_url()==c.server_url()=='http://127.0.0.1:5000'
-
-
-def test_running_mode_change_stops_before_start(tmp_path,monkeypatch):
-    c=control(tmp_path,monkeypatch);order=[]
-    monkeypatch.setattr(c,'record',lambda:{'pid':1})
-    monkeypatch.setattr(c,'stop',lambda:order.append('stop'))
-    monkeypatch.setattr(c,'start',lambda:order.append('start'))
-    c.apply_mode('performance');assert order==['stop','start']
 
 
 def test_refused_shutdown_never_force_kills(tmp_path,monkeypatch):
@@ -193,9 +182,10 @@ def test_start_preserves_server_args_and_sets_budgets(tmp_path,monkeypatch):
     monkeypatch.setattr(c,'_start_ollama',lambda _:None)
     monkeypatch.setattr(c,'capture_running_settings',lambda:None)
     monkeypatch.setattr(c,'record',lambda:{'pid':42} if calls else None)
-    c.mode='power-saving';c.start()
-    assert calls[0][0][-2:]==['--workers','1']
-    assert calls[0][1]['env']['NINAIVU_RESOURCE_MODE']=='power-saving'
+    c.start()
+    assert calls[0][0][-2:]==['--workers',str(budget()['workers'])]
+    assert calls[0][1]['env']['NINAIVU_WORKERS']==str(budget()['workers'])
+    assert 'NINAIVU_RESOURCE_MODE' not in calls[0][1]['env']
     assert '--host' in calls[0][0] and '0.0.0.0' in calls[0][0]
     # Outlives the panel on a Mac, as it does on Windows.
     assert calls[0][1]['start_new_session'] is True

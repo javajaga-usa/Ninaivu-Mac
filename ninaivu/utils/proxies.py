@@ -65,13 +65,19 @@ NO_METADATA = ["-map_metadata", "-1", "-map_metadata:s", "-1", "-map_chapters", 
 #: cannot tell the difference and a laptop can still decode it in software.
 PROXY_HEIGHT = 720
 
+#: What the hardware encoder is asked to hold a 720p proxy to. Five megabits
+#: is beyond what a sofa can tell from the original; the chip does the encode,
+#: so the cores stay on the scan, the faces, the film.
+PROXY_BITRATE = "5M"
+
 #: Default ceiling for the whole folder. Roughly forty hours of 720p.
 DEFAULT_CACHE_MB = 4096
 
-#: How many conversions run at once. Each is a full software H.264 encode;
-#: without a ceiling, opening a folder of old camcorder clips — or anybody
-#: signed in asking for one video after another — started one per clip and
-#: took the whole machine with them. The rest wait their turn.
+#: How many conversions run at once. Each is a full H.264 encode — on a Mac
+#: the VideoToolbox chip does it, leaving the cores to the scan — without a
+#: ceiling, opening a folder of old camcorder clips — or anybody signed in
+#: asking for one video after another — started one per clip and took the
+#: whole machine with them. The rest wait their turn.
 MAX_CONVERSIONS = 2
 #: How many conversions may be running or waiting for a slot at once.
 MAX_WAITING = 16
@@ -105,9 +111,47 @@ def needs_proxy(ext: str, kind: str = "video") -> bool:
     return f".{str(ext).lower().lstrip('.')}" not in BROWSER_NATIVE
 
 
+#: Whether the ffmpeg in use has the hardware H.264 encoder (Apple's
+#: VideoToolbox), keyed by the binary's path. The answer belongs to the build
+#: at that path, so it is asked once per path and kept; a test that points
+#: :func:`ffmpeg_path` somewhere else gets that binary's answer, not this one's.
+_hardware_h264: dict[str, bool] = {}
+
+
+def _has_hardware_h264(ffmpeg: str | None) -> bool:
+    """Whether *ffmpeg* can encode H.264 on the GPU rather than the cores.
+
+    Apple's VideoToolbox chip is there on every Mac; whether a particular
+    ffmpeg build was made to use it is another question, so the binary is
+    asked — the same way :func:`ninaivu.features.films.media.video_encoder`
+    asks. Anything else — no ffmpeg, a build without the encoder — answers no,
+    and the software encoder is used exactly as before.
+    """
+    if not ffmpeg:
+        return False
+    seen = _hardware_h264.get(ffmpeg)
+    if seen is None:
+        try:
+            listed = subprocess.run([ffmpeg, "-hide_banner", "-encoders"],
+                                    capture_output=True, text=True, timeout=30,
+                                    check=False).stdout
+        except (OSError, subprocess.SubprocessError):
+            listed = ""
+        if isinstance(listed, bytes):   # a fake in the tests hands back bytes
+            listed = listed.decode("utf-8", "replace")
+        seen = "h264_videotoolbox" in listed
+        _hardware_h264[ffmpeg] = seen
+    return seen
+
+
 def _video_args(threads: int, preset: str, crf: str) -> list[str]:
-    return ["-vf", f"scale=-2:'min({PROXY_HEIGHT},ih)'",
-            "-c:v", "libx264", "-preset", preset, "-crf", crf,
+    scale = ["-vf", f"scale=-2:'min({PROXY_HEIGHT},ih)'"]
+    if _has_hardware_h264(ffmpeg_path()):
+        # The chip, not the cores: faster than realtime at a quality the sofa
+        # cannot tell from the original, and every core left to the scan.
+        return [*scale, "-c:v", "h264_videotoolbox", "-b:v", PROXY_BITRATE,
+                "-pix_fmt", "yuv420p"]
+    return [*scale, "-c:v", "libx264", "-preset", preset, "-crf", crf,
             "-threads", str(threads), "-pix_fmt", "yuv420p"]
 
 

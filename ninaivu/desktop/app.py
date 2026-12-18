@@ -14,7 +14,7 @@ opens it minimised.
 
 The window is the whole picture on one screen: whether Ninaivu is running
 and where, Start, Stop and Restart, the computer's CPU, memory, battery and
-disk with a minute of CPU history, the resource mode, and the server's log as
+disk with a minute of CPU history, and the server's log as
 it is written, in a light or a dark look (:mod:`desktop.theme`) that follows
 the computer's own unless one is chosen. Most of that is on the console's
 Server page too, but the console is only there while the server is, and this
@@ -62,7 +62,6 @@ from . import control
 from .control import Controller, Monitor, read_power
 from .progress import describe_step, heading, may_stop, percent, remaining, stop_warning, stuck_words
 from .logs import LogTail
-from ..utils.resources import budget
 
 log = logging.getLogger(__name__)
 
@@ -84,28 +83,6 @@ CARDS = (
 )
 
 THEME_LABELS = (('system', 'System'), ('light', 'Light'), ('dark', 'Dark'))
-
-MODES = (
-    ('standard', 'Standard', 'Balanced resources for daily use.'),
-    ('performance', 'Performance', 'More threads for intensive work.'),
-    ('power-saving', 'Power-saving', 'Fewer threads and efficient scheduling.'),
-)
-
-
-def budget_hint(mode, cpus=None):
-    """The one line under a mode: what it gives *this* computer.
-
-    Worked out from :func:`budget` rather than written down, since the
-    numbers follow the number of cores; a fixed "4 workers" was wrong on
-    most machines it was shown on.
-    """
-    b = budget(mode, cpus)
-    workers = f"{b['workers']} worker{'' if b['workers'] == 1 else 's'}"
-    hint = f"{workers} · {b['compute_threads']} AI threads"
-    if mode == 'power-saving' and sys.platform == 'win32':
-        # Windows' execution-speed throttling (EcoQoS), set by utils.power.
-        hint += ' · Throttled'
-    return hint
 
 
 def theme_preference(controller):
@@ -408,7 +385,6 @@ class Dashboard:
         self.finished = threading.Event()
         self.busy = False
         self.operation_label = ''
-        self.restart_mode = None     # the mode a restart begun here starts in
         self.closing = False         # the window was closed (close)
         self.tray = None             # the icon in the tray, once attach_tray has put it there
         self.opening = False         # the start that opening Ninaivu began (start_on_open)
@@ -419,7 +395,6 @@ class Dashboard:
         self.cpu_history = []
         self.cards = {}
         self.buttons = []
-        self.mode = tk.StringVar(value=self.controller.mode)
         # Each widget's colours by name ('surface', 'text2'...), so a change
         # of look repaints the window in place: nothing is rebuilt, and the
         # readings, the chart's minute and the log keep what they show.
@@ -500,8 +475,7 @@ class Dashboard:
         main = self.paint(tk.Frame(upper, padx=20, pady=2), bg='bg')
         main.pack(fill='both', expand=True)
 
-        # The first line: the name, whether it is running, the mode it runs
-        # in and the look.
+        # The first line: the name, whether it is running and the look.
         header = self.paint(tk.Frame(command), bg='bg')
         header.pack(fill='x')
 
@@ -529,13 +503,6 @@ class Dashboard:
                                      style='Segment.Toolbutton', command=self.choose_theme, takefocus=True)
             option.pack(side='left')
             self.theme_buttons.append(option)
-
-        self.active_mode = Words(value=self.mode_line())
-        mode_pill = self.paint(tk.Frame(corner, highlightthickness=1, padx=12, pady=4),
-                               bg='surface', highlightbackground='border')
-        mode_pill.pack(side='right')
-        self.paint(tk.Label(mode_pill, textvariable=self.active_mode, font=self.fonts['small']),
-                   bg='surface', fg='text2').pack()
 
         # The second: what can be done now, and the addresses it answers on.
         action_row = self.paint(tk.Frame(command), bg='bg')
@@ -614,41 +581,15 @@ class Dashboard:
         self.chart.pack(fill='x')
         self.chart.bind('<Configure>', lambda _e: self._draw_chart())
 
-        # -- the resource mode ------------------------------------------------
-        self.section(main, 'Resource mode')
-        profiles = self.paint(tk.Frame(main), bg='bg')
-        profiles.pack(fill='x')
-        profiles.columnconfigure((0, 1, 2), weight=1, uniform='mode')
-        self.radios = []
-        self.mode_cards = {}
-        for i, (mode, title, description) in enumerate(MODES):
-            card = tk.Frame(profiles, padx=14, pady=8)
-            card.grid(row=0, column=i, sticky='nsew', padx=(0, 10) if i < 2 else 0)
-
-            radio = ttk.Radiobutton(card, text=title, value=mode, variable=self.mode, command=self._update_mode_selection)
-            radio.pack(anchor='w')
-            self.radios.append(radio)
-            words = tk.Label(card, text=description, font=self.fonts['small'], wraplength=250, justify='left')
-            words.pack(anchor='w', padx=(24, 0), pady=(1, 5))
-            hint = tk.Label(card, text=budget_hint(mode), font=self.fonts['caps'], padx=7, pady=2,
-                            highlightthickness=1)
-            hint.pack(anchor='w', padx=(24, 0))
-            self.mode_cards[mode] = (card, radio, words, hint)
-
-        self.mode_description = Words()
-        self.paint(tk.Label(main, textvariable=self.mode_description, font=self.fonts['small'], wraplength=950, justify='left'),
-                   bg='bg', fg='text2').pack(anchor='w', pady=(6, 0))
-
-        mode_actions = self.paint(tk.Frame(main), bg='bg')
-        mode_actions.pack(fill='x', pady=(8, 0))
+        utility_row = self.paint(tk.Frame(main), bg='bg')
+        utility_row.pack(fill='x', pady=(8, 0))
         self.logs_visible = False
         self.log_button_text = Words(value='View logs')
-        self.button(mode_actions, 'Apply mode', self.apply_selected_mode, True)
-        self.log_button = self.button(mode_actions, 'View logs', self.toggle_logs, textvariable=self.log_button_text)
+        self.log_button = self.button(utility_row, 'View logs', self.toggle_logs, textvariable=self.log_button_text)
         # Shown only while Ninaivu is running on HTTPS (_sync_trust_button):
         # on HTTP there is no certificate to trust.
-        self.trust_button = self.button(mode_actions, 'Trust the HTTPS certificate', self.open_certificate)
-        self.reset_button = self.button(mode_actions, 'Reset a password…', self.reset_password)
+        self.trust_button = self.button(utility_row, 'Trust the HTTPS certificate', self.open_certificate)
+        self.reset_button = self.button(utility_row, 'Reset a password…', self.reset_password)
         # A portable copy whose library was brought from an older one beside
         # it can hand it back (portable.go_back): offered in the Update window.
         self.went_back = False
@@ -657,11 +598,11 @@ class Dashboard:
             # So a restart for an update, or after a power cut, brings the
             # family app back without anybody opening Ninaivu.
             self.start_at_sign_in = tk.BooleanVar(value=autostart.enabled())
-            ttk.Checkbutton(mode_actions, text='Start Ninaivu when I sign in',
+            ttk.Checkbutton(utility_row, text='Start Ninaivu when I sign in',
                             variable=self.start_at_sign_in,
                             command=self.toggle_start_at_sign_in).pack(side='left', padx=(8, 0))
 
-        self.notice = Words(value='Applying a mode gracefully restarts a running server. '
+        self.notice = Words(value='Restarting gracefully restarts a running server. '
                                          'Closing this panel leaves Ninaivu running.')
         self.paint(tk.Label(main, textvariable=self.notice, font=self.fonts['small'], wraplength=950, justify='left'),
                    bg='bg', fg='text3').pack(anchor='w', pady=(8, 0))
@@ -747,7 +688,6 @@ class Dashboard:
         for widget, colours in self.painted:
             self._colour(widget, colours)
         self.show_status(self.status_state)
-        self._update_mode_selection()
         self._paint_logs(p)
         self.progress_card.draw()
         for bar in self.card_bars.values():
@@ -756,8 +696,8 @@ class Dashboard:
         self._title_bar(p['name'] == 'dark')
 
     def _style_widgets(self, p):
-        """The ttk widgets' styles: buttons, the mode radios, the switch, the
-        log pane's controls. Changing a style changes every widget using it."""
+        """The ttk widgets' styles: buttons, the switch, the log pane's
+        controls. Changing a style changes every widget using it."""
         style, f = self.style, self.fonts
         flat = dict(relief='solid', borderwidth=1, focusthickness=1, focuscolor=p['accent'])
 
@@ -805,11 +745,6 @@ class Dashboard:
                         **indicator)
         style.map('TRadiobutton', background=[('active', p['surface'])], foreground=[('disabled', p['text3'])],
                   **indicator_map)
-        for mode, _title, _words in MODES:
-            name = self._mode_style(mode)
-            tint = p[f'mode_{mode}_tint']
-            style.configure(name, font=f['title'], padding=(0, 2), background=tint, foreground=p['text'], **indicator)
-            style.map(name, background=[('active', tint)], foreground=[('disabled', p['text3'])], **indicator_map)
         for name, bg, fg in (('TCheckbutton', 'bg', 'text'), ('Log.TCheckbutton', 'log_bg', 'log_text')):
             style.configure(name, font=f['body'], background=p[bg], foreground=p[fg], **indicator)
             style.map(name, background=[('active', p[bg])], foreground=[('disabled', p['text3'])], **indicator_map)
@@ -832,10 +767,6 @@ class Dashboard:
                         bordercolor=p['log_bg'], lightcolor=p['surface2'], darkcolor=p['surface2'],
                         arrowcolor=p['text3'], relief='flat')
         style.map('Vertical.TScrollbar', background=[('active', p['border'])])
-
-    @staticmethod
-    def _mode_style(mode):
-        return 'Mode' + mode.title().replace('-', '') + '.TRadiobutton'
 
     def _title_bar(self, dark):
         """The window's own frame in the same look, where the system lets a
@@ -994,9 +925,6 @@ class Dashboard:
             return message
 
         self.in_background(look, then, name='ninaivu-panel-open')
-
-    def mode_line(self):
-        return 'Active mode: ' + self.controller.mode.replace('-', ' ').title()
 
     def _sync_trust_button(self, record):
         """The certificate button, only while the server runs on HTTPS with
@@ -1221,38 +1149,9 @@ class Dashboard:
         self.buttons.append(button)
         return button
 
-    def _update_mode_selection(self):
-        """Marks the chosen mode's card in its colour and says what it gives."""
-        selected = self.mode.get()
-        p = self.palette
-        for mode, (card, radio, words, hint) in self.mode_cards.items():
-            chosen = mode == selected
-            fill = p[f'mode_{mode}_tint'] if chosen else p['surface']
-            card.configure(bg=fill, highlightbackground=p[f'mode_{mode}'] if chosen else p['border'],
-                           highlightcolor=p[f'mode_{mode}'], highlightthickness=2 if chosen else 1,
-                           # The 1px a plain card's border leaves, so choosing one does not move its words.
-                           padx=13 if chosen else 14, pady=7 if chosen else 8)
-            radio.configure(style=self._mode_style(mode) if chosen else 'TRadiobutton')
-            words.configure(bg=fill, fg=p['text2'])
-            hint.configure(bg=p['surface'] if chosen else p['surface2'], fg=p[f'mode_{mode}'] if chosen else p['text2'],
-                           highlightbackground=p['border'] if not chosen else p[f'mode_{mode}'],
-                           highlightthickness=1)
-        self.describe_mode()
-
-    def describe_mode(self):
-        b = budget(self.mode.get())
-        self.mode_description.set(f"Selected: {b['workers']} scan workers · {b['compute_threads']} AI/video threads · "
-                                  f"{b['server_threads']} request threads. Image resolution and quality stay unchanged.")
-
     def restart(self):
-        self.restart_mode = self.controller.mode
         self.controller.stop()
         return self.controller.start()
-
-    def apply_selected_mode(self):
-        selected = self.mode.get()
-        self.restart_mode = selected
-        self.run(lambda: self.controller.apply_mode(selected))
 
     def run(self, operation, label='Applying settings'):
         """*operation* on a worker thread; its one-line answer comes back
@@ -1294,7 +1193,7 @@ class Dashboard:
         return record, endpoints
 
     def set_controls(self, running=None):
-        for widget in [*self.buttons, *self.radios]:
+        for widget in self.buttons:
             widget.configure(state='disabled' if self.busy else 'normal')
         if not self.busy and running is not None:
             self.start_button.configure(state='disabled' if running else 'normal')
@@ -1339,7 +1238,7 @@ class Dashboard:
                 self.events.put(('sample', sample))
             except Exception:                              # noqa: BLE001 — a reading, not a crash
                 self.events.put(('monitor-error', 'Some readings are unavailable for the moment.'))
-            self.finished.wait(2 if self.controller.mode == 'power-saving' else 1)
+            self.finished.wait(1)
 
     def power_loop(self):
         while not self.finished.is_set():
@@ -1403,10 +1302,8 @@ class Dashboard:
                     return
                 value, record, endpoints = value
                 self.progress_card.hide('panel')
-                self.active_mode.set(self.mode_line())
                 self.busy = False
                 self.operation_label = ''
-                self.restart_mode = None
                 running = bool(record)
                 self.last_running = running
                 self.set_controls(running)
@@ -1510,21 +1407,13 @@ class Dashboard:
             self.status.set(OPERATION_WORDS.get(under_way['kind'], 'Starting') + '…')
             self.progress_card.show('follow', under_way['kind'], under_way['step'], under_way['progress'],
                                     max(0.0, time.time() - under_way['since']), under_way.get('step_since'))
-            self.active_mode.set(self.mode_line())
         else:
             self.progress_card.hide('follow')
             self.show_status(is_running)
-            if is_running:
-                # The running server's mode, read on the reading thread
-                # (monitor_loop): the radio follows it.
-                if self.mode.get() != self.controller.mode:
-                    self.mode.set(self.controller.mode)
-                    self._update_mode_selection()
-            else:
+            if not is_running:
                 started = getattr(self.controller, 'started', None)
                 if started is not None and started.poll() is not None:
                     self.controller.started = None
-            self.active_mode.set(self.mode_line())
 
         if 'record' in s:
             self._sync_trust_button(s.get('record') or {})
@@ -1788,7 +1677,7 @@ class Dashboard:
                 and getattr(self.controller, 'started', None) is None):
             # Not started again yet: the old server may still be stopping.
             try:
-                self.controller.hand_over_restart(self.restart_mode)
+                self.controller.hand_over_restart()
             except (OSError, ValueError, RuntimeError):
                 import logging
                 logging.getLogger(__name__).exception('could not hand the restart over')

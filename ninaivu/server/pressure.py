@@ -1,7 +1,7 @@
 """How much of the computer the background analysis may take *right now*.
 
-The Tuning page sizes the job engine for the machine (server/tuning.py): on
-the home Mac, twelve or more worker processes. That is right for a night with
+The machine's plan sizes the job engine (server/tuning.py): on the home Mac
+Studio, every logical core. That is right for a night with
 nobody about, and wrong for the minute somebody opens the gallery while a
 phone is backing up and the memory is running short. Then the workers held
 every core between them, and a page that reads the index for half a second
@@ -26,8 +26,7 @@ the memory
 
 Never fewer than one worker while the analysis is allowed at all, so a busy
 household slows it down rather than stopping it. Maintenance mode (the
-administrators' downtime) and Peak's "flat out" are not held back here: the
-caller does not ask then.
+administrators' downtime) is not held back here: the caller does not ask then.
 
 Read from ``psutil``, at most every :data:`SAMPLE_SECONDS`; without it the
 answer is the size asked about, as before.

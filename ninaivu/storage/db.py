@@ -221,8 +221,8 @@ def connect(db_path: Path | str) -> sqlite3.Connection:
     # hundred thousand rows is far larger than 2 MB, and every aggregate that
     # reads it (the facets, the storage report, the folder view) paged it back
     # in from the operating system on each call.
-    # Sized to the machine since the Tuning page: 8 MB on a Pi, more on a
-    # computer with memory to spare (server/tuning.py).
+    # Sized to the machine: 8 MB on a Pi, more on a computer with memory to
+    # spare (server/tuning.py).
     conn.execute(f"PRAGMA cache_size=-{int(CACHE_MB) * 1024}")
     # Great-circle distance, so "near this photograph" can be one SQL
     # predicate instead of a Python pass over the whole library. SQLite's own

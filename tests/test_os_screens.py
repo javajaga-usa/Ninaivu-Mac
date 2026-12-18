@@ -211,22 +211,6 @@ def test_the_system_folder_refusal_uses_this_computers_paths():
         assert "C:\\" not in example and example.endswith("rather than /")
 
 
-# ---------------------------------------------------------------------------
-# Tamil on Linux
-# ---------------------------------------------------------------------------
-
-def test_the_linux_build_carries_the_same_tamil_font_as_windows():
-    linux = (ROOT / "installers" / "linux" / "build.sh").read_text(encoding="utf-8")
-    windows = (ROOT / "installers" / "windows" / "build.ps1").read_text(encoding="utf-8")
-    commit = re.search(r'\$fontCommit = "([0-9a-f]{40})"', windows).group(1)
-    assert f"google/fonts/{commit}/ofl/notosanstamil" in linux
-    for digest in re.findall(r'Sha256 = "([0-9a-f]{64})"', windows):
-        assert digest in linux
-    assert "NotoSansTamil.ttf" in linux and "NotoSansTamil-OFL.txt" in linux
-    # Before the wheel is built, or the wheel would not carry it.
-    assert linux.index("NotoSansTamil.ttf") < linux.index("pip wheel")
-
-
 @pytest.mark.fresh_process
 def test_a_line_that_comes_later_is_not_cut_off_the_bottom(tmp_path, monkeypatch):
     import tkinter as tk

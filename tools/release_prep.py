@@ -56,6 +56,10 @@ def problems() -> list[str]:
     bad = []
     for where, values in found.items():
         if not values:
+            # The .deb example is a Linux artefact this edition does not carry;
+            # its absence is the correct state, not a disagreement.
+            if where == "README.md .deb":
+                continue
             bad.append(f"{where}: no version found")
         elif any(v != current for v in values):
             bad.append(f"{where}: says {', '.join(values)}, ninaivu/__init__.py says {current}")

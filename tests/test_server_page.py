@@ -1,8 +1,8 @@
 """The console's Server page: the desktop control panel, served by Ninaivu itself.
 
-What the page reads (machine and process readings, the resource modes, the
-server log a piece at a time) and what it does (restart through a detached
-helper, stop) - and that none of it is open to anyone but an admin.
+What the page reads (machine and process readings, the server log a piece at
+a time) and what it does (restart through a detached helper, stop) - and that
+none of it is open to anyone but an admin.
 """
 import sys
 import time
@@ -15,11 +15,11 @@ from ninaivu.api import server_api
 
 # --- readings ----------------------------------------------------------------
 
-def test_the_page_reads_the_machine_and_the_modes(as_admin):
+def test_the_page_reads_the_machine(as_admin):
     client = as_admin
     data = client.get("/api/admin/server").get_json()
-    assert {m["id"] for m in data["modes"]} == {"standard", "performance", "power-saving"}
-    assert data["mode"] in {"standard", "performance", "power-saving"}
+    assert "mode" not in data and "modes" not in data
+    assert data["budget"]["workers"] >= 1
     assert data["pid"] > 0
     metrics = data["metrics"]
     assert 0 <= metrics["cpu"] <= 100
@@ -119,8 +119,8 @@ class FakeHelper:
 def helpers(app, monkeypatch):
     spawned = []
 
-    def spawn(mode, network=None):
-        spawned.append(mode if network is None else (mode, network))
+    def spawn(network=None, https=None):
+        spawned.append(network if https is None else (network, https))
         return FakeHelper()
 
     monkeypatch.setattr(server_api, "_spawn_relauncher", spawn)
@@ -134,20 +134,22 @@ def helpers(app, monkeypatch):
 
 def test_restart_hands_over_to_a_helper_once(as_admin, helpers):
     client = as_admin
-    reply = client.post("/api/admin/server/restart", json={"mode": "power-saving"})
+    reply = client.post("/api/admin/server/restart", json={})
     assert reply.status_code == 202, reply.get_json()
-    assert helpers == ["power-saving"]
+    assert helpers == [None]
     # A second press while the first is under way does not start another.
     again = client.post("/api/admin/server/restart", json={})
     assert again.status_code == 409
-    assert helpers == ["power-saving"]
+    assert helpers == [None]
     assert client.get("/api/admin/server").get_json()["restarting"] is True
 
 
-def test_restart_refuses_an_unknown_mode(as_admin, helpers):
+def test_the_restart_ignores_what_is_in_the_body(as_admin, helpers):
+    """There is no mode to choose: whatever the page sends, the restart comes
+    back on this machine's own plan."""
     client = as_admin
-    assert client.post("/api/admin/server/restart", json={"mode": "turbo"}).status_code == 400
-    assert helpers == []
+    assert client.post("/api/admin/server/restart", json={"mode": "turbo"}).status_code == 202
+    assert helpers == [None]
 
 
 def test_a_server_without_a_stop_token_cannot_restart(as_admin, app, helpers):
@@ -171,14 +173,12 @@ def test_stop_asks_the_server_to_stop_properly(as_admin, app):
 
 # --- the helper that restarts ----------------------------------------------------
 
-def test_the_helper_waits_out_a_slow_stop_and_starts_in_the_chosen_mode(monkeypatch):
+def test_the_helper_waits_out_a_slow_stop_and_starts_again(monkeypatch):
     from ninaivu.desktop import control, relaunch
 
     events = []
 
     class FakeController:
-        mode = "performance"
-
         def __init__(self):
             self.stops = 0
 
@@ -186,24 +186,17 @@ def test_the_helper_waits_out_a_slow_stop_and_starts_in_the_chosen_mode(monkeypa
             self.stops += 1
             if self.stops == 1:
                 raise RuntimeError("Ninaivu is still finishing active work.")
-            # The real stop() re-reads the running settings and can put the
-            # old mode back.
-            self.mode = "performance"
             events.append("stopped")
             return "Ninaivu stopped cleanly."
 
-        def save_mode(self, mode):
-            self.mode = mode
-            events.append(f"mode {mode}")
-
         def start(self):
-            events.append(f"started {self.mode}")
+            events.append("started")
             return "Ninaivu is running."
 
     monkeypatch.setattr(control, "Controller", FakeController)
     monkeypatch.setattr(relaunch.time, "sleep", lambda s: None)
-    assert relaunch.main(["--mode", "standard"]) == 0
-    assert events == ["stopped", "mode standard", "started standard"]
+    assert relaunch.main([]) == 0
+    assert events == ["stopped", "started"]
 
 
 def test_the_helper_starts_on_the_servers_own_python_without_a_venv(monkeypatch, tmp_path):
@@ -215,13 +208,8 @@ def test_the_helper_starts_on_the_servers_own_python_without_a_venv(monkeypatch,
     seen = []
 
     class FakeController:
-        mode = "standard"
-
         def stop(self):
             return "Ninaivu stopped cleanly."
-
-        def save_mode(self, mode):
-            self.mode = mode
 
         def start(self):
             seen.append(control.python_for_server(tmp_path))
@@ -260,7 +248,7 @@ def test_turning_network_access_off_saves_it_and_restarts_local(as_admin, app, h
     reply = as_admin.post("/api/admin/server/network", json={"enabled": False})
     assert reply.status_code == 202, reply.get_json()
     assert reply.get_json()["applied"] is True
-    assert helpers == [(None, False)]
+    assert helpers == [False], "the helper is told to start local-only"
     assert cfg.network_access is False
     # Written to config.json, so every launcher's next start honours it.
     import json
@@ -352,16 +340,11 @@ def test_the_helper_applies_the_network_choice_to_what_it_starts(monkeypatch):
     started = {}
 
     class FakeController:
-        mode = "standard"
-
         def __init__(self):
             self.settings = {"arguments": ["--host", "0.0.0.0", "--https"]}
 
         def stop(self):
             return "Ninaivu stopped cleanly."
-
-        def save_mode(self, mode):
-            self.mode = mode
 
         def start(self):
             started["arguments"] = list(self.settings["arguments"])

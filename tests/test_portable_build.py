@@ -1,11 +1,10 @@
-"""The portable Windows zip: Ninaivu.exe, app/ and logs/ and nothing else
-(data/ is made beside them the first time it opens).
+"""The portable downloads' contract, and the Windows code paths left dormant.
 
-The zip is made by installers/windows/build-portable.ps1 from what the
-installer build assembled, and Ninaivu.exe (installers/windows/portable/
-Ninaivu.cs) is the only program in it a person sees. These tests build the
-launcher with the compiler that ships with Windows, stand a fake private
-Python in the layout the zip has, and check what the launcher does with it.
+This edition is one Mac Studio: the download is the Mac portable folder that
+installers/macos/build.sh zips, and the release workflow attaches it. The
+``needs_csc`` tests below still build the Windows launcher that
+ninaivu/desktop/autostart.py keeps branches for, and run only where the
+compiler that ships with Windows is; everywhere else they skip.
 """
 
 from __future__ import annotations
@@ -127,10 +126,10 @@ def test_running_it_leaves_nothing_else_at_the_top(portable):
 
 def test_the_release_builds_checksums_and_attaches_the_portable_zip():
     workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert "build-portable.ps1" in workflow
-    assert "installers/windows/build/portable/*.zip" in workflow, "uploaded from the Windows job"
-    assert "windows/*.zip" in workflow, "in SHA256SUMS.txt"
-    assert "out/windows/*.zip" in workflow, "attached to the release"
+    assert "installers/macos/build.sh" in workflow, "built by the macOS job"
+    assert "installers/macos/build/*.zip" in workflow, "uploaded from the macOS job"
+    assert "macos/*.zip" in workflow, "in SHA256SUMS.txt"
+    assert "out/macos/*.zip" in workflow, "attached to the release"
 
 
 @needs_csc

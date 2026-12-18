@@ -3,7 +3,8 @@
 The rules are in ninaivu/server/workload.py (when analysis may run), the
 measuring in server/idle.py (how busy the rest of the computer is), and the
 starting in server/catchup.py (what owed work is started in the stretch).
-These check each against a clock and a processor reading the test controls.
+These check each against a clock, a processor and a memory reading the test
+controls.
 """
 
 import time
@@ -15,6 +16,7 @@ import pytest
 from ninaivu.media import orientnet, straighten
 from ninaivu.server import catchup as catchup_mod
 from ninaivu.server import idle
+from ninaivu.server import pressure
 from ninaivu.server import workload as wl
 
 
@@ -51,12 +53,20 @@ class Processor:
         return self.busy, dict(self.own), self.cores
 
 
+#: What the memory reading says when the test controls it: every byte free.
+#: What these tests are about is the household and the processor, not a
+#: machine running short.
+PLENTY = (36 * 1024 ** 3, 36 * 1024 ** 3)
+
+
 def make(at=None, *, on=True, mode="balanced", start="02:00", hours=6):
     cfg = SimpleNamespace(workload_mode=mode, workload_night_start="23:00",
                           workload_night_end="06:00", daily_catchup=on,
                           daily_catchup_at=start, daily_catchup_hours=hours)
     clock = Clock(at if at is not None else local(3))
     work = wl.Workload(cfg, clock=clock)
+    # The memory reading the test controls, through Pressure's own seam.
+    work.pressure = pressure.Pressure(work, memory=lambda: PLENTY, clock=clock)
     processor = Processor()
     work.others = idle.OtherLoad(sample=processor, clock=clock)
     return work, clock, processor
