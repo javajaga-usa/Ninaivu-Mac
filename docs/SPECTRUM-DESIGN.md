@@ -9,8 +9,9 @@ fit together.
 
 **A note on the name.** Older Ninaivu code had a feature also called
 "Mugil": a second computer (a "Secondary") that kept the originals for the
-main one. Spectrum no longer has that feature. Nothing in this document, and
-nothing in Spectrum, refers to it. "Mugil" below always means the new
+main one. Spectrum no longer has that feature. Separately, Spectrum's console
+still titles its cloud backup page "Mugil — cloud backup" (the Google Drive
+copy). Neither is the new project. "Mugil" below always means the new
 private-cloud project.
 
 ## 1. What Spectrum is
@@ -35,21 +36,32 @@ separate console.
 
 | What | Default | Setting | Who reaches it |
 |---|---|---|---|
-| Family app (gallery, search, sharing) | port **80** | `port`, `NINAIVU_PORT` | The household's browsers, `http://ninaivu.local` |
+| Family app (gallery, search, sharing) | port **80**, or **443** once HTTPS is on | `port`, `NINAIVU_PORT` | The household's browsers, `http://ninaivu.local` |
 | Admin console | port **3000** | `admin_port`, `NINAIVU_ADMIN_PORT`; bind with `admin_host` | The administrator |
 | Phone inbox (WebDAV for sync apps) | path **`/dav`** on the family app | — | Phones signed in with a phone key |
 | TV album (DLNA media server) | port **8200**, off by default | `tv_album`, `tv_port` | A smart TV on the home network |
 
 - HTTPS is a switch on the console's Server page (`https`). A new install
-  starts on HTTP.
+  starts on HTTP. Turning HTTPS on moves the family app from 80 to 443
+  (`server/https_choice.py`), so **443 belongs to Spectrum too**.
+- Spectrum listens on every address (`0.0.0.0`), not only on loopback.
+- **Names on the network.** Spectrum advertises `ninaivu.local` and
+  `ninaivu-admin.local` over Bonjour (the console is also served on port 80
+  under the `-admin` name). It watches for another device claiming them.
+- **Tailscale.** With `tailnet_https` on (the default), Spectrum answers the
+  Mac's own Tailscale name (`<mac>.<tailnet>.ts.net`) with the certificate
+  `tailscale cert` gives it. It does not use Tailscale Serve.
+- **Cookies.** `ninaivu_session` (family app) and `ninaivu_admin_session`
+  (console): host-only, `HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` under
+  HTTPS.
 - **Only this Mac and Tailscale** (`tailscale_only`, off by default): when it
   is on, every request except `/healthz` and `/readyz` must come from this Mac,
   from a Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48), or from one
   of the Mac's own addresses. A request through Tailscale Funnel is refused.
 - `/healthz` and `/readyz` answer on both ports for health checks.
 
-**For Mugil: do not use 80, 3000 or 8200.** Port 443 or 8443 for Mugil's
-HTTPS is free, as is anything above 8200 that is not 8200.
+**For Mugil: do not use 80, 443, 3000 or 8200**, and do not claim
+`ninaivu.local` or `ninaivu-admin.local`. Port 8443 is free.
 
 ## 3. Architecture
 
@@ -111,7 +123,7 @@ ninaivu/
 | What | Where | Notes |
 |---|---|---|
 | **Originals** | The library folders (`roots`) the administrator chooses | Read in place. Spectrum adds files here only when asked: imports, phone backups, saved edits. |
-| **State folder** | `~/.ninaivu` (`NINAIVU_STATE_DIR` overrides) | Mode 0700. Holds everything below. |
+| **State folder** | `~/.ninaivu` (`NINAIVU_STATE_DIR` overrides it; so does `XDG_DATA_HOME`, as `$XDG_DATA_HOME/ninaivu`) | Mode 0700. Holds everything below. |
 | Index | `index.db` in the state folder | SQLite in WAL mode. One writer at a time. |
 | Settings | `config.json` | Unknown keys are ignored, so an old file always loads. |
 | Thumbnails and previews | `thumbs/` and caches in the state folder | Rebuilt from the originals if lost. |
@@ -307,12 +319,16 @@ clients until its next rescan, and browsing is only as fast as the network.
 
 ### Ports and addresses
 
-- Spectrum: 80 (family), 3000 (console), 8200 (TV, if on). Mugil should use
-  443 or 8443.
+- Spectrum: 80 (family), 443 (family, once HTTPS is on), 3000 (console),
+  8200 (TV, if on). Mugil should use 8443.
 - With Tailscale, turn on Spectrum's "only this Mac and Tailscale" and give
   Mugil the same rule, so neither answers the internet.
-- Different ports mean different origins, so the two apps' sign-in cookies
-  stay apart. No shared sign-in today.
+- On the home network Mugil can have its own Bonjour name. **Over Tailscale
+  it cannot**: the Mac has one ts.net name, which Spectrum already answers.
+  Mugil on that same name at 8443 is fine as long as its cookie names differ
+  (cookies are not kept apart by port). Spectrum's cookies will reach Mugil
+  on that name; Mugil must ignore them and never log them.
+- No shared sign-in today.
 
 ### Apple AI on one Mac
 
