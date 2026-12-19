@@ -39,7 +39,7 @@ def test_every_access_is_one_the_module_names(built):
 
 def test_console_only_blueprints_are_never_on_the_family_port(built):
     console_only = {"archive", "cloud", "migration", "server", "import", "drives", "ai_models",
-                    "components", "api_admin", "admin_accounts", "admin", "mugil", "mugil_update"}
+                    "components", "api_admin", "admin_accounts", "admin"}
     home = [line for line in built.splitlines()[2:] if line.startswith("home ")]
     assert home
     blueprint = [line.rsplit("|", 1)[1].strip().split(".")[0] for line in home]

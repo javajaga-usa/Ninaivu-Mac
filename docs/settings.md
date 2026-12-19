@@ -100,13 +100,6 @@ them; *runtime* ones say how this start was made and are never saved.
 | `keepsake_letter` |  |  | household | The letter written into the family archive on a USB drive (ninaivu/storage/keepsake.py), for whoever opens it. |
 | `keepsake_folder` |  |  | household | The drive or folder the family archive was last made in. |
 | `keepsake_made` | `0` |  | household | When the family archive was last made whole (seconds since 1970; 0 for never). |
-| `mugil_role` | `'single'` |  | household | single (everything on this computer, as always), primary (this computer runs the library and sends its originals to the Secondary) or secondary (this computer keeps the originals it is sent). |
-| `mugil_partner_url` |  |  | household | On the Primary: the Secondary's console address, e.g. http://linux-pc:3000. |
-| `mugil_originals_dir` |  |  | household | On the Secondary: the folder the originals are kept in, on the big disk. |
-| `mugil_copy_every_hours` | `24` |  | household | On the Primary: how often the originals are sent by themselves, in hours (0: only when asked). |
-| `mugil_family_copy` | `False` |  | household | On the Primary: also send the family app's read-only copy (the index, thumbnails, faces) to the Secondary, so the family can browse there while this computer is off (mugil/handover.py). |
-| `mugil_free_space` | `False` |  | household | Not used since 4.0.1, and always off: the Primary no longer lets originals go (mugil/free.py). Kept so that a settings file from 4.0.0 that has it still loads. |
-| `mugil_copy_mode` | `'automatic'` |  | household | On the Secondary: how the originals first arrive. automatic: the Primary sends every one of them once the two are paired. manual: the household copies the library folder onto the disk by hand, and the Primary waits until it is said to be done and checked here, then sends only what is missing or different (mugil/adopt.py). |
 
 ## Remote access
 
@@ -243,8 +236,5 @@ them; *runtime* ones say how this start was made and are never saved.
 | `server_threads` | `8` | `NINAIVU_SERVER_THREADS` (wins) | runtime | Size of the request thread pool. Eight is generous for a household and small enough that the SQLite connection cache stays a cache. |
 | `trusted_proxies` | `0` | `NINAIVU_TRUSTED_PROXIES` (wins) | runtime | How many reverse proxies sit in front of Ninaivu, each adding one address to X-Forwarded-For on the way in. Set it to the number of proxies you run — 1 for Caddy, nginx or a Cloudflare tunnel alone — and never higher: Ninaivu counts that many addresses in from the right and believes the one it lands on, so every hop beyond your real proxies is an address the visitor wrote, and the rate limits, "home or the internet" and "this computer" would all be judged by it. Zero — the default — means the client address and the scheme are read from the connection itself, which is right for a machine in the house answering the household directly. Behind nginx or Caddy that address is always 127.0.0.1, which silently collapses the login rate limiter into one shared bucket for the whole world and leaves the session cookie without its Secure flag on an HTTPS site. Setting this to 1 makes Ninaivu read X-Forwarded-For and X-Forwarded-Proto instead, from a proxy on this computer; one elsewhere (another machine, another container) is listed in NINAIVU_TRUSTED_PROXY_ADDRESSES as well. It is off by default because on a directly-exposed port those headers are written by whoever is calling, and trusting them there would let an attacker forge a new address for every attempt and defeat the very limiter this is meant to protect. |
 | `max_upload_mb` | `512` | `NINAIVU_MAX_UPLOAD_MB` (wins) | runtime | Ceiling on a single request body, in megabytes. Covers /api/upload -- raise it if the household shoots video larger than this. |
-| `index_file` |  |  | runtime | The index file, when it is not index.db in the state folder: the replica serves each hand-over from a file of its own. |
-| `replica_from` |  |  | runtime | The hand-over folder the read-only view is served from. Empty: this is not a read-only view. |
-| `replica_primary_url` |  |  | runtime | The Primary's family app address, to send people to while it is awake. |
-| `replica_wake_mac` |  |  | runtime | The Primary's network (MAC) address, to wake it with. |
+| `index_file` |  |  | runtime | The index file, when it is not index.db in the state folder. |
 

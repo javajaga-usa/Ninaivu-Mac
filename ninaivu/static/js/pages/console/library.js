@@ -80,8 +80,8 @@ async function removeLibrary(folder, letGo = false) {
     await shell.refresh();
   } catch (exc) {
     if (exc.status === 409 && exc.data?.let_go && !letGo) {
-      // Originals of it are kept only on the Secondary: asked on its own,
-      // so agreeing to it never also agrees to what is asked next.
+      // Originals of it were let go to a second computer this library once
+      // had: asked on its own, so agreeing never also agrees to what is next.
       if (confirm(`${exc.message}\n\n${i18n.t('Remove it anyway?')}`)) await removeLibrary(folder, true);
       return;
     }

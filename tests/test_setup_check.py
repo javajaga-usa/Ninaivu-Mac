@@ -29,7 +29,7 @@ def config(tmp_path: Path, **overrides):
     state.mkdir(exist_ok=True)
     values = dict(port=80, admin_port=3000, host="0.0.0.0", admin_host=None,
                   roots=[str(library)], state_dir=state, backup_dir="", mirror_enabled=False,
-                  mirror_dir="", mugil_role="single", mugil_originals_dir="",
+                  mirror_dir="",
                   remote_access="auto", tailnet_https=True, remote_networks=[],
                   remote_hostname="", trusted_proxies=0)
     values.update(overrides)
@@ -211,12 +211,6 @@ def test_copies_of_the_index_on_the_index_disk_are_worth_a_look(tmp_path):
     backups.mkdir()
     checks = sc.check_drives(config(tmp_path, backup_dir=str(backups)), probes())
     assert by_key(checks, "backup-disk").state == "warn"
-
-
-def test_the_secondarys_originals_folder_is_looked_at(tmp_path):
-    cfg = config(tmp_path, mugil_role="secondary", mugil_originals_dir="/mnt/n300/originals")
-    missing = by_key(sc.check_drives(cfg, probes()), "there:/mnt/n300/originals")
-    assert missing.title["text"] == "The drive n300 is not connected."
 
 
 # --- tailscale -------------------------------------------------------------

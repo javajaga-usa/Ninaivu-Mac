@@ -22,9 +22,6 @@ caught here. Then the temporary folder is removed.
   (``Offsite.restore_sample``).
 * **Google Drive** — downloaded through the same checks a real restore
   makes, decrypted when encrypted, and fingerprinted.
-* **The Secondary** — read back there end to end over the signed pairing,
-  and its fingerprints compared with the ones it confirmed
-  (``Courier.read_back``). Nothing crosses the network but the answer.
 * **The index** — the newest index backup unpacked and opened
   (``BackupKeeper.verify_latest``).
 
@@ -83,7 +80,7 @@ RECORD = "backup-drill.json"
 KEEP = 10
 
 #: The order copies are tried in, and shown in.
-ORDER = ("mirror", "offsite", "drive", "secondary", "index")
+ORDER = ("mirror", "offsite", "drive", "index")
 
 #: A modified time this close is the same modified time (FAT and exFAT keep
 #: two seconds).
@@ -112,7 +109,7 @@ def fingerprint_of(conn: sqlite3.Connection, root: str, rel: str) -> dict[str, A
 
 
 def _hash(path: Path, algo: str) -> str | None:
-    from ..mugil.hold import hasher                                # noqa: PLC0415
+    from ..storage.fingerprints import hasher                     # noqa: PLC0415
     fresh = hasher(algo)
     if fresh is None:
         return None
@@ -197,7 +194,7 @@ class BackupDrill:
     JOB = "ninaivu-backup-drill-weekly"
 
     def __init__(self, cfg, *, connect_db: Callable[[], sqlite3.Connection],
-                 mirror=None, offsite=None, cloud=None, courier=None, backups=None,
+                 mirror=None, offsite=None, cloud=None, backups=None,
                  restore_tests=None, sample: int = SAMPLE,
                  pick: Callable[[list, int], list] | None = None,
                  clock: Callable[[], float] = time.time,
@@ -208,7 +205,6 @@ class BackupDrill:
         self.mirror = mirror
         self.offsite = offsite
         self.cloud = cloud
-        self.courier = courier
         self.backups = backups
         self.restore_tests = restore_tests
         self.sample = max(1, int(sample))
@@ -518,23 +514,6 @@ class BackupDrill:
                          and not any(f["ok"] for f in files)):
             return _copy_result("drive", ATTENTION, files, reason=str(state["message"] or ""))
         return _from_files("drive", files)
-
-    # The Secondary reads its own copies back and says what it found.
-    def _secondary(self) -> dict[str, Any]:
-        engine = self.courier
-        if engine is None:
-            return _copy_result("secondary", OFF)
-        from ..mugil import PRIMARY, pairing, role                  # noqa: PLC0415
-        if role(self.cfg) != PRIMARY or pairing.load(self.cfg.state_dir) is None:
-            return _copy_result("secondary", OFF)
-        done = engine.read_back(self.sample)
-        if not done.get("started"):
-            reason = str(done.get("reason") or "")
-            if "confirmed no file" in reason:
-                return _copy_result("secondary", NOTHING, reason=reason)
-            return _copy_result("secondary", ATTENTION, reason=reason)
-        files = [{**f, "checked": "fingerprint"} for f in done.get("files", [])]
-        return _from_files("secondary", files)
 
     # The newest copy of the index, unpacked and opened.
     def _index(self) -> dict[str, Any]:

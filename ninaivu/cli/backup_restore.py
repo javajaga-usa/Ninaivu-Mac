@@ -329,11 +329,10 @@ def restore_backup(archive_path: Path, progress: Progress | None = None, *,
                    arrive: bool = False) -> bool:
     """Prepare verified state, then swap directories with rollback on failure.
 
-    *progress* hears how far the unpacking and the checking have got. With
-    *arrive* (``ninaivu restore``), a full export from another computer is
-    settled here as the console's import settles it
-    (full_export.settle_arrival): the pairing taken over, and a plan for
-    moving the Primary put in place to be proved."""
+    *progress* hears how far the unpacking and the checking have got.
+    *arrive* is ``ninaivu restore`` bringing in a full export from another
+    computer; nothing more is settled for it since the Spectrum edition has no
+    second computer to take over from."""
     if not archive_path.is_file():
         fail(f"Backup archive not found: {archive_path}")
         return False
@@ -385,7 +384,6 @@ def restore_backup(archive_path: Path, progress: Progress | None = None, *,
             fail(f"Failed to extract tar archive: {exc}")
             return False
 
-        kind = _bundle_kind(extracted_state)
         try:
             ok("All archived files and databases verified.")
             state_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -420,10 +418,6 @@ def restore_backup(archive_path: Path, progress: Progress | None = None, *,
             fail(f"Restore failed: {exc}")
             return False
 
-    if arrive and kind == backup_lib.FULL_KIND:
-        from ..storage import full_export                   # noqa: PLC0415
-        for line in full_export.settle_arrival(state_dir):
-            say(line)
     if progress is None:
         ok("Restore completed successfully! Please restart Ninaivu to load restored state.")
     else:

@@ -13,7 +13,6 @@ from ninaivu import copies
 from ninaivu.cloud import store
 from ninaivu.cloud.offsite import SCHEMA as OFFSITE_SCHEMA
 from ninaivu.copies import ledger
-from ninaivu.mugil import courier
 from ninaivu.storage import db, fingerprints, migrations
 from ninaivu.storage.mirror import SCHEMA as MIRROR_SCHEMA
 
@@ -67,14 +66,6 @@ def recorded(scanned):
     conn.execute("INSERT INTO cloud_uploads(root, rel_path, size, state) VALUES (?,?,?,?)",
                  (e["root"], e["rel_path"], e["size"], "pending"))
     conn.commit()
-    with courier.sent_record(cfg.state_dir) as sent:
-        sent.execute("INSERT INTO sent VALUES (?,?,?,?,?,?,?)",
-                     (d["root"], d["rel_path"], d["size"], d["mtime"], d["algo"], d["digest"],
-                      now - 10))
-        # The Secondary confirmed different bytes than the index has now.
-        sent.execute("INSERT INTO sent VALUES (?,?,?,?,?,?,?)",
-                     (e["root"], e["rel_path"], e["size"], e["mtime"], e["algo"], "0" * 64,
-                      now - 10))
     return SimpleNamespace(cfg=cfg, conn=conn, a=a, b=b, c=c, d=d, e=e, stale=stale,
                            files=len(assets))
 
@@ -124,15 +115,6 @@ def test_offsite_sent_somewhere_else_counts_for_nothing_here(recorded):
     assert ledger.refresh(conn, offsite_where="old place")["offsite"] == 1
 
 
-def test_an_unreadable_secondary_record_leaves_its_rows_alone(recorded, monkeypatch):
-    cfg, conn = recorded.cfg, recorded.conn
-    ledger.refresh(conn, state_dir=cfg.state_dir)
-    monkeypatch.setitem(ledger.SOURCES, "secondary", lambda c, **_: False)
-    kept = ledger.refresh(conn, state_dir=cfg.state_dir)
-    assert "secondary" not in kept
-    assert _ledger(conn)[(recorded.d["fp"], "secondary")] == "kept"
-
-
 # -- the headline ----------------------------------------------------------------
 
 def test_the_headline_counts_photographs_in_two_places(recorded):
@@ -142,8 +124,8 @@ def test_the_headline_counts_photographs_in_two_places(recorded):
         "SELECT COUNT(DISTINCT f.digest) FROM assets a JOIN content_fingerprints f "
         "ON f.asset_id = a.id WHERE a.trashed = 0").fetchone()[0]
     got = ledger.headline(conn, cfg.roots)
-    # a, b, c and d are somewhere else; b twice, still one photograph.
-    assert got == {"two_places": 4, "total": distinct, "unfingerprinted": 0}
+    # a, b and c are somewhere else; b twice, still one photograph.
+    assert got == {"two_places": 3, "total": distinct, "unfingerprinted": 0}
 
 
 def test_a_file_without_a_fingerprint_is_never_in_two_places(recorded):
@@ -152,7 +134,7 @@ def test_a_file_without_a_fingerprint_is_never_in_two_places(recorded):
     conn.execute("DELETE FROM content_fingerprints WHERE asset_id = ?", (recorded.a["id"],))
     conn.commit()
     got = ledger.headline(conn, cfg.roots)
-    assert got["unfingerprinted"] == 1 and got["two_places"] == 3
+    assert got["unfingerprinted"] == 1 and got["two_places"] == 2
 
 
 # -- the adapters ----------------------------------------------------------------
@@ -160,7 +142,7 @@ def test_a_file_without_a_fingerprint_is_never_in_two_places(recorded):
 def test_every_engine_has_an_adapter_that_keeps_the_contract(app):
     services = app.config["MV_SERVICES"]
     dests = copies.destinations(services)
-    assert [d.name for d in dests] == ["mirror", "secondary", "offsite", "drive"]
+    assert [d.name for d in dests] == ["mirror", "offsite", "drive"]
     shapes = set()
     for dest in dests:
         assert isinstance(dest, copies.Destination)
@@ -194,8 +176,6 @@ def test_what_leaves_the_house_encrypts(app):
 def test_what_each_keeps_follows_its_settings(app):
     services = app.config["MV_SERVICES"]
     by_name = {d.name: d for d in copies.destinations(services)}
-    services.cfg.mugil_family_copy = True
-    assert copies.FAMILY_VIEW in by_name["secondary"].keeps
     services.cfg.cloud_index_every_hours = 24
     assert copies.INDEX in by_name["drive"].keeps
     services.cfg.cloud_index_every_hours = 0
@@ -217,7 +197,6 @@ def test_the_restore_test_hooks(app):
     # No folder chosen: the second disk says why it cannot check.
     mirror = by_name["mirror"].restore_test()
     assert mirror["started"] is False and mirror["reason"]
-    assert by_name["secondary"].restore_test()["started"] is False
     offsite = by_name["offsite"].restore_test()
     assert offsite["started"] is False and offsite["reason"]
 
@@ -263,8 +242,7 @@ def test_the_console_reads_every_copy_and_the_headline(app, as_admin, monkeypatc
     answer = as_admin.get("/api/admin/copies")
     assert answer.status_code == 200
     data = answer.get_json()
-    assert [d["name"] for d in data["destinations"]] == ["mirror", "secondary", "offsite",
-                                                          "drive"]
+    assert [d["name"] for d in data["destinations"]] == ["mirror", "offsite", "drive"]
     mirror = data["destinations"][0]
     assert mirror["ledger"]["kept"] == 1 and mirror["kind"] == "folder"
     headline = data["headline"]
@@ -297,21 +275,6 @@ def test_the_ledger_is_filled_at_most_every_few_minutes(recorded, monkeypatch):
 def test_an_in_memory_index_has_no_state_folder():
     conn = sqlite3.connect(":memory:")
     assert ledger.state_dir_of(conn) is None
-
-
-# --- Audit A-04, carried to the Secondary's hand-over ------------------------------
-
-def test_a_family_setting_changed_alone_makes_the_secondary_hand_over_due(cfg, monkeypatch):
-    """A setting the family app obeys (the content filter) writes nothing to the
-    index; the hand-over must still go, or the Secondary keeps the old one."""
-    import time as _time
-    from ninaivu.mugil import handover
-    monkeypatch.setattr(handover, "wanted", lambda _cfg: True)
-    keeper = handover.Handover(cfg)
-    keeper._remember(at=_time.time() - handover.EVERY - 5, stamp=keeper._stamp(), error="")
-    assert keeper.due() is False                      # nothing changed
-    cfg.nsfw_filter = not cfg.nsfw_filter
-    assert keeper.due() is True
 
 
 # --- the engines write the ledger as they confirm a copy (second slice) -------------
@@ -362,7 +325,7 @@ def test_a_copy_of_other_bytes_is_not_confirmed(recorded):
                           at=1.0) == 0
     assert ledger.confirm(conn, "mirror", [(a["root"], a["rel_path"], a["size"],
                                             a["mtime"] + 5)], at=1.0) == 0
-    assert ledger.confirm(conn, "secondary", [(a["root"], a["rel_path"], a["size"], None)],
+    assert ledger.confirm(conn, "mirror", [(a["root"], a["rel_path"], a["size"], None)],
                           at=1.0, expect=[f"{a['algo']}:{'0' * 64}"]) == 0
     assert conn.execute("SELECT COUNT(*) FROM copies").fetchone()[0] == 0
 
@@ -390,17 +353,6 @@ def test_drive_writes_the_ledger_when_an_upload_is_done(recorded):
     conn, e = recorded.conn, recorded.e
     store.record_done(conn, e["root"], e["rel_path"], remote_id="r1")
     assert _ledger(conn)[(e["fp"], "drive")] == "verified"
-
-
-def test_the_secondary_confirmation_writes_the_ledger(recorded):
-    cfg, conn, a, b = recorded.cfg, recorded.conn, recorded.a, recorded.b
-    keeper = courier.Courier(cfg, lambda: conn)
-    item = lambda r, digest: {"path": r["rel_path"], "size": r["size"], "mtime": r["mtime"],  # noqa: E731
-                              "algo": r["algo"], "digest": digest}
-    keeper._record(a["root"], [item(a, a["digest"]), item(b, "0" * 64)], conn)  # noqa: SLF001
-    got = _ledger(conn)
-    assert got[(a["fp"], "secondary")] == "verified"
-    assert (b["fp"], "secondary") not in got
 
 
 @pytest.fixture()
@@ -481,41 +433,3 @@ def offsite_entries(offsite):
     key, _ = offsite._key()                                     # noqa: SLF001
     return latest(read_manifest(offsite.target(), key,
                                 Path(offsite.cfg.state_dir) / "offsite-staging"))
-
-
-# --- the Secondary's test restore, over the signed peer API -------------------------
-
-from test_mugil_two_computers import primary, run, secondary  # noqa: E402,F401  (fixtures)
-
-
-def test_the_secondary_reads_back_a_sample_and_reports_fingerprints(  # noqa: F811
-        primary, secondary, scanned):  # noqa: F811
-    mine, keeper = primary
-    _, folder = secondary
-    cfg, conn, _ = scanned
-    assert run(keeper)["complete"] is True
-    # The Secondary's acknowledgements are in the Primary's ledger.
-    assert ledger.counts(conn, "secondary")["verified"] > 0
-    done = copies.SecondaryDestination(keeper).restore_test()
-    assert done["started"] is True and done["ok"] is True and done["checked"] == 3
-    # A kept file gone bad on the Secondary is found: same size, other bytes.
-    with courier.sent_record(mine.state_dir) as record:
-        rel = record.execute("SELECT rel_path FROM sent ORDER BY rel_path").fetchone()[0]
-    bad = next(p for p in folder.rglob("*") if p.is_file() and p.as_posix().endswith(rel))
-    data = bytearray(bad.read_bytes())
-    data[-1] ^= 0xFF
-    bad.write_bytes(bytes(data))
-    first = lambda rows, n: sorted(rows, key=lambda r: r["rel_path"])[:n]  # noqa: E731
-    found = keeper.read_back(1, pick=first)
-    assert found["ok"] is False and found["files"] == [
-        {"path": rel, "ok": False, "why": "read back different"}]
-
-
-def test_the_read_back_is_signed_and_the_secondarys_alone(app, secondary):  # noqa: F811
-    assert app.test_client().post("/api/mugil/originals/read-back",
-                                  json={"items": []}).status_code in (401, 403)
-
-
-def test_one_computer_has_no_secondary_to_test(cfg, scanned):
-    keeper = courier.Courier(cfg, lambda: db.connect(cfg.db_path))
-    assert keeper.read_back()["started"] is False

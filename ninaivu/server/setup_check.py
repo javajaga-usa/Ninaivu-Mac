@@ -450,8 +450,6 @@ def places(cfg: Any) -> list[tuple[str, str, str]]:
         found.append((said("Copies of the index"), backup_dir, "advanced"))
     if getattr(cfg, "mirror_enabled", False) and getattr(cfg, "mirror_dir", ""):
         found.append((said("Second copy on another disk"), str(cfg.mirror_dir), "cloud"))
-    if getattr(cfg, "mugil_role", "single") == "secondary" and getattr(cfg, "mugil_originals_dir", ""):
-        found.append((said("Originals kept for the Primary"), str(cfg.mugil_originals_dir), "cloud"))
     seen: set[str] = set()
     unique = []
     for what, path, page in found:

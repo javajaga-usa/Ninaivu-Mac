@@ -60,8 +60,6 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "offsite_region", "offsite_bucket", "offsite_prefix", "offsite_access_key",
         "offsite_every_hours", "scrub_every_days", "scrub_repair", "backup_every_hours",
         "backup_keep", "backup_dir", "keepsake_letter", "keepsake_folder", "keepsake_made",
-        "mugil_role", "mugil_partner_url", "mugil_originals_dir", "mugil_copy_every_hours",
-        "mugil_family_copy", "mugil_free_space", "mugil_copy_mode",
     ),
     said("Remote access"): (
         "network_access", "https", "console_on_network", "console_from_internet", "tailscale_only", "tailnet_https", "remote_access", "remote_networks",
@@ -98,7 +96,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         # How this process was started. Shown, never saved: see RUNTIME_ONLY.
         "state_dir", "host", "port", "admin_host", "admin_port", "debug",
         "server_threads", "trusted_proxies", "max_upload_mb",
-        "index_file", "replica_from", "replica_primary_url", "replica_wake_mac",
+        "index_file",
     ),
 }
 
@@ -186,16 +184,6 @@ MANAGED: dict[str, str] = {
     "keepsake_letter": said("Handover"),
     "keepsake_folder": said("Handover"),
     "keepsake_made": said("Handover"),
-    # Pairing two computers trades a key between them, and the folder the
-    # originals are kept in is checked against the library (api/mugil_api.py).
-    "mugil_role": said("Mugil → Two computers"),
-    "mugil_partner_url": said("Mugil → Two computers"),
-    "mugil_originals_dir": said("Mugil → Two computers"),
-    # Letting originals go, and sending the family app's copy, are turned on
-    # and off where they are explained, and written to the activity log there.
-    "mugil_free_space": said("Mugil → Two computers"),
-    "mugil_family_copy": said("Mugil → Two computers"),
-    "mugil_copy_mode": said("Mugil → Two computers"),
 }
 
 #: Values a text setting may take, where it is one of a few.
@@ -211,8 +199,6 @@ CHOICES: dict[str, tuple[str, ...]] = {
     "offsite_kind": ("folder", "s3"),
     "strip_location": ("off", "home", "all"),
     "notify_webhook_format": ("json", "ntfy", "form"),
-    "mugil_role": ("single", "primary", "secondary"),
-    "mugil_copy_mode": ("automatic", "manual"),
 }
 
 #: Inclusive bounds for numbers (None: unbounded on that side).
@@ -248,7 +234,6 @@ RANGES: dict[str, tuple[float | None, float | None]] = {
     # are needed to open it.
     "tv_port": (1024, 65535),
     "daily_catchup_hours": (1, 24),
-    "mugil_copy_every_hours": (0, 24 * 90),
 }
 
 #: Settings that take a clock time, ``HH:MM``, or nothing.

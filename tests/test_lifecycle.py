@@ -46,14 +46,12 @@ def test_every_rule_is_whole():
 def test_the_modules_read_their_numbers_from_the_table():
     from ninaivu.archive import scanner
     from ninaivu.cloud import engine as cloud_engine, offsite, store
-    from ninaivu.mugil import courier
     from ninaivu.storage import backup, mirror
     rules = lifecycle.RULES
     assert tasks.MAX_ATTEMPTS == rules["tasks"].attempts == 2
     assert tasks.RETRY_FAILED_DAYS * lifecycle.DAY == rules["tasks"].failed_again_after
     assert mirror.RETRY_AFTER == rules["second_copy"].retry_after
     assert offsite.RETRY_AFTER == rules["offsite"].retry_after
-    assert courier.RETRY_AFTER == rules["secondary"].retry_after
     assert (backup.RETRY_FIRST, backup.RETRY_MOST) == (rules["backup_bundle"].retry_after,
                                                        rules["backup_bundle"].retry_most)
     assert store.MAX_ATTEMPTS == rules["cloud_upload"].attempts

@@ -255,7 +255,7 @@ def build_parser() -> argparse.ArgumentParser:
 #: ``python -m ninaivu <command>`` for the maintenance commands, which an
 #: installed copy has no ``tools/`` folder to run them from.
 COMMANDS = ("backup", "restore", "list-backups", "reroot", "reset-password",
-            "import-lite", "offsite-restore", "space", "fit", "mugil")
+            "import-lite", "offsite-restore", "space", "fit")
 
 
 def run_command(argv: list[str]) -> int:
@@ -275,9 +275,6 @@ def run_command(argv: list[str]) -> int:
     if command == "space":
         from .cli import space                                    # noqa: PLC0415
         return space.main(rest)
-    if command == "mugil":
-        from .cli import mugil                                    # noqa: PLC0415
-        return mugil.main(rest)
     if command == "fit":
         from .cli import fit                                      # noqa: PLC0415
         return fit.main(rest)
@@ -627,10 +624,6 @@ def _run(cfg, args) -> int:
     services = build_services(cfg)
     home = create_home_app(services)
     admin = None if args.no_admin else create_admin_app(services)
-    # A Secondary found by the Primary says how its family app is served
-    # (mugil/meeting.py): over HTTPS, the Primary has to speak HTTPS too.
-    services.mugil_beacon.https = bool(args.https)
-    services.mugil_beacon.own_ca = bool(args.https) and not bool(args.cert)
     for app in (home, admin):
         if app is not None:
             app.config["APP_VERSION"] = __version__

@@ -11,7 +11,6 @@ downloads that one odd answer from the network could end for good.
 
 from __future__ import annotations
 
-import gc
 import gzip
 import http.client
 import io
@@ -19,7 +18,6 @@ import os
 import socket
 import tarfile
 import threading
-import time
 import zlib
 from pathlib import Path
 from types import SimpleNamespace
@@ -179,36 +177,6 @@ def test_verify_state_finds_a_changed_file_and_reports_in_order(tmp_path):
 
 # -- background threads one odd answer ended -----------------------------------
 
-def test_a_garbled_answer_from_the_mini_does_not_end_the_probing(tmp_path):
-    from ninaivu.replica.front import Front
-
-    def garbled(*_args, **_kwargs):
-        raise http.client.BadStatusLine("SSH-2.0-OpenSSH")
-
-    cfg = SimpleNamespace(replica_primary_url="http://mini.local")
-    front = Front(cfg, opener=garbled, sender=lambda packet: None)
-    assert front.look() is False
-
-
-def test_the_probing_loop_outlives_anything_a_probe_raises(monkeypatch):
-    from ninaivu.replica import front as module
-
-    cfg = SimpleNamespace(replica_primary_url="http://mini.local")
-    door = module.Front(cfg, sender=lambda packet: None)
-    calls = []
-
-    def look():
-        calls.append(1)
-        if len(calls) == 1:
-            raise RuntimeError("something nobody thought of")
-        door._stop.set()
-        return True
-
-    monkeypatch.setattr(door, "look", look)
-    monkeypatch.setattr(module, "PROBE_EVERY", 0.01)
-    door._loop()
-    assert len(calls) == 2
-
 
 def test_the_archive_guardian_outlives_an_unexpected_error(tmp_path, monkeypatch):
     from ninaivu import archive
@@ -285,44 +253,6 @@ def test_a_garbled_webhook_answer_still_lets_the_email_go():
 
 
 # -- originals sent for from the Secondary -------------------------------------
-
-def test_the_lock_for_an_original_goes_once_nobody_holds_it():
-    from ninaivu.mugil import fetch
-
-    with fetch._lock_for("ab" * 32):
-        assert "ab" * 32 in fetch._locks
-    gc.collect()
-    assert "ab" * 32 not in fetch._locks
-
-
-def test_trim_leaves_a_download_still_going_on(tmp_path):
-    from ninaivu.mugil import fetch
-
-    base = fetch.folder(tmp_path)
-    old = base / "aa" / ("aa" * 32)
-    going = base / "bb" / ("bb" * 32)
-    for home in (old, going):
-        home.mkdir(parents=True)
-        (home / "photo.jpg").write_bytes(b"x" * 1000)
-        os.utime(home, (1, 1))
-    (going / f".video.mp4{fetch.PARTIAL}1234").write_bytes(b"y" * 1000)
-    os.utime(going, (0, 0))                     # the older of the two
-    freed = fetch.trim(tmp_path, most=0)
-    assert going.is_dir() and not old.exists()
-    assert freed == 1000
-
-
-def test_a_partial_left_by_a_stopped_server_does_not_keep_its_folder(tmp_path):
-    from ninaivu.mugil import fetch
-
-    home = fetch.folder(tmp_path) / "cc" / ("cc" * 32)
-    home.mkdir(parents=True)
-    stale = home / f".x.jpg{fetch.PARTIAL}beef"
-    stale.write_bytes(b"z" * 10)
-    hour_ago = time.time() - 3600
-    os.utime(stale, (hour_ago, hour_ago))
-    fetch.trim(tmp_path, most=0)
-    assert not home.exists()
 
 
 # -- restoring the index from Drive --------------------------------------------

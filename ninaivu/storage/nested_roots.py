@@ -111,16 +111,9 @@ def bring_back_first(cfg, conn: sqlite3.Connection, root: str) -> int:  # noqa: 
     it under and its place there, and a fold moves the row to the other
     folder's name and place: folded while let go, it could never be sent for
     again, and the next scan found it missing and pruned its row."""
-    if not let_go_in(conn, root):
-        return 0
-    from ..mugil import free                                 # noqa: PLC0415
-    for (rel,) in conn.execute("SELECT rel_path FROM mugil_let_go WHERE root=?",
-                               (root,)).fetchall():
-        try:
-            free.bring_back(cfg, conn, root, rel)
-        except Exception:                                    # noqa: BLE001 - counted below
-            log.warning("could not bring %s back to %s before folding it", rel, root,
-                        exc_info=True)
+    # The Spectrum edition has no Secondary to send for them from: an index
+    # that still has some (from a pair this library once had) keeps them
+    # let go, and the fold is refused for as many as there are.
     return let_go_in(conn, root)
 
 

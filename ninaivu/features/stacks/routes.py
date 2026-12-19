@@ -54,8 +54,7 @@ def _stack_of(asset_id: int) -> tuple[str, list[dict[str, Any]], dict[str, Any]]
     404 when the photograph is not one this viewer may see or is in no stack.
     """
     conn = _conn()
-    if not getattr(_cfg(), "replica_from", ""):
-        stacks.refresh(conn)
+    stacks.refresh(conn)
     found = _visible(conn, [int(asset_id)])
     if not found:
         abort(404)

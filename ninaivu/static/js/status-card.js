@@ -1,6 +1,5 @@
 /**
- * One status card for work that runs on its own: the second copy, the
- * originals on their way to the Secondary, the Secondary's update.
+ * One status card for work that runs on its own, such as the second copy.
  *
  * Each of those used to say what it was doing as one paragraph of sentences
  * joined together, so whether it was busy, done, waiting or stuck was a

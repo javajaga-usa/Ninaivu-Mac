@@ -18,7 +18,7 @@ await signInAtConsole(page);
 
 const asked = await page.evaluate(async () => (await fetch('/api/admin/backup-health')).json());
 ok('the console answers for every place',
-  Array.isArray(asked.places) && asked.places.map((p) => p.name).join() === 'library,mirror,drive,offsite,secondary',
+  Array.isArray(asked.places) && asked.places.map((p) => p.name).join() === 'library,mirror,drive,offsite',
   JSON.stringify(asked).slice(0, 300));
 ok('the totals add up', asked.reconciles === true, JSON.stringify(asked.checks));
 
@@ -31,7 +31,7 @@ async function open() {
 
 await open();
 const rows = await page.$$eval('#bh-rows tr th', (nodes) => nodes.map((n) => n.firstChild.textContent.trim()));
-ok('one row for the library and one for each copy', rows.length === 5, JSON.stringify(rows));
+ok('one row for the library and one for each copy', rows.length === 4, JSON.stringify(rows));
 ok('the library comes first, named as the originals', rows[0] === 'Library (the originals)', rows[0]);
 ok('each copy named as the household knows it',
   rows.includes('Second disk') && rows.includes('Off-site copy') && rows.includes('Google Drive'),

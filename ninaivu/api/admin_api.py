@@ -1601,18 +1601,16 @@ def remove_library():
 
     others = [root for root in cfg.roots
               if root != path and str(Path(root)) != str(Path(path))]
-    # Originals let go of to free space (two computers) are kept only on the
-    # Secondary, and the Mac sends for them by their row: removing the folder
-    # forgets those rows, and they can no longer be opened from here. A
-    # folder folded into another brings them back first instead (below).
+    # Originals let go of to free space by a two-computer pair this library
+    # once had (older Ninaivu) are not on this Mac: removing the folder
+    # forgets their rows. A folder folded into another is refused (below).
     away = sum(nested_roots.let_go_in(conn, root) for root in cfg.roots
                if root not in others and not any(nested_roots.relation(root, others)))
     if away and not request.args.get("let_go"):
         return jsonify({
-            **refusal("{count} originals in {name} are kept only on the Secondary to free "
-                      "space here. Removing the folder forgets them, and they can no longer "
-                      "be opened from this computer. To keep them here, press Bring every "
-                      "original back under Mugil, Two computers, first.",
+            **refusal("{count} originals in {name} are not on this Mac: an older two-computer "
+                      "setup kept them on the other computer. Removing the folder forgets them. "
+                      "Copy them back into the folder first to keep them.",
                       count=away, name=Path(path).name or path),
             "let_go": away,
         }), 409
@@ -1662,16 +1660,16 @@ def remove_library():
     folding = any(any(nested_roots.relation(root, others))
                   for root in cfg.roots if root not in others)
     if folding:
-        # A let-go original (two computers) cannot follow its row into the
-        # other folder: it comes back to this computer first, or nothing is
-        # folded (nested_roots.bring_back_first).
+        # A let-go original (from an older two-computer setup) cannot follow
+        # its row into the other folder, so nothing is folded while any is
+        # recorded (nested_roots.bring_back_first).
         held = sum(nested_roots.bring_back_first(cfg, conn, root) for root in cfg.roots
                    if root not in others and any(nested_roots.relation(root, others)))
         if held:
             return jsonify({
-                **refusal("{count} originals in this folder are kept only on the Secondary, "
-                          "and could not be brought back to this computer now, so nothing was "
-                          "removed. Try again when the Secondary is switched on.", count=held),
+                **refusal("{count} originals in this folder are not on this Mac: an older "
+                          "two-computer setup kept them on the other computer, so nothing was "
+                          "removed. Copy them back into the folder first.", count=held),
                 "held": held}), 409
     if losing or folding:
         from ..storage import backup                            # noqa: PLC0415

@@ -341,26 +341,6 @@ def room_to_grow(services, now: float) -> dict[str, Any]:
     return _check("room", title, OK, line, page)
 
 
-def two_computers(services, now: float) -> dict[str, Any]:
-    """The Mugil checklist (mugil/checklist.py), when there are two computers."""
-    from ..mugil import SINGLE, checklist, role                   # noqa: PLC0415
-    from ..storage import db                                      # noqa: PLC0415
-
-    title, page = said("The two computers"), "cloud"
-    cfg = services.cfg
-    if role(cfg) == SINGLE:
-        return _check("two_computers", title, OFF, said("One computer: everything stays on it."), page)
-    answer = checklist.checklist(cfg, db.connect(cfg.db_path), services, now=now)
-    statuses = [i["status"] for i in answer["items"]]
-    line = Said("{done} of {of} on the Mugil checklist are in place.", done=answer["done"], of=answer["of"])
-    if checklist.PROBLEM in statuses:
-        return _check("two_computers", title, PROBLEM, line, page,
-                      said("Open the Mugil checklist to see what stopped working."))
-    if checklist.TODO in statuses:
-        return _check("two_computers", title, ATTENTION, line, page)
-    return _check("two_computers", title, OK, line, page)
-
-
 #: A phone with a key not heard from for this long is worth a look.
 PHONE_QUIET_DAYS = 14
 
@@ -412,7 +392,7 @@ def phones(services, now: float) -> dict[str, Any]:
 
 CHECKS: list[Callable[[Any, float], dict[str, Any]]] = [
     copies, cloud_copy, restore_tests, index_in_drive, local_backups, drives, archive,
-    storage_check, room_to_grow, two_computers, phones,
+    storage_check, room_to_grow, phones,
 ]
 
 _TITLES = {
@@ -422,7 +402,6 @@ _TITLES = {
     "storage_check": said("The files read back as they were"),
     "copies": said("Every photograph in more than one place"),
     "room_to_grow": said("Room for new photographs"),
-    "two_computers": said("The two computers"),
     "phones": said("Phones back themselves up"),
 }
 

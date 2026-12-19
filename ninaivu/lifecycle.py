@@ -146,10 +146,6 @@ RULES: dict[str, RetryRule] = {
     "offsite": RetryRule(
         attempts=0, interruption_free=True, retry_after=HOUR,
         why="The same as the second copy's: soon, not a day later."),
-    # The Secondary's copy of the Primary's library (mugil/courier.py).
-    "secondary": RetryRule(
-        attempts=0, interruption_free=True, retry_after=HOUR,
-        why="The same as the second copy's."),
     # One file's upload to Google Drive (cloud/store.py, cloud/engine.py).
     "cloud_upload": RetryRule(
         attempts=5, interruption_free=True, retry_after=4.0, retry_most=300.0,

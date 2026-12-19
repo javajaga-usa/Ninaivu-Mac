@@ -322,13 +322,6 @@ def look(path: Path, state_dir: Path | str | None = None) -> dict[str, Any]:
     Everything is checked again when it is imported, before anything is
     replaced; this is so the console can say what is about to come in.
     """
-    if state_dir is not None:
-        # A Secondary keeps the originals, and its index is not the library.
-        # Bringing the Primary's index to it made it a second Primary over
-        # the disk it was keeping the originals on.
-        here = _read_json(Path(state_dir) / "config.json") or {}
-        if str(here.get("mugil_role") or "") == "secondary":
-            raise Refused(said("This computer is the Secondary: it keeps the originals for the Primary. Bring the index to the computer that is to be the Primary, or make this one a single computer first on its Two computers page."))  # noqa: E501
     archive = find_bundle(path)
     if archive.name.startswith(backup.PARTIAL_PREFIX):
         raise Refused(Said("{name} is an export that was never finished: only part of it "
@@ -564,31 +557,6 @@ class _Both(io.TextIOBase):
                 pass
 
 
-def settle_arrival(state_dir: Path | str) -> list[str]:
-    """After a full export from another computer is in place here, by the
-    console's import or by ``ninaivu restore``: when this is the Primary of a
-    pair now, take over from the computer the index came from, and put in
-    place the plan for moving the Primary that the export carried, so this
-    computer can prove nothing was lost. Returns what to tell the person."""
-    said: list[str] = []
-    from ..mugil import pairing                             # noqa: PLC0415
-    try:
-        if pairing.mark_moved(state_dir):
-            said.append("This computer is the Primary of two computers now: it takes over "
-                        "from the one the index came from when it first reaches the "
-                        "Secondary.")
-    except OSError:
-        log.exception("could not mark the pairing as moved")
-    from ..mugil import topology                            # noqa: PLC0415
-    try:
-        if topology.arrive(state_dir):
-            said.append("The plan for moving the Primary came with the index: prove "
-                        "nothing was lost on the Two computers page.")
-    except (OSError, ValueError):
-        log.exception("could not put the plan for moving the Primary in place")
-    return said
-
-
 def _library_folders(state_dir: Path | str) -> list[str]:
     """The library folders this computer's settings name, before an import
     replaces them with the other computer's."""
@@ -659,8 +627,6 @@ def apply_pending(state_dir: Path | str) -> bool | None:
         done, error = False, "The import failed part-way; Ninaivu's log says why."
     mapped: dict[str, str] = {}
     if done:
-        for line in settle_arrival(state_dir):
-            print(f"  • {line}", flush=True)
         starting.step("bringing in the index from the other computer: finding the library")
         from . import library_id                           # noqa: PLC0415
         try:

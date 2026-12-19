@@ -27,15 +27,13 @@ let shell;
 
 /* --- photographs in two places ------------------------------------------ */
 /*
- * Every copy (the second disk, the Secondary, the off-site copy, Google
- * Drive) writes down, as it confirms a copy, which photographs it keeps
+ * Every copy (the second disk, the off-site copy, Google Drive) writes down, as it confirms a copy, which photographs it keeps
  * (ninaivu/copies). This reads that record: nothing is sent or checked by
  * opening the page.
  */
 
 const COPY_NAMES = {
   mirror: i18n.key('Second disk'),
-  secondary: i18n.key('The Secondary'),
   offsite: i18n.key('Off-site copy'),
   drive: i18n.key('Google Drive'),
 };
@@ -111,7 +109,6 @@ const PLACE_NAMES = {
 
 const CONFIRMS = {
   read_back: i18n.key('Each file is read back after copying, and the whole disk is compared on a schedule.'),
-  fingerprint: i18n.key('The Secondary confirms the fingerprint of every original it holds.'),
   accepted: i18n.key('Google confirms it received each file. It does not compare the contents.'),
   size: i18n.key('Each encrypted file is asked back and is the right size. The contents are not compared.'),
 };

@@ -1222,47 +1222,8 @@ class Config:
     #: The most items one gallery request may ask for.
     max_page_size: int = 1000
 
-    # The family's read-only view on the Secondary, served from what the
-    # Primary sent (mugil/handover.py, mugil/family_view.py). Set by the
-    # family view for its own copy of the settings, never saved.
-    #: The hand-over folder the read-only view is served from. Empty: this
-    #: is not a read-only view.
-    replica_from: str = setting("", runtime=True)
-    #: The Primary's family app address, to send people to while it is awake.
-    replica_primary_url: str = setting("", runtime=True)
-    #: The Primary's network (MAC) address, to wake it with.
-    replica_wake_mac: str = setting("", runtime=True)
-    #: The index file, when it is not ``index.db`` in the state folder: the
-    #: replica serves each hand-over from a file of its own.
+    #: The index file, when it is not ``index.db`` in the state folder.
     index_file: str = setting("", runtime=True)
-
-    # Two computers (ninaivu/mugil/): one that does the work and one that
-    # keeps the originals. Nothing here applies to a single computer.
-    #: ``single`` (everything on this computer, as always), ``primary`` (this
-    #: computer runs the library and sends its originals to the Secondary) or
-    #: ``secondary`` (this computer keeps the originals it is sent).
-    mugil_role: str = "single"
-    #: On the Primary: the Secondary's console address, e.g. http://linux-pc:3000.
-    mugil_partner_url: str = ""
-    #: On the Secondary: the folder the originals are kept in, on the big disk.
-    mugil_originals_dir: str = ""
-    #: On the Primary: how often the originals are sent by themselves, in
-    #: hours (0: only when asked).
-    mugil_copy_every_hours: float = 24
-    #: On the Primary: also send the family app's read-only copy (the index,
-    #: thumbnails, faces) to the Secondary, so the family can browse there
-    #: while this computer is off (mugil/handover.py).
-    mugil_family_copy: bool = False
-    #: Not used since 4.0.1, and always off: the Primary no longer lets
-    #: originals go (mugil/free.py). Kept so that a settings file from 4.0.0
-    #: that has it still loads.
-    mugil_free_space: bool = False
-    #: On the Secondary: how the originals first arrive. ``automatic``: the
-    #: Primary sends every one of them once the two are paired. ``manual``:
-    #: the household copies the library folder onto the disk by hand, and the
-    #: Primary waits until it is said to be done and checked here, then sends
-    #: only what is missing or different (mugil/adopt.py).
-    mugil_copy_mode: str = "automatic"
 
     # ---------------------------------------------------------------------
     @property
