@@ -47,7 +47,8 @@ SWITCH = "NINAIVU_APPLE_AI"
 #: Seconds one answer may take before the helper is taken to be hung. Text
 #: and looks are a fraction of a second; a description a second or two, and
 #: longer the first time the model is loaded.
-TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0}
+TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
+            "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0, "plan": 60.0}
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
@@ -212,14 +213,17 @@ def hello() -> dict[str, Any]:
 
 
 def can(capability: str) -> bool:
-    """``"text"``, ``"looks"`` or ``"describe"``: whether this Mac does it."""
+    """Whether this Mac does *capability*: ``"text"``, ``"looks"`` and
+    ``"see"`` (Vision), ``"embed"`` (Natural Language's sentence vectors),
+    ``"picture"`` (Image I/O), ``"frame"`` (AVFoundation), ``"describe"`` and
+    ``"plan"`` (the on-device language model)."""
     facts = hello()
     if not facts.get("ok"):
         return False
-    if capability in ("text", "looks"):
+    if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
-    if capability == "describe":
-        return bool(facts.get("describe"))
+    if capability in ("describe", "plan", "embed", "picture", "frame"):
+        return bool(facts.get(capability))
     return False
 
 
@@ -274,6 +278,71 @@ def describe(path: str | Path) -> str | None:
         return None
     text = " ".join(str(answer.get("text") or "").split()).strip().strip('"')
     return text or None
+
+
+def see(path: str | Path, *, limit: int = 12,
+        floor: float = 0.1) -> list[tuple[str, float]] | None:
+    """What Vision sees in a picture: its labels, best first, each with its
+    confidence (at least *floor*); None when Vision gave no answer."""
+    answer = _ask("see", path=str(path), limit=int(limit), floor=float(floor))
+    if not answer or not answer.get("ok"):
+        return None
+    out = []
+    for row in answer.get("labels") or []:
+        try:
+            out.append((str(row["label"]), float(row["score"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def embed(texts: list[str]) -> list[list[float]] | None:
+    """A sentence vector for each of *texts* (Natural Language's English
+    model, as it comes, not yet of unit length); None without an answer."""
+    if not texts:
+        return []
+    answer = _ask("embed", texts=[str(text) for text in texts])
+    if not answer or not answer.get("ok"):
+        return None
+    vectors = answer.get("vectors")
+    if not isinstance(vectors, list) or len(vectors) != len(texts):
+        return None
+    return vectors
+
+
+def picture(path: str | Path, out: str | Path, *, edge: int) -> tuple[int, int] | None:
+    """Write a copy of the photograph at *path* to *out* as a JPEG, no smaller
+    than *edge* on its short side, keeping its metadata and leaving its
+    orientation tag to be applied by the reader. Answers the photograph's own
+    size, or None when Image I/O could not read it."""
+    answer = _ask("picture", path=str(path), out=str(out), edge=int(edge))
+    if not answer or not answer.get("ok"):
+        return None
+    try:
+        return int(answer["width"]), int(answer["height"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def frame(path: str | Path, out: str | Path, *, at: float = 1.0,
+          edge: int = 0) -> bool:
+    """Write one frame of the video at *path*, near *at* seconds, to *out* as
+    a JPEG, decoded by the Mac's media engine; at most *edge* pixels on its
+    long side (0: full size). False when AVFoundation cannot play the file."""
+    answer = _ask("frame", path=str(path), out=str(out), at=float(at), edge=int(edge))
+    return bool(answer and answer.get("ok"))
+
+
+def plan(system: str, user: str) -> dict[str, Any] | None:
+    """The on-device model's reading of a search question, in the fields
+    ``ask.question.PLAN_SCHEMA`` names; None without an answer."""
+    answer = _ask("plan", system=str(system), user=str(user))
+    if not answer or not answer.get("ok"):
+        if answer and answer.get("error"):
+            log.info("the on-device model did not read a question: %s", answer["error"])
+        return None
+    fields = answer.get("plan")
+    return fields if isinstance(fields, dict) else None
 
 
 def reset() -> None:
