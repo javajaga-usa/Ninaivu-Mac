@@ -54,7 +54,7 @@ VENV_DIR = HERE / ".venv"
 #: the step after this one, and not taken here: it needs a generated lock
 #: naming every platform's wheels, which this repository does not keep yet.
 CONSTRAINTS = HERE / "requirements" / "constraints-tested.txt"
-MIN_PYTHON = (3, 14)            # what pyproject.toml requires
+MIN_PYTHON = (3, 15)            # what pyproject.toml requires
 # No token is shipped with Ninaivu. To authenticate against huggingface.co
 # (for example when downloading an OpenCLIP model the first time), set the
 # HF_TOKEN environment variable yourself before starting the launcher.

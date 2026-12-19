@@ -9,6 +9,7 @@ whose packages are missing says which command to run.
 from __future__ import annotations
 
 import importlib.util
+import sys
 import logging
 from typing import Any
 
@@ -38,6 +39,22 @@ INSTALL_HINTS = {
 }
 
 
+#: Said instead of an install command where the package cannot be installed
+#: on this Python: there is no onnxruntime for Python 3.15 yet
+#: (microsoft/onnxruntime#33271), so the requirement files leave it out there
+#: and its models wait. They come back by themselves once one ships.
+NOT_ON_THIS_PYTHON = {
+    "onnxruntime": "Waiting for onnxruntime to support Python 3.15; nothing to install yet.",
+}
+
+
+def install_hint(package: str) -> str | None:
+    """What the AI models page says to do about a missing *package*."""
+    if sys.version_info >= (3, 15) and package in NOT_ON_THIS_PYTHON:
+        return NOT_ON_THIS_PYTHON[package]
+    return INSTALL_HINTS.get(package)
+
+
 def _packages() -> dict[str, Any]:
     info: dict[str, Any] = {}
     for name in ("onnxruntime", "tokenizers", "torch", "open_clip", "transformers", "diffusers",
@@ -61,8 +78,8 @@ def _payload() -> dict[str, Any]:
     models = []
     for model_id in model_catalog.MODELS:
         entry = model_catalog.describe(model_id)
-        entry["install_hints"] = sorted({INSTALL_HINTS[p] for p in entry["missing_packages"]
-                                         if p in INSTALL_HINTS})
+        entry["install_hints"] = sorted({hint for p in entry["missing_packages"]
+                                         if (hint := install_hint(p))})
         models.append(entry)
     cfg = current_app.config["MV_CONFIG"]
     ai_on = bool(cfg.ai_enabled) and (cfg.ai_engine or "auto").lower() in ("auto", "clip") \

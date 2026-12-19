@@ -132,7 +132,7 @@ def test_the_floor_is_the_same_everywhere():
     """One number, written in six places that cannot import each other."""
     import re
     floor = start.MIN_PYTHON
-    assert floor == (3, 14)
+    assert floor == (3, 15)
     want = f">={floor[0]}.{floor[1]}"
     for path in ("pyproject.toml", "extensions/gemini/pyproject.toml",
                  "extensions/creative-studio/pyproject.toml"):

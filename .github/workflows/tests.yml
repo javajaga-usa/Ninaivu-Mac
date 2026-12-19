@@ -60,7 +60,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: "pip"
 
       # Ruff at the version in requirements-dev.txt, which is the one the
@@ -143,7 +143,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: "pip"
       # The browserless UI checks under tests/*.mjs run through pytest wrappers
       # that skip only where Node is missing, so the job brings Node too.
@@ -200,7 +200,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: "pip"
       - name: Install dependencies
         run: |
@@ -242,7 +242,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: "pip"
       - name: Install dependencies
         run: |
@@ -294,7 +294,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: "pip"
 
       - name: Set up Node.js
@@ -367,7 +367,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           cache: "pip"
 
       - name: Does this commit change the dependencies?

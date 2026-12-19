@@ -177,3 +177,20 @@ def test_the_real_helper_reads_a_sign(monkeypatch, tmp_path):
     assert lines and "PLATFORM 4" in " ".join(text for text, _ in lines).upper()
     score = apple.looks(picture)
     assert score is not None and -1.0 <= score <= 1.0
+
+
+def test_on_python_3_15_onnxruntime_is_waited_for_not_installed(monkeypatch):
+    """No onnxruntime for 3.15 yet: the requirement files leave it out there,
+    and the AI models page says so instead of an install command that fails."""
+    from pathlib import Path
+    from ninaivu.api import ai_models_api
+    monkeypatch.setattr(ai_models_api.sys, "version_info", (3, 15, 3))
+    assert "Python 3.15" in ai_models_api.install_hint("onnxruntime")
+    assert ai_models_api.install_hint("torch") == ai_models_api.INSTALL_HINTS["torch"]
+    monkeypatch.setattr(ai_models_api.sys, "version_info", (3, 14, 8))
+    assert ai_models_api.install_hint("onnxruntime") == ai_models_api.INSTALL_HINTS["onnxruntime"]
+    root = Path(__file__).resolve().parents[1] / "requirements"
+    for name in ("requirements-ai-local.txt", "requirements-ai-segmentation.txt",
+                 "requirements-image-engine.txt", "requirements-ocr.txt"):
+        line = next(row for row in (root / name).read_text().splitlines() if row.startswith("onnxruntime>"))
+        assert "python_version < '3.15'" in line, name

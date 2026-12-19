@@ -70,7 +70,7 @@ The first screen makes the administrator; after that, add the household under
 **People**.
 [More on the Control Panel.](docs/desktop-control.md)
 
-Python 3.14 or newer. Everything AI-related is optional: the gallery, roles, albums and sharing work with the core dependencies alone, and the models download only when you turn a feature on — search by description, the largest at about 2 GB, is added from the first-day walk-through if you want it. Ninaivu is tested on two kinds of computer — a small box with no graphics processor, and a machine with a GPU, Apple silicon or plenty of memory — and works out at start which yours is.
+Python 3.15 or newer. Everything AI-related is optional: the gallery, roles, albums and sharing work with the core dependencies alone, and the models download only when you turn a feature on — search by description, the largest at about 2 GB, is added from the first-day walk-through if you want it. Ninaivu is tested on two kinds of computer — a small box with no graphics processor, and a machine with a GPU, Apple silicon or plenty of memory — and works out at start which yours is.
 
 ## What it does
 
@@ -109,7 +109,7 @@ docs/           operator and user documentation, CHANGELOG, ROADMAP, CONTRIBUTIN
 
 ## Contributing
 
-See [CONTRIBUTING.md](docs/CONTRIBUTING.md). The short version: Python 3.14+, `ruff check`, `pytest`, one focused change per pull request, and a regression test for every fix that changes behaviour.
+See [CONTRIBUTING.md](docs/CONTRIBUTING.md). The short version: Python 3.15+, `ruff check`, `pytest`, one focused change per pull request, and a regression test for every fix that changes behaviour.
 
 ## Licence
 

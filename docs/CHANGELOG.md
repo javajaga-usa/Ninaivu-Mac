@@ -16,6 +16,7 @@
 - **The main buttons sit flat.** The new finish's glow under the primary and danger buttons is gone; a thin inset highlight is all that is left. The guard that keeps buttons flat now reads `spectrum.css` too.
 - **Tests for the edition's sheet.** `tests/test_spectrum_finish.py` reads `spectrum.css` itself (scoped to the edition, the sticky bar and the pill track for narrow windows only, every animation inside no-preference, every hover move stilled under reduce, no light colours pinned into the shared tokens), and `tests/spectrum_console_ui.mjs` opens the console wide and narrow, light and dark.
 - **The JavaScript lint runs again.** `eslint.config.mjs` names the four packages to install in one command; installing them one at a time took Playwright away.
+- **Python 3.15.** The floor is 3.15 everywhere: `pyproject.toml` and the extensions, the launchers (`start.py`, `start.sh`, `Ninaivu.command`, `install-python-mac.sh`, which now installs 3.15.3 from Homebrew or python.org), the Mac build's bundled Python (python-build-standalone 3.15.3, release 20261215, with its checksum) and CI. There is no onnxruntime for Python 3.15 yet (microsoft/onnxruntime#33271), so the requirement files leave it out there and the AI models page says it is waiting instead of offering a command that fails; Core ML search through onnxruntime, the ArcFace face model and the photo studio's object removal, upscaling, face restoring and colourising come back once it ships. Text in photos and descriptions do not need it any more: Apple's AI does both.
 
 ## 6.0.0 — 18 December 2026
 
