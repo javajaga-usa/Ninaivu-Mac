@@ -2083,6 +2083,7 @@ from .embeddings import (  # noqa: E402,F401 - re-exported
 # interface, and db.<name> is where everybody reads them.
 from .db_albums import (  # noqa: E402,F401 - re-exported
     album_add,
+    best_reason,
     album_asset_ids,
     album_date,
     album_owner,

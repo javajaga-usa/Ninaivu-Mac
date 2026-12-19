@@ -2223,6 +2223,7 @@ class Scanner:
             if self._stop.is_set():
                 return self._finish("idle", "Cancelled")
 
+            self._file_apple_photos(conn)
             self._update_spotlight(conn)
             self._finish("done", "Library up to date")
         except Exception as exc:  # noqa: BLE001
@@ -2901,6 +2902,18 @@ class Scanner:
         if retried:
             log.info("reading %d files again that were never read and claim a "
                      "thumbnail they do not have", retried)
+
+    # -- Apple Photos -----------------------------------------------------------
+    def _file_apple_photos(self, conn) -> None:
+        """Albums, favourites and hidden items for what was copied from
+        Apple Photos and is now indexed (runtime/apple_photos.py)."""
+        try:
+            from ..runtime import apple_photos                  # noqa: PLC0415
+            filed = apple_photos.file_record(conn, self.cfg.state_dir)
+            if filed:
+                log.info("Apple Photos: %s items filed into albums and favourites", f"{filed:,}")
+        except Exception as exc:  # noqa: BLE001 - filing is a nicety
+            log.info("Apple Photos not filed: %s", exc)
 
     # -- Spotlight ------------------------------------------------------------
     def _update_spotlight(self, conn) -> None:

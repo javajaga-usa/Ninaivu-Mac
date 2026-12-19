@@ -3650,10 +3650,26 @@ def similar(asset_id: int):
 
 @bp.get("/api/suggest")
 def suggest():
-    """Autocomplete for the search box: tags, folders, cameras."""
+    """Autocomplete for the search box: people, places, the things Vision saw
+    (tags), folders and cameras."""
     text = request.args.get("q", "").strip().lower()
     data = db.facets(_conn(), gate=visibility.current(), limit=200)
     out: list[dict[str, Any]] = []
+    if text and not current_user().is_guest:
+        # People by name, as the viewer sees them (nobody only in photographs
+        # they may not open), and the places their photographs were taken.
+        for person in db.list_people(_conn(), gate=visibility.current()):
+            name = str(person.get("name") or "")
+            if name and text in name.lower():
+                out.append({"type": "person", "value": name, "id": int(person["id"]),
+                            "count": int(person.get("photo_count") or 0)})
+        viewer = visibility.current()
+        where, params = viewer.sql("a")
+        for row in _conn().execute(
+                f"SELECT a.city AS name, COUNT(*) AS n FROM assets a WHERE {where} "
+                "AND a.trashed=0 AND a.city IS NOT NULL AND a.city != '' AND LOWER(a.city) LIKE ? "
+                "GROUP BY a.city ORDER BY n DESC LIMIT 5", (*params, f"%{text}%")):
+            out.append({"type": "place", "value": str(row["name"]), "count": int(row["n"])})
     for kind, items, field in (
         ("tag", data["tags"], "name"),
         ("folder", data["folders"], "name"),

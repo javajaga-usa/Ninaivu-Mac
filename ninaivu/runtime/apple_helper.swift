@@ -37,6 +37,7 @@ import CoreImage
 import Foundation
 import ImageIO
 import NaturalLanguage
+import Speech
 import UniformTypeIdentifiers
 import Vision
 
@@ -93,6 +94,10 @@ struct Helper {
                 return try await faces(request)
             case "print":
                 return try featurePrint(request)
+            case "qr":
+                return try qr(request["text"] as? String ?? "", out: output(request))
+            case "listen":
+                return try await listen(url(request))
             case "lift":
                 return try lift(request, out: output(request))
             case "rectangles":
@@ -157,7 +162,7 @@ struct Helper {
 
     static func hello() -> [String: Any] {
         var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "frame": true,
-                                  "faces": true, "prints": true, "lift": true, "rectangles": true]
+                                  "faces": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true]
         out["embed"] = NLEmbedding.sentenceEmbedding(for: .english) != nil
         let languages = RecognizeTextRequest().supportedRecognitionLanguages
         out["text_languages"] = languages.map { $0.maximalIdentifier }
@@ -404,6 +409,53 @@ struct Helper {
              "confidence": Double(found.confidence)]
         }
         return ["ok": true, "rectangles": rows]
+    }
+
+    /// The words said in a recording (16 kHz mono WAV made by the server),
+    /// by Apple's on-device speech transcriber, in English, with when each
+    /// stretch was said. The model is downloaded by macOS the first time.
+    static func listen(_ url: URL) async throws -> [String: Any] {
+        let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"),
+                                            transcriptionOptions: [],
+                                            reportingOptions: [],
+                                            attributeOptions: [.audioTimeRange])
+        if let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await install.downloadAndInstall()
+        }
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+        let file = try AVAudioFile(forReading: url)
+        async let heard: [[String: Any]] = transcriber.results.reduce(into: []) { rows, result in
+            let range = result.range
+            rows.append(["start": range.start.seconds, "end": range.end.seconds,
+                         "text": String(result.text.characters)])
+        }
+        if let last = try await analyzer.analyzeSequence(from: file) {
+            try await analyzer.finalizeAndFinish(through: last)
+        } else {
+            await analyzer.cancelAndFinishNow()
+        }
+        let segments = try await heard
+        let text = segments.compactMap { $0["text"] as? String }
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .joined(separator: " ")
+        return ["ok": true, "text": text, "segments": segments]
+    }
+
+    /// *text* as a QR code (Core Image's generator), drawn large and sharp,
+    /// written as a PNG at *out*.
+    static func qr(_ text: String, out: URL) throws -> [String: Any] {
+        guard !text.isEmpty, let filter = CIFilter(name: "CIQRCodeGenerator") else {
+            throw Failure(description: "nothing to draw")
+        }
+        filter.setValue(Data(text.utf8), forKey: "inputMessage")
+        filter.setValue("M", forKey: "inputCorrectionLevel")
+        guard let code = filter.outputImage else { throw Failure(description: "no code") }
+        let scaled = code.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        guard let cg = CIContext().createCGImage(scaled, from: scaled.extent) else {
+            throw Failure(description: "the code could not be drawn")
+        }
+        try writePNG(cg, to: out)
+        return ["ok": true]
     }
 
     static func writePNG(_ picture: CGImage, to out: URL) throws {

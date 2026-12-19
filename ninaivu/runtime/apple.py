@@ -50,13 +50,20 @@ SWITCH = "NINAIVU_APPLE_AI"
 TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
             "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
             "frames": 180.0, "plan": 60.0, "faces": 120.0, "print": 60.0,
-            "lift": 120.0, "rectangles": 60.0}
+            "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0}
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
 
 _lock = threading.Lock()
 _helper: "_Helper | None" = None
+#: Further helper processes, so the scan's threads are not queued behind one
+#: another for Vision: each process answers one question at a time, and the
+#: Neural Engine and GPU have room for several. Measured on the Mac Studio.
+_extra: list["_Helper"] = []
+#: How many helper processes at most: one per four performance cores, from
+#: one to four.
+POOL = max(1, min(4, (os.cpu_count() or 4) // 4))
 _hello: dict[str, Any] | None = None
 _broken: str | None = None
 
@@ -202,6 +209,27 @@ class _Helper:
             pass
 
 
+def _free_helper() -> "_Helper":
+    """A helper process not busy with another question, starting another
+    (up to :data:`POOL`) when every one is; the first one otherwise. Called
+    with ``_lock`` held, once the first helper is running."""
+    assert _helper is not None
+    for helper in (_helper, *_extra):
+        if helper.alive() and not helper.lock.locked():
+            return helper
+    _extra[:] = [helper for helper in _extra if helper.alive()]
+    if 1 + len(_extra) < POOL:
+        path = binary()
+        if path is not None:
+            try:
+                started = _Helper(path)
+                _extra.append(started)
+                return started
+            except OSError:
+                pass
+    return _helper
+
+
 def _ask(op: str, **values: Any) -> dict[str, Any] | None:
     """One answer from the helper, or None when there is none to be had."""
     global _helper, _broken
@@ -221,7 +249,7 @@ def _ask(op: str, **values: Any) -> dict[str, Any] | None:
                 log.warning("could not start the Apple AI helper: %s", exc)
                 _broken = str(exc)
                 return None
-        helper = _helper
+        helper = _free_helper()
     try:
         answer = helper.ask({"op": op, **values}, TIMEOUTS.get(op, 60.0))
     except (TimeoutError, EOFError, OSError, ValueError) as exc:
@@ -230,6 +258,8 @@ def _ask(op: str, **values: Any) -> dict[str, Any] | None:
         with _lock:
             if _helper is helper:
                 _helper = None
+            elif helper in _extra:
+                _extra.remove(helper)
         return None
     return answer if isinstance(answer, dict) else None
 
@@ -254,7 +284,7 @@ def can(capability: str) -> bool:
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
     if capability in ("describe", "plan", "embed", "picture", "frame",
-                      "faces", "prints", "lift", "rectangles"):
+                      "faces", "prints", "lift", "rectangles", "listen", "qr"):
         return bool(facts.get(capability))
     return False
 
@@ -487,10 +517,30 @@ def rectangles(png: bytes) -> list[list[tuple[float, float]]] | None:
     return out
 
 
+def listen(path: str | Path) -> dict[str, Any] | None:
+    """What was said in the WAV at *path*, by Apple's on-device speech
+    transcriber: ``{"text", "segments": [{"start", "end", "text"}]}``. None
+    when it gave no answer."""
+    answer = _ask("listen", path=str(path))
+    if not answer or not answer.get("ok"):
+        return None
+    return {"text": str(answer.get("text") or ""),
+            "segments": [dict(s) for s in answer.get("segments") or [] if isinstance(s, dict)]}
+
+
+def qr(text: str, out: str | Path) -> bool:
+    """*text* as a QR code, written as a PNG at *out*."""
+    answer = _ask("qr", text=str(text), out=str(out))
+    return bool(answer and answer.get("ok"))
+
+
 def reset() -> None:
     """Forget the helper and what it said (tests, and a changed setting)."""
     global _helper, _hello, _broken
     with _lock:
         if _helper is not None:
             _helper.close()
+        for helper in _extra:
+            helper.close()
+        _extra.clear()
         _helper, _hello, _broken = None, None, None
