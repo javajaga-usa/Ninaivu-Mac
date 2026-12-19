@@ -53,9 +53,17 @@ The jobs instead use this repository's own composite action,
   Python is externally managed, but a venv is exempt from that marker) and puts
   it first on the PATH, so the job's bare `python`, `pip` and test tools all
   resolve to it.
-- When nothing on the machine is new enough — GitHub's hosted runners, where
-  the download does work — the action falls back to `actions/setup-python`,
-  exactly as the jobs used to do it themselves.
+- It sets a `machine` output: true when the machine's own Python is now first
+  on the PATH, false when nothing on the machine is new enough.
+
+Each job that needs Python then has, beside the action, the fallback as its own
+step: `actions/setup-python`, pinned as every action here is, running only when
+the action's `machine` output is false — which is the case on GitHub's hosted
+runners, where the download does work. The fallback is a step of the workflow
+rather than of the action because the runner resolves a reference kept inside a
+local action through a different path than the workflow's own, and that path
+could not find the pinned setup-python on the runner at home (19 Dec 2026);
+the workflow's own reference to the same pin has resolved every run.
 
 The machine's default `python3` is Homebrew's; a `brew upgrade python` that
 moves it across the minimum would simply move the checks to the next interpreter

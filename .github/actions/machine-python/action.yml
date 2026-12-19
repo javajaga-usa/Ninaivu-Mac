@@ -5,34 +5,36 @@ description: >
   a self-hosted macOS runner: it hardcodes AGENT_TOOLSDIRECTORY to
   /Users/runner/hostedtoolcache on macOS, and its installer then needs root to
   create that directory and run installer -pkg — which a runner at home does
-  not grant. So this action takes the machine's own python3 when it is new
-  enough (>= min-python), puts it in a virtual environment of the job's own,
-  and leaves pip's download cache under the runner user's home to make repeat
-  runs fast. When the machine has nothing new enough — GitHub's hosted runners,
-  where the download does work — it hands the job to actions/setup-python as
-  before. See docs/development/self-hosted-runners.md.
+  not grant. This action takes the machine's own python3 when it is new enough
+  (>= min-python), puts it in a virtual environment of the job's own, and leaves
+  it first on the PATH; pip's download cache under the runner user's home is
+  what makes repeat runs fast. When nothing on the machine is new enough it sets
+  its "machine" output to false, and the job's next step provides the Python:
+  every workflow spells actions/setup-python out itself, as a step of the
+  workflow rather than of this action. A reference kept inside a local action is
+  resolved by the runner through a path that failed to find the pinned
+  setup-python on the runner at home (19 Dec 2026); a workflow's own reference
+  to the same pin has resolved every run, so the fallback lives there. See
+  docs/development/self-hosted-runners.md.
 
 inputs:
   min-python:
     description: >
-      The smallest Python the job may use, "3.14" form. A machine's own
-      interpreter is used when it is at least this new; this is also the version
-      asked of actions/setup-python on the fallback path.
+      The smallest Python the job may use, "3.14" form. The machine's own
+      interpreter is used when it is at least this new.
     required: false
     default: "3.14"
-  cache:
-    description: >
-      Passed to actions/setup-python on the fallback path only ("pip", or empty
-      for none). It makes no difference on the machine path: pip's own download
-      cache under the runner user's home is what makes repeat runs fast there.
-    required: false
-    default: "pip"
+
+outputs:
+  machine:
+    description: "'true' when the machine's own Python is now first on the job's PATH"
+    value: ${{ steps.find.outputs.machine }}
 
 runs:
   using: composite
   steps:
-    - name: Use the machine's own Python when it is new enough
-      id: machine
+    - name: Find the machine's own Python
+      id: find
       shell: bash
       env:
         MIN_PYTHON: ${{ inputs.min-python }}
@@ -74,12 +76,5 @@ runs:
           echo "Using the machine's own Python: $("$chosen" -V 2>&1), in a venv at $venv"
         else
           echo "machine=false" >> "$GITHUB_OUTPUT"
-          echo "No interpreter on this machine is >= $min; actions/setup-python will provide it."
+          echo "No interpreter on this machine is >= $min; the job's setup-python step will provide it."
         fi
-
-    - name: Let actions/setup-python provide it
-      if: steps.machine.outputs.machine != 'true'
-      uses: actions/setup-python@6d3fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-      with:
-        python-version: ${{ inputs.min-python }}
-        cache: ${{ inputs.cache }}
