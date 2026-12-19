@@ -45,16 +45,19 @@ for setup-python failed at that one step.
 The jobs instead use this repository's own composite action,
 [`.github/actions/machine-python`](../../.github/actions/machine-python/action.yml):
 
-- It looks for a `python3` on the machine that is at least the action's
-  `min-python` input (default `3.14`, which is what every `pyproject.toml`
-  here requires), preferring the machine's default `python3` — the one the app
-  itself runs on.
+- It looks for the machine's interpreter of the version the project asks
+  for — the action's `python-version` input, `3.14` by default: the version
+  every `pyproject.toml` here requires, the version the constraints are
+  resolved against, and the newest one a dependency of the project
+  (onnxruntime, for the segmentation and OCR sets) publishes a build for.
+  An interpreter newer than that is not a substitute for it: the pinned
+  dependency set does not install on one yet.
 - It puts that interpreter in a virtual environment of the job's own (Homebrew's
   Python is externally managed, but a venv is exempt from that marker) and puts
   it first on the PATH, so the job's bare `python`, `pip` and test tools all
   resolve to it.
 - It sets a `machine` output: true when the machine's own Python is now first
-  on the PATH, false when nothing on the machine is new enough.
+  on the PATH, false when the machine has none of the requested version.
 
 Each job that needs Python then has, beside the action, the fallback as its own
 step: `actions/setup-python`, pinned as every action here is, running only when
@@ -65,9 +68,11 @@ local action through a different path than the workflow's own, and that path
 could not find the pinned setup-python on the runner at home (19 Dec 2026);
 the workflow's own reference to the same pin has resolved every run.
 
-The machine's default `python3` is Homebrew's; a `brew upgrade python` that
-moves it across the minimum would simply move the checks to the next interpreter
-that satisfies it, and if none does, to the fallback.
+The machine's default `python3` is Homebrew's 3.15; the checks use the
+machine's `python3.14` (3.14.10) instead, because that is the version the
+project asks for and the version its pinned dependencies install on. When the
+project asks for a newer version — its `pyproject.toml`s and these workflows
+moving together — the action follows.
 
 ## Managing them
 

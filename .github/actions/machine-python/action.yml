@@ -1,27 +1,32 @@
 name: Machine Python
 description: >
-  Put a Python new enough for this repository on the job's PATH, preferring the
-  one already installed on the machine. actions/setup-python cannot do that on
-  a self-hosted macOS runner: it hardcodes AGENT_TOOLSDIRECTORY to
-  /Users/runner/hostedtoolcache on macOS, and its installer then needs root to
-  create that directory and run installer -pkg — which a runner at home does
-  not grant. This action takes the machine's own python3 when it is new enough
-  (>= min-python), puts it in a virtual environment of the job's own, and leaves
-  it first on the PATH; pip's download cache under the runner user's home is
-  what makes repeat runs fast. When nothing on the machine is new enough it sets
-  its "machine" output to false, and the job's next step provides the Python:
+  Put the Python this project asks for on the job's PATH, taken from the
+  machine when it has that very version. actions/setup-python cannot do that
+  on a self-hosted macOS runner: it hardcodes AGENT_TOOLSDIRECTORY to
+  /Users/runner/hostedtoolcache on macOS, and its installer then needs root
+  to create that directory and run installer -pkg — which a runner at home
+  does not grant. This action therefore takes the machine's own interpreter
+  for the requested version, puts it in a virtual environment of the job's
+  own, and leaves it first on the PATH; pip's download cache under the
+  runner user's home is what makes repeat runs fast. The requested version is
+  asked for by the whole of this repository — every pyproject.toml requires
+  it, the constraints are resolved against it, and a dependency of the project
+  (onnxruntime) publishes no newer build than it — so an interpreter newer
+  than the requested one is not a substitute for it, however willing. When
+  the machine has nothing of the requested version the action sets its
+  "machine" output to false, and the job's next step provides the Python:
   every workflow spells actions/setup-python out itself, as a step of the
-  workflow rather than of this action. A reference kept inside a local action is
-  resolved by the runner through a path that failed to find the pinned
-  setup-python on the runner at home (19 Dec 2026); a workflow's own reference
-  to the same pin has resolved every run, so the fallback lives there. See
+  workflow rather than of this action. A reference kept inside a local action
+  is resolved by the runner through a path that failed to find the pinned
+  setup-python on the runner at home (19 Dec 2026); a workflow's own
+  reference to the same pin has resolved every run. See
   docs/development/self-hosted-runners.md.
 
 inputs:
-  min-python:
+  python-version:
     description: >
-      The smallest Python the job may use, "3.14" form. The machine's own
-      interpreter is used when it is at least this new.
+      The Python version the project asks for, "3.14" form: the machine's
+      interpreter of that very version is used when it has one.
     required: false
     default: "3.14"
 
@@ -37,22 +42,25 @@ runs:
       id: find
       shell: bash
       env:
-        MIN_PYTHON: ${{ inputs.min-python }}
+        PYTHON_VERSION: ${{ inputs.python-version }}
       run: |
         set -u
-        min="$MIN_PYTHON"
+        want="$PYTHON_VERSION"
         venv="$RUNNER_TEMP/machine-python-venv"
         chosen=""
 
-        # The interpreters to consider, most preferred first: the machine's
-        # default python3 — the one the app itself runs on — then the
-        # versioned Homebrew ones, then anything else on the PATH.
+        # The interpreters to consider: the machine's default python3 first,
+        # then the versioned Homebrew ones, then anything else on the PATH.
+        # The version check below picks the one of the requested version,
+        # whichever of them that is.
         for cand in python3 python3.15 python3.14 /opt/homebrew/bin/python3 \
                     /usr/local/bin/python3 /usr/bin/python3; do
           command -v "$cand" >/dev/null 2>&1 || continue
-          # New enough? (requires-python is >= min-python everywhere here.)
-          if ! MIN="$min" "$cand" -c \
-               'import os,sys; w=tuple(int(x) for x in os.environ["MIN"].split(".")[:2]); sys.exit(0 if sys.version_info[:2] >= w else 1)' \
+          # The version the project asks for, and no other: the pinned
+          # dependency set is resolved against it (onnxruntime publishes no
+          # build for a newer one yet).
+          if ! WANT="$want" "$cand" -c \
+               'import os,sys; w=tuple(int(x) for x in os.environ["WANT"].split(".")[:2]); sys.exit(0 if sys.version_info[:2] == w else 1)' \
                >/dev/null 2>&1; then
             continue
           fi
@@ -67,7 +75,7 @@ runs:
             chosen="$cand"
             break
           fi
-          # It looked new enough but could not make a venv; try the next.
+          # It was the right version but could not make a venv; try the next.
         done
 
         if [ -n "$chosen" ]; then
@@ -76,5 +84,5 @@ runs:
           echo "Using the machine's own Python: $("$chosen" -V 2>&1), in a venv at $venv"
         else
           echo "machine=false" >> "$GITHUB_OUTPUT"
-          echo "No interpreter on this machine is >= $min; the job's setup-python step will provide it."
+          echo "No interpreter on this machine is $want; the job's setup-python step will provide it."
         fi
