@@ -278,3 +278,12 @@ def test_offline_mode_reaches_the_library_that_already_read_its_environment(monk
     monkeypatch.delenv("HF_HUB_OFFLINE", raising=False)
     ai.go_offline()
     assert constants.HF_HUB_OFFLINE is True and constants.HF_HUB_DISABLE_TELEMETRY is True
+
+
+def test_an_address_in_NINAIVU_HOME_is_not_taken_for_a_folder(monkeypatch):
+    """The browser suites set NINAIVU_HOME to the family app's address. A
+    server started from that shell made http:/127.0.0.1:5199/.ninaivu-control
+    in the folder it was started from."""
+    from ninaivu.desktop import control
+    monkeypatch.setenv("NINAIVU_HOME", "http://127.0.0.1:5199")
+    assert control.ninaivu_root() == Path(control.__file__).resolve().parents[2]

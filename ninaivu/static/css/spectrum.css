@@ -13,10 +13,10 @@
    - no pure white in the dark look (tests/test_dark_theme.py).
 
    The spectrum itself is six Apple system hues — pink, orange, yellow, green,
-   blue, purple — used sparingly: the wordmark, the line under the top bar, the
-   primary button, the boot bar, the selected tile's glow, the scrollbar, the
-   text selection. Sparingly is the point; a rainbow everywhere is a rainbow
-   nowhere.
+   blue, purple. The full band is reserved for the few moments a household
+   actually notices: the wordmark, the line under the top bar, the boot bar,
+   the signature. Everything else takes its colour from the two accent hues —
+   blue into purple — so the edition reads as one instrument, not a rainbow.
    ========================================================================== */
 
 html[data-edition="spectrum"] {
@@ -54,6 +54,34 @@ html[data-edition="spectrum"] {
     color-mix(in srgb, var(--spec-green) 45%, transparent),
     color-mix(in srgb, var(--spec-yellow) 40%, transparent),
     color-mix(in srgb, var(--spec-pink) 55%, transparent));
+
+  /* The edition's own two hues, mixed: the gradient the primary button, the
+     active navigation and the focused control wear. Three stops — blue into
+     violet with the faintest breath of pink at the far end — so a button
+     reads as light falling across it, not as a flat fill. */
+  --spec-face: linear-gradient(115deg,
+    var(--accent) 0%,
+    color-mix(in srgb, var(--accent) 45%, var(--accent-2)) 52%,
+    var(--accent-2) 100%);
+
+  /* The glow a lifted, coloured element casts: blue underneath, purple
+     beyond, both mixed far into transparency so the page colour shows
+     through. Used by the primary button, the selected tile and the boot. */
+  --spec-glow: 0 2px 10px -2px color-mix(in srgb, var(--spec-blue) 40%, transparent),
+               0 8px 28px -8px color-mix(in srgb, var(--spec-purple) 38%, transparent);
+  --spec-glow-lift: 0 4px 14px -2px color-mix(in srgb, var(--spec-blue) 50%, transparent),
+                    0 14px 40px -10px color-mix(in srgb, var(--spec-purple) 46%, transparent);
+
+  /* Glass: the system panel material. One place decides how translucent a
+     surface is, so the sidebar, the menus and the dialogs agree. */
+  --spec-glass: color-mix(in srgb, var(--bg-elev) 72%, transparent);
+  --spec-glass-blur: blur(28px) saturate(1.7);
+
+  /* Motion: the edition's own press and settle. A spring with a little
+     overshoot for things that pop into place; a short, firm ease for
+     things that answer the pointer. */
+  --spec-spring: cubic-bezier(.25, 1.15, .35, 1);
+  --spec-press: cubic-bezier(.3, .9, .4, 1);
 
   /* The accent itself moves to the edition's blue and purple, and the focus
      ring becomes the two-hue glow the system uses around a focused control. */
@@ -108,6 +136,7 @@ html[data-edition="spectrum"] {
     --accent-fg:    #ffffff;
     --accent-weak:  color-mix(in srgb, #409cff 15%, transparent);
     --glass:        color-mix(in srgb, #12141b 78%, transparent);
+    --spec-glass:   color-mix(in srgb, #12141b 66%, transparent);
     color-scheme: dark;
   }
 }
@@ -128,17 +157,23 @@ html[data-edition="spectrum"][data-theme="dark"] {
   --accent-fg:    #ffffff;
   --accent-weak:  color-mix(in srgb, #409cff 15%, transparent);
   --glass:        color-mix(in srgb, #12141b 78%, transparent);
+  --spec-glass:   color-mix(in srgb, #12141b 66%, transparent);
   color-scheme: dark;
 }
 
-/* The aurora behind everything: four soft hues in the corners of the page,
-   fixed so they do not move with the grid. On the gallery this is what the
-   glass sidebar and the floating cards take their colour from. */
+/* ---- the atmosphere ----------------------------------------------------
+   The aurora behind everything: soft hues in the corners of the page, fixed
+   so they do not move with the grid. On the gallery this is what the glass
+   sidebar and the floating cards take their colour from. Five washes rather
+   than three: purple high on the right, blue low on the left, pink low on
+   the right, a breath of green high on the left so the two top corners are
+   not one note, and the page's own colour underneath it all. */
 html[data-edition="spectrum"] body {
   background:
     radial-gradient(52rem 30rem at 108% -6%, color-mix(in srgb, var(--spec-purple) 9%, transparent), transparent 62%),
     radial-gradient(46rem 28rem at -8% 108%, color-mix(in srgb, var(--spec-blue) 9%, transparent), transparent 62%),
     radial-gradient(38rem 24rem at 112% 108%, color-mix(in srgb, var(--spec-pink) 6%, transparent), transparent 60%),
+    radial-gradient(34rem 22rem at -6% -8%, color-mix(in srgb, var(--spec-green) 4%, transparent), transparent 58%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -146,7 +181,8 @@ html[data-edition="spectrum"] body {
 /* ---- the wordmark ----------------------------------------------------
    The name of the library wears the spectrum, slowly drifting. Tamil letters
    are never letter-spaced (premium.css); the gradient does not space them
-   either, it only colours them. */
+   either, it only colours them. The mark beside it takes the same hues as a
+   glow, so the two read as one crest. */
 html[data-edition="spectrum"] .brand > span {
   background: var(--spectrum);
   background-size: 300% 100%;
@@ -154,6 +190,9 @@ html[data-edition="spectrum"] .brand > span {
   background-clip: text;
   color: transparent;
   font-weight: 700;
+}
+html[data-edition="spectrum"] .brand-mark {
+  filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--spec-purple) 30%, transparent));
 }
 @media (prefers-reduced-motion: no-preference) {
   html[data-edition="spectrum"] .brand > span { animation: spectrum-drift 14s linear infinite; }
@@ -165,7 +204,9 @@ html[data-edition="spectrum"] .brand > span {
 
 /* ---- the line under the top bar ----------------------------------------
    The bar itself stays solid (the test above); this is a 2px decoration laid
-   along its bottom edge, the way a highlight runs along the lip of a window. */
+   along its bottom edge, the way a highlight runs along the lip of a window.
+   The bar also gains a soft shadow beneath it, so on the scrolled gallery it
+   floats a breath above the photographs instead of butting against them. */
 html[data-edition="spectrum"] .topbar::after,
 html[data-edition="spectrum"] .admin-bar::after {
   content: "";
@@ -177,52 +218,240 @@ html[data-edition="spectrum"] .admin-bar::after {
   opacity: .8;
   pointer-events: none;
 }
+html[data-edition="spectrum"] .topbar {
+  box-shadow: 0 6px 24px -18px color-mix(in srgb, var(--spec-purple) 55%, transparent);
+}
 @media (prefers-reduced-motion: no-preference) {
   html[data-edition="spectrum"] .topbar::after,
   html[data-edition="spectrum"] .admin-bar::after { animation: spectrum-drift 10s linear infinite; }
 }
-/* The admin bar sticks as the page scrolls; give it a stacking place. */
-html[data-edition="spectrum"] .admin-bar { position: sticky; }
+/* Where the console's bar is a bar across the top (under 1100 px), it sticks
+   as the page scrolls. From 1100 px up it is the fixed sidebar admin.css
+   places; made sticky there it went back into the page's flow and pushed
+   every panel below the length of the navigation, so the console opened on
+   an empty screen. */
+@media (max-width: 1099px) {
+  html[data-edition="spectrum"] .admin-bar { position: sticky; }
+}
 
 /* ---- the sidebar: real glass -------------------------------------------
    On a Mac Studio there is room and a GPU to spare; the sidebar becomes the
    translucent panel the system draws, with the aurora showing through it.
    It is a look, not a layout: the width and the geometry are untouched. */
 html[data-edition="spectrum"] .sidebar {
-  background: color-mix(in srgb, var(--bg-elev) 72%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(1.7);
-  backdrop-filter: blur(28px) saturate(1.7);
+  background: var(--spec-glass);
+  -webkit-backdrop-filter: var(--spec-glass-blur);
+  backdrop-filter: var(--spec-glass-blur);
   border-right-color: color-mix(in srgb, var(--text) 8%, transparent);
 }
 @supports not (backdrop-filter: blur(1px)) {
   html[data-edition="spectrum"] .sidebar { background: var(--bg-elev); }
 }
 
-/* ---- the primary button ------------------------------------------------
-   The one place a full-strength spectrum belongs: the action the page wants
-   taken. White on the band, and it drifts under the pointer. */
-html[data-edition="spectrum"] .btn.primary:not(.danger) {
+/* The navigation rows become the pills the system draws around a chosen
+   place: a wash of the accent under the pointer, and a chosen row keeps a
+   gradient wash of its own with a hairline of light down its left edge. The
+   indicator is an inset shadow, so no row changes size or position. */
+html[data-edition="spectrum"] .side-item {
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+              box-shadow var(--dur-2) var(--ease);
+}
+html[data-edition="spectrum"] .side-item:hover {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+html[data-edition="spectrum"] .side-item.active {
+  background:
+    linear-gradient(90deg, var(--accent-weak), transparent 78%);
+  box-shadow: inset 2.5px 0 0 0 color-mix(in srgb, var(--accent) 75%, transparent);
+  color: var(--text);
+}
+/* The group titles sit quieter than the rows below them: the edition's type
+   does the shouting with weight and colour, never with letter-spacing
+   (the labels are translated, and Tamil is never spaced). */
+html[data-edition="spectrum"] .side-title {
+  font-weight: 650;
+  color: var(--text-3);
+}
+/* A face in the People list wears a thin ring of the accent while the row
+   under it is chosen, the same language as the navigation. */
+html[data-edition="spectrum"] .person.active .avatar,
+html[data-edition="spectrum"] .side-item.active .avatar {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* ---- the search field --------------------------------------------------
+   The pill at the top of the page is the first thing the hand reaches for.
+   Under the pointer its hairline warms toward the accent; focused, it takes
+   the two-hue ring and a breath of light inside the well, so the field reads
+   as lit rather than as outlined. */
+html[data-edition="spectrum"] .searchbar input {
+  transition: border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease),
+              box-shadow var(--dur-2) var(--ease);
+}
+html[data-edition="spectrum"] .searchbar input:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+}
+html[data-edition="spectrum"] .searchbar input:focus {
+  border-color: color-mix(in srgb, var(--spec-blue) 55%, transparent);
+  box-shadow: var(--ring), inset 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent);
+}
+/* The AI badge in the field is the one small place the full band belongs:
+   the mode the edition exists for, wearing the edition's own colours. */
+html[data-edition="spectrum"] .search-badge {
   background: var(--spectrum);
   background-size: 300% 100%;
-  background-position: 0% 50%;
-  color: #ffffff;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
+/* The suggestions list is a floating menu: the scale's 16 px corners, the
+   page's glass, and rows that answer the pointer with the accent's wash. */
+html[data-edition="spectrum"] .suggestions {
+  background: var(--spec-glass);
+  -webkit-backdrop-filter: var(--spec-glass-blur);
+  backdrop-filter: var(--spec-glass-blur);
+  border-color: color-mix(in srgb, var(--text) 10%, transparent);
+  box-shadow: var(--shadow-lg), 0 0 0 .5px color-mix(in srgb, var(--spec-purple) 18%, transparent);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  html[data-edition="spectrum"] .suggestions { background: var(--surface); }
+}
+html[data-edition="spectrum"] .suggestions li[aria-selected="true"],
+html[data-edition="spectrum"] .suggestions li:hover {
+  background: linear-gradient(90deg, var(--accent-weak), transparent 85%);
+}
+
+/* ---- the primary button ------------------------------------------------
+   The one place a full-strength gradient belongs: the action the page wants
+   taken. The edition's two hues in one button — blue into purple — with a
+   highlight along the top lip, the way a system button catches the light.
+   Hover lifts it a breath and deepens its glow; press puts it back down. */
+html[data-edition="spectrum"] .btn.primary:not(.danger) {
+  background: var(--spec-face);
+  background-size: 100% 100%;
+  color: var(--accent-fg);
   border-color: transparent;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .22);
-  box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--spec-blue) 45%, transparent),
-              0 6px 22px -6px color-mix(in srgb, var(--spec-purple) 40%, transparent);
-  transition: background-position .45s var(--ease), transform var(--dur-1) var(--ease),
+  box-shadow: var(--spec-glow), inset 0 1px 0 rgba(255, 255, 255, .25);
+  transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--spec-press),
               box-shadow var(--dur-2) var(--ease), filter var(--dur-2) var(--ease);
 }
-html[data-edition="spectrum"] .btn.primary:not(.danger):hover {
-  background-position: 100% 50%;
-  filter: brightness(1.06) saturate(1.1);
+html[data-edition="spectrum"] .btn.primary:not(.danger):hover:not(:disabled) {
+  filter: brightness(1.07) saturate(1.08);
+  box-shadow: var(--spec-glow-lift), inset 0 1px 0 rgba(255, 255, 255, .25);
 }
-html[data-edition="spectrum"] .btn.primary:not(.danger):active { transform: scale(.98); }
+html[data-edition="spectrum"] .btn.primary:not(.danger):active:not(:disabled) {
+  transform: translateY(1px) scale(.99);
+  box-shadow: var(--spec-glow), inset 0 1px 2px rgba(0, 0, 0, .2);
+}
+/* The danger button keeps its red identity but joins the same family: the
+   edition's pink is the system's red's neighbour, and the press behaves the
+   same way every button on the page behaves. */
+html[data-edition="spectrum"] .btn.danger {
+  transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
+              box-shadow var(--dur-2) var(--ease), transform var(--dur-1) var(--spec-press);
+}
+html[data-edition="spectrum"] .btn.danger:hover:not(:disabled) {
+  box-shadow: 0 4px 18px -6px color-mix(in srgb, var(--spec-pink) 45%, transparent);
+}
+html[data-edition="spectrum"] .btn.danger:active:not(:disabled) { transform: translateY(1px) scale(.99); }
+/* The round icon buttons: a wash under the pointer, the accent's own tint
+   when the button is on, and the same press as everything else. */
+html[data-edition="spectrum"] .icon-btn {
+  transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+              transform var(--dur-1) var(--spec-press);
+}
+html[data-edition="spectrum"] .icon-btn:active:not(:disabled) { transform: scale(.92); }
+html[data-edition="spectrum"] .icon-btn.on {
+  color: var(--accent);
+  background: var(--accent-weak);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+}
 
-/* ---- the selected tile --------------------------------------------------
+/* ---- the chips and the segmented controls ---------------------------------
+   A chosen chip takes the accent's wash; the console's tab rows are the
+   segmented control macOS draws around a selection: a sunken track, the
+   chosen chip raised out of it. */
+html[data-edition="spectrum"] .chip.active {
+  background: linear-gradient(115deg, var(--accent-weak), color-mix(in srgb, var(--accent-2) 10%, transparent));
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  color: var(--text);
+}
+/* The segmented control is for the two rows of tabs a narrow window shows.
+   From 1100 px up the tabs are the console's sidebar, one row per page, and
+   a pill-shaped sunken track around a column 900 px tall drew an arch; there
+   the rows take the same wash and hairline as the family app's navigation. */
+@media (max-width: 1099px) {
+  html[data-edition="spectrum"] .admin-groups,
+  html[data-edition="spectrum"] .admin-tabs {
+    background: var(--bg-sunken);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-pill);
+    padding: 3px;
+    gap: 2px;
+  }
+  html[data-edition="spectrum"] .admin-groups button,
+  html[data-edition="spectrum"] .admin-tabs button {
+    background: transparent;
+    border: 0;
+    border-radius: var(--r-pill);
+    transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+                box-shadow var(--dur-2) var(--ease);
+  }
+  html[data-edition="spectrum"] .admin-groups button:hover,
+  html[data-edition="spectrum"] .admin-tabs button:hover {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: var(--text);
+  }
+  html[data-edition="spectrum"] .admin-groups button.active,
+  html[data-edition="spectrum"] .admin-tabs button.active {
+    background: var(--surface);
+    color: var(--accent);
+    box-shadow: var(--shadow-sm), 0 0 0 .5px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+@media (min-width: 1100px) {
+  html[data-edition="spectrum"] .admin-tabs button {
+    transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
+                box-shadow var(--dur-2) var(--ease);
+  }
+  html[data-edition="spectrum"] .admin-tabs button:hover {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  html[data-edition="spectrum"] .admin-tabs button.active {
+    background: linear-gradient(90deg, var(--accent-weak), transparent 78%);
+    box-shadow: inset 2.5px 0 0 0 color-mix(in srgb, var(--accent) 75%, transparent);
+  }
+}
+
+/* ---- the fields ----------------------------------------------------------
+   Every text field, select and textarea on either page focuses with the same
+   two-hue ring, and hovers with the same warming hairline, so the console and
+   the family app agree on what "ready for your words" looks like. The native
+   controls — checkboxes, radios, sliders — take the accent through
+   accent-color, which the tokens above already move to the edition's blue. */
+html[data-edition="spectrum"] .input:hover,
+html[data-edition="spectrum"] .modal-card select:hover,
+html[data-edition="spectrum"] .modal-card textarea:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+html[data-edition="spectrum"] .input:focus,
+html[data-edition="spectrum"] .input:focus-visible,
+html[data-edition="spectrum"] .modal-card input:focus-visible,
+html[data-edition="spectrum"] .modal-card select:focus-visible,
+html[data-edition="spectrum"] .modal-card textarea:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--spec-blue) 55%, transparent);
+  box-shadow: var(--ring);
+}
+
+/* ---- the grid tiles --------------------------------------------------------
    A cell the pointer is on lifts and takes a thin spectrum ring; a cell that
-   is chosen keeps the ring. The ring is a shadow, so the grid's geometry —
-   the gaps, the columns, the virtual scroll — is not touched. */
+   is chosen keeps the ring and gains a second, softer one beyond it, so a
+   selection reads at a glance across a wall of photographs. The ring is a
+   shadow, so the grid's geometry — the gaps, the columns, the virtual scroll —
+   is not touched. */
 html[data-edition="spectrum"] .cell:hover {
   box-shadow: var(--tile-lift),
               0 0 0 1.5px color-mix(in srgb, var(--spec-blue) 45%, transparent),
@@ -232,12 +461,98 @@ html[data-edition="spectrum"] .cell.picked,
 html[data-edition="spectrum"] .cell.selected,
 html[data-edition="spectrum"] .cell[data-selected] {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--spec-blue) 65%, transparent),
-              0 0 22px -4px color-mix(in srgb, var(--spec-purple) 45%, transparent);
+              0 0 0 5px color-mix(in srgb, var(--spec-purple) 22%, transparent),
+              0 0 26px -4px color-mix(in srgb, var(--spec-purple) 45%, transparent);
+}
+/* The badge a stack of photographs wears counts in tabular figures and takes
+   the glass the system draws over a photograph: blurred, tinted, legible on
+   any picture. */
+html[data-edition="spectrum"] .cell .badge {
+  background: color-mix(in srgb, #05070a 55%, transparent);
+  -webkit-backdrop-filter: blur(10px) saturate(1.3);
+  backdrop-filter: blur(10px) saturate(1.3);
 }
 
-/* ---- the boot bar --------------------------------------------------------
+/* ---- the windows ----------------------------------------------------------------
+   A dialog arrives with a breath: a hair of a scale up, from .985 to full,
+   as the system's own sheets do. Opacity and transform only — the dialog's
+   place in the page never moves, so nothing behind it reflows. The scrim takes
+   the edition's deepest cool rather than a neutral black, so the page behind
+   it feels like it dimmed toward night rather than toward grey. */
+html[data-edition="spectrum"] .modal,
+html[data-edition="spectrum"] .sheet {
+  background: color-mix(in srgb, #05070a 58%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="spectrum"] .modal-card,
+  html[data-edition="spectrum"] .sheet-card {
+    animation: spec-pop var(--dur-3) var(--spec-spring);
+  }
+}
+@keyframes spec-pop {
+  from { opacity: 0; transform: scale(.985) translateY(4px); }
+}
+
+/* ---- the cards that carry the journeys ----------------------------------------
+   The household's own screens — the home bands, the moments, the life story,
+   the year in review, then-and-now, the books, the albums — are rows of cards.
+   They all answer the pointer the same way: a lift, a deepened shadow, and a
+   hairline of the accent at the edge. One language, every journey. The lift
+   is a transform, so the row's size in the page never changes and nothing
+   reflows under the hand. */
+@media (hover: hover) {
+  html[data-edition="spectrum"] .home-card:hover,
+  html[data-edition="spectrum"] .moment-card:hover,
+  html[data-edition="spectrum"] .book-card:hover,
+  html[data-edition="spectrum"] .year-card:hover,
+  html[data-edition="spectrum"] .tn-card:hover,
+  html[data-edition="spectrum"] .ls-pick-card:hover,
+  html[data-edition="spectrum"] .album-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md), 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  html[data-edition="spectrum"] .home-card,
+  html[data-edition="spectrum"] .moment-card,
+  html[data-edition="spectrum"] .book-card,
+  html[data-edition="spectrum"] .year-card,
+  html[data-edition="spectrum"] .tn-card,
+  html[data-edition="spectrum"] .ls-pick-card,
+  html[data-edition="spectrum"] .album-card {
+    transition: transform var(--dur-2) var(--spec-press), box-shadow var(--dur-2) var(--ease),
+                background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
+  }
+}
+/* A chosen album in the sidebar keeps the accent's wash, the same language
+   as the navigation rows above it. */
+html[data-edition="spectrum"] .album-card.active {
+  background: linear-gradient(90deg, var(--accent-weak), transparent 85%);
+}
+
+/* ---- the journeys' headings ---------------------------------------------------
+   The big quiet titles the journey screens open with — the year in review, the
+   life story, then and now — take the edition's weight: heavier, tighter, and
+   balanced so the last line never stands alone. */
+html[data-edition="spectrum"] .year-head h1,
+html[data-edition="spectrum"] .ls-title,
+html[data-edition="spectrum"] .tn-head h1,
+html[data-edition="spectrum"] .home-heading h1 {
+  font-weight: 750;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
+/* The kickers above them — the small translated labels — sit a step quieter. */
+html[data-edition="spectrum"] .year-kicker,
+html[data-edition="spectrum"] .ls-kicker {
+  color: var(--text-3);
+  font-weight: 600;
+}
+
+/* ---- the boot -------------------------------------------------------------------
    The first thing the household sees on a cold start is the spectrum filling
-   in. The same band the wordmark wears. */
+   in. The same band the wordmark wears; the mark above it breathes once in
+   the edition's glow, so the wait feels like a light coming up. */
 html[data-edition="spectrum"] .boot-bar > i,
 html[data-edition="spectrum"] #boot-fill {
   background: var(--spectrum);
@@ -246,20 +561,58 @@ html[data-edition="spectrum"] #boot-fill {
 @media (prefers-reduced-motion: no-preference) {
   html[data-edition="spectrum"] .boot-bar > i,
   html[data-edition="spectrum"] #boot-fill { animation: spectrum-drift 3s linear infinite; }
+  html[data-edition="spectrum"] .boot-mark { animation: spec-breathe 2.6s var(--ease) infinite; }
+}
+@keyframes spec-breathe {
+  0%, 100% { filter: drop-shadow(0 0 0 transparent); }
+  50%      { filter: drop-shadow(0 0 18px color-mix(in srgb, var(--spec-purple) 45%, transparent)); }
 }
 
-/* ---- the small things ----------------------------------------------------
-   The selection, the scrollbar, the search field: the edition in the places
-   nobody looks for, which is where a custom look lives or dies. */
+/* ---- the drop zone ----------------------------------------------------------------
+   When a folder or a card is dropped on the window, the zone takes the
+   spectrum's own dashed light: the edition acknowledging the oldest gesture
+   there is — bringing the photographs home. */
+html[data-edition="spectrum"] .dropzone.dragover {
+  border-color: color-mix(in srgb, var(--spec-blue) 60%, transparent);
+  box-shadow: var(--ring), 0 0 40px -12px color-mix(in srgb, var(--spec-purple) 40%, transparent);
+}
+
+/* ---- the data ----------------------------------------------------------------------
+   Counts, tables and the console's numbers set in tabular figures: digits of
+   the same width, columns that line up without being asked to. A row under the
+   pointer takes a breath of the page's own ink — enough to say which row is
+   being read, never enough to shout. */
+html[data-edition="spectrum"] .tab-count,
+html[data-edition="spectrum"] .panel table td,
+html[data-edition="spectrum"] .panel table th {
+  font-variant-numeric: tabular-nums;
+}
+html[data-edition="spectrum"] .panel tbody tr:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+/* ---- the panel changes with a breath ------------------------------------------------
+   Switching a tab is a cut today: the new panel is simply there. A short fade
+   lets the eye follow where it went. Opacity only — a transform here would
+   move the scroll position of whatever was just read. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-edition="spectrum"] .panel.active { animation: panel-breathe .22s var(--ease-out); }
+}
+@keyframes panel-breathe { from { opacity: 0; } }
+
+/* ---- the small things -------------------------------------------------------------------
+   The selection, the scrollbar: the edition in the places nobody looks for,
+   which is where a custom look lives or dies. The scrollbar's thumb is the
+   purple mixed into the page's own third-colour text — visible, never loud —
+   and it warms toward the accent under the thumb. */
 html[data-edition="spectrum"] ::selection {
   background: color-mix(in srgb, var(--spec-purple) 30%, transparent);
 }
 html[data-edition="spectrum"] ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--spec-purple) 35%, var(--text-3));
 }
-html[data-edition="spectrum"] .searchbar input:focus {
-  border-color: color-mix(in srgb, var(--spec-blue) 55%, transparent);
-  box-shadow: var(--ring);
+html[data-edition="spectrum"] ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--spec-blue) 40%, var(--text-3));
 }
 
 /* The signature in the About window: this copy is made for one machine. */
@@ -274,93 +627,54 @@ html[data-edition="spectrum"] .spectrum-sign {
 @media (prefers-reduced-motion: no-preference) {
   html[data-edition="spectrum"] .spectrum-sign { animation: spectrum-drift 12s linear infinite; }
 }
-/* ==========================================================================
-   The modern pass — jaga's edition, one step further
 
-   The base sheets already carry the scale (style.css), the glass and the
-   motion discipline (premium.css). This is the last layer: the moves that
-   make a 2020s console read as current in the hand — a navigation the
-   system draws as a segmented control, a primary button that wears the
-   edition's own gradient, data that reads as data, and a panel that changes
-   with a breath instead of a cut. Everything here is scoped to
-   data-edition="spectrum", so no other look is touched; everything that
-   moves is inside prefers-reduced-motion, as the sheets above require.
-   ========================================================================== */
-
-/* ---- the console's navigation: a segmented control ------------------------
-   Two rows of flat tabs become the control macOS draws around a selection:
-   a sunken track, the chosen chip raised out of it. The track is the page's
-   own sunken colour, so light and dark both get the depth for free; the chip
-   is the raised surface, with the shadow the scale already defines. */
-html[data-edition="spectrum"] .admin-groups,
-html[data-edition="spectrum"] .admin-tabs {
-  background: var(--bg-sunken);
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-pill);
-  padding: 3px;
-  gap: 2px;
-}
-html[data-edition="spectrum"] .admin-groups button,
-html[data-edition="spectrum"] .admin-tabs button {
-  background: transparent;
-  border: 0;
-  border-radius: var(--r-pill);
-}
-html[data-edition="spectrum"] .admin-groups button:hover,
-html[data-edition="spectrum"] .admin-tabs button:hover {
-  background: color-mix(in srgb, var(--text) 7%, transparent);
-  color: var(--text);
-}
-html[data-edition="spectrum"] .admin-groups button.active,
-html[data-edition="spectrum"] .admin-tabs button.active {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: var(--shadow-sm);
-}
-
-/* ---- the primary button wears the edition -------------------------------
-   The base primary is a flat accent; the edition's is its two hues in one
-   button — blue into purple, the accent pair the tokens already carry — with
-   a highlight along the top lip, the way a system button catches the light.
-   Hover lifts it a breath; press puts it back down. The lift is motion, so
-   it belongs to the gentle block at the end of this section. */
-html[data-edition="spectrum"] .btn.primary {
-  background: linear-gradient(120deg, var(--accent), var(--accent-2));
-  border-color: transparent;
-  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, .22);
-}
-html[data-edition="spectrum"] .btn.primary:hover {
-  filter: brightness(1.07) saturate(1.06);
-  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, .22);
-}
-html[data-edition="spectrum"] .btn.primary:active {
-  box-shadow: var(--shadow-xs), inset 0 1px 2px rgba(0, 0, 0, .18);
-}
-
-/* ---- data reads as data ------------------------------------------------
-   Counts, tables and the console's numbers set in tabular figures: digits of
-   the same width, columns that line up without being asked to. */
-html[data-edition="spectrum"] .tab-count,
-html[data-edition="spectrum"] .panel table td,
-html[data-edition="spectrum"] .panel table th {
-  font-variant-numeric: tabular-nums;
-}
-/* A row under the pointer takes a breath of the page's own ink — enough to
-   say which row is being read, never enough to shout. */
-html[data-edition="spectrum"] .panel tbody tr:hover {
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-}
-
-/* ---- the panel changes with a breath ------------------------------------
-   Switching a tab is a cut today: the new panel is simply there. A short
-   fade lets the eye follow where it went. Opacity only — a transform here
-   would move the scroll position of whatever was just read. */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-edition="spectrum"] .panel.active { animation: panel-breathe .22s var(--ease-out); }
-  @keyframes panel-breathe { from { opacity: 0; } }
-  html[data-edition="spectrum"] .btn.primary:hover { transform: translateY(-1px); }
-  html[data-edition="spectrum"] .btn.primary { transition: all .15s var(--ease), transform .15s var(--ease-out); }
-}
+/* ---- when the machine is asked for less motion ------------------------------------------
+   Everything above that moves is inside a no-preference block already; this is
+   the belt-and-braces pass the other sheets ask for: under reduce, nothing on
+   this page flies, pops or drifts, and the gradients that drift under no-preference
+   stand still as fine, quiet bands. */
 @media (prefers-reduced-motion: reduce) {
-  html[data-edition="spectrum"] .btn.primary:hover { transform: none; }
+  html[data-edition="spectrum"] .brand > span,
+  html[data-edition="spectrum"] .topbar::after,
+  html[data-edition="spectrum"] .admin-bar::after,
+  html[data-edition="spectrum"] .boot-bar > i,
+  html[data-edition="spectrum"] #boot-fill,
+  html[data-edition="spectrum"] .boot-mark,
+  html[data-edition="spectrum"] .modal-card,
+  html[data-edition="spectrum"] .sheet-card,
+  html[data-edition="spectrum"] .panel.active,
+  html[data-edition="spectrum"] .spectrum-sign {
+    animation: none;
+  }
+  html[data-edition="spectrum"] .btn.primary:hover,
+  html[data-edition="spectrum"] .btn.danger:hover,
+  html[data-edition="spectrum"] .home-card:hover,
+  html[data-edition="spectrum"] .moment-card:hover,
+  html[data-edition="spectrum"] .book-card:hover,
+  html[data-edition="spectrum"] .year-card:hover,
+  html[data-edition="spectrum"] .tn-card:hover,
+  html[data-edition="spectrum"] .ls-pick-card:hover,
+  html[data-edition="spectrum"] .album-card:hover {
+    transform: none;
+  }
+  /* The presses, at the same weight as the rules that move them (with their
+     :not(:disabled)), or the press still moved under reduce. */
+  html[data-edition="spectrum"] .btn.primary:not(.danger):active:not(:disabled),
+  html[data-edition="spectrum"] .btn.danger:active:not(:disabled),
+  html[data-edition="spectrum"] .icon-btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+/* ---- when the machine is asked for more contrast ---------------------------------------
+   Under more contrast the hairlines stop being hairlines: every edge this
+   edition softens is drawn a step firmer, so the look survives the setting
+   without losing its colour. */
+@media (prefers-contrast: more) {
+  html[data-edition="spectrum"] .btn,
+  html[data-edition="spectrum"] .input,
+  html[data-edition="spectrum"] .chip,
+  html[data-edition="spectrum"] .suggestions {
+    border-color: color-mix(in srgb, var(--text) 35%, transparent);
+  }
 }

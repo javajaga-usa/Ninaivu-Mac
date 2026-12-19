@@ -292,3 +292,36 @@ def test_a_second_report_does_not_wait_to_measure_the_cpu(monkeypatch):
     assert waited == [0.3]
     assert capacity._machine_cpu() == 12.0            # too long ago: measured again
     assert waited == [0.3, 0.3]
+
+
+def test_a_report_asked_again_at_once_is_given_the_reading_just_made(monkeypatch):
+    """Two reports within a quarter of a second (the page and its refresh, or
+    a busy machine answering both late) held the second for a fresh 0.3 s
+    measurement; it now has the one just made."""
+    psutil = pytest.importorskip("psutil")
+    from collections import namedtuple
+    from types import SimpleNamespace
+    Times = namedtuple("Times", "user system idle")
+    monkeypatch.setattr(capacity, "_last_cpu", None)
+    monkeypatch.setattr(capacity, "_last_percent", None)
+    clock = iter([100.0, 100.1, 100.2])
+    monkeypatch.setattr(capacity, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    monkeypatch.setattr(psutil, "cpu_times", lambda: Times(10.0, 0.0, 90.0))
+    waited = []
+    monkeypatch.setattr(psutil, "cpu_percent", lambda interval: waited.append(interval) or 12.0)
+    assert capacity._machine_cpu() == 12.0
+    assert capacity._machine_cpu() == 12.0
+    assert capacity._machine_cpu() == 12.0
+    assert waited == [0.3]
+
+
+def test_diskutil_is_asked_once_per_volume(monkeypatch, tmp_path):
+    """Asking diskutil was most of every warm opening of the Performance page:
+    how a mounted disk is connected does not change, so it is remembered."""
+    asked = []
+    monkeypatch.setattr(capacity, "_MAC_DISKS", {})
+    monkeypatch.setattr(capacity, "_ask_diskutil",
+                        lambda mountpoint: asked.append(mountpoint) or {"solid_state": True})
+    assert capacity._mac_disk(str(tmp_path))["solid_state"] is True
+    assert capacity._mac_disk(str(tmp_path))["solid_state"] is True
+    assert asked == [str(tmp_path)]

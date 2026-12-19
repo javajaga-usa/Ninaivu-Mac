@@ -214,7 +214,8 @@ def this_folder(environ: dict[str, str] | None = None) -> Folder | None:
                      and not (path / 'data').is_dir() else path / 'data')
     state = Path(environ.get("NINAIVU_STATE_DIR") or default_state)
     models = Path(environ.get("NINAIVU_AI_MODELS_DIR") or state / "ai-models")
-    home = Path(environ.get("NINAIVU_HOME") or state / "control")
+    told = (environ.get("NINAIVU_HOME") or "").strip()
+    home = Path(told) if told and "://" not in told else state / "control"   # an address is the browser tests' (control.ninaivu_root)
     return _live(Folder(path, state, models, home / ".ninaivu-control"))
 
 
