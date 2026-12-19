@@ -3,8 +3,8 @@
  * Our Year, in a browser: hidden until the console switches it on; then the
  * top bar's button opens the year full screen, the cards move on by
  * themselves and with the arrow keys, a tap on a month's photograph opens it
- * in the viewer, and the last card offers a book of the year. The same in
- * Tamil, and on a phone.
+ * in the viewer, and the last card offers a book of the year. The same
+ * on a phone.
  */
 import { launch, ok, done, HOME, ADMIN, ADMIN_USER, ADMIN_PASS, signInAtHome } from './harness.mjs';
 
@@ -94,11 +94,6 @@ await desk.page.waitForTimeout(7800);
 const moved = await desk.page.locator('#our-year .year-card.shown').getAttribute('class');
 ok('the next card comes by itself', !moved.includes('year-is-intro'), moved);
 await desk.page.keyboard.press('Escape');
-
-const tamil = await visit('ta', { viewport: { width: 1280, height: 800 }, locale: 'ta-IN' });
-await tour(tamil, 'Tamil');
-const kicker = await tamil.page.locator('#our-year .year-card').first().locator('.year-kicker').textContent();
-ok('Tamil: the cards are in Tamil', /நம் ஆண்டு/.test(kicker || ''), kicker);
 
 const phone = await visit('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
                                      isMobile: true, hasTouch: true });

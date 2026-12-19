@@ -234,25 +234,15 @@ def _safe_under(path: Path, root: Path) -> bool:
 
 
 def _asset_file(asset: dict[str, Any], *, viewing: bool = False) -> Path:
-    """Resolve an asset's real path, refusing anything outside its root.
-
-    An original that is not on this computer (one let go before 4.0.1) is
-    sent for from the Secondary and shown as it is; while the Secondary
-    cannot send it, it is not found, until it is brought back
-    (ninaivu/mugil/free.py). *viewing* is kept for the callers that say what
-    the file is for."""
+    """Resolve an asset's real path, refusing anything outside its root or
+    not on the disk. *viewing* is kept for the callers that say what the file
+    is for."""
     root = Path(asset["root"]).resolve()
     path = (root / asset["rel_path"]).resolve()
     if not _safe_under(path, root):
         abort(404)
     if not path.is_file():
-        # Not on this computer: with two computers, the Secondary keeps it
-        # and sends it (ninaivu/mugil/fetch.py). Otherwise it is missing.
-        from ..mugil import fetch                                # noqa: PLC0415
-        fetched = fetch.original(_cfg(), asset["root"], asset["rel_path"])
-        if fetched is None:
-            abort(404)
-        return fetched
+        abort(404)
     return path
 
 
@@ -1207,10 +1197,8 @@ def _stacks_apply(conn, filters: dict[str, Any]) -> bool:  # noqa: ANN001
         return False
     if any(value for name, value in filters.items() if name not in _STACKED_UNDER):
         return False
-    # A read-only copy (the Pi's) shows the marks the home computer made.
-    if not getattr(_cfg(), "replica_from", ""):
-        from ..features.stacks import storage as stacks                            # noqa: PLC0415
-        stacks.refresh(conn, background=True)
+    from ..features.stacks import storage as stacks                                # noqa: PLC0415
+    stacks.refresh(conn, background=True)
     return True
 
 
@@ -3308,10 +3296,6 @@ def _move_to_bin(data: dict[str, Any], *, ask_password: bool):
     # A live photo's clip goes into the bin with its still; left behind, it
     # became an ordinary video in every listing once the still was gone.
     doomed = db.with_companions(conn, allowed_ids)
-    # An original let go to free space comes back from the other computer
-    # first, so it goes to the bin like the rest (mugil/free.py).
-    from ..mugil import free as mugil_free                        # noqa: PLC0415
-    mugil_free.bring_back_to_delete(_cfg(), conn, doomed)
     result = recycle.recycle(conn, doomed, user_id=user.id, roots=_roots())
 
     auth.audit(conn, user.id, "delete",

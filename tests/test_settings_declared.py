@@ -41,8 +41,7 @@ def test_each_variable_names_one_setting():
 
 def test_the_two_sets_come_from_the_declarations():
     assert RUNTIME_ONLY == {"state_dir", "host", "port", "admin_host", "admin_port", "debug",
-                            "server_threads", "trusted_proxies", "max_upload_mb", "index_file",
-                            "replica_from", "replica_primary_url", "replica_wake_mac"}
+                            "server_threads", "trusted_proxies", "max_upload_mb", "index_file"}
     assert ENV_ALWAYS_WINS == {"roots", "active_root", "host", "port", "admin_port",
                                "admin_host", "max_upload_mb", "debug", "server_threads",
                                "trusted_proxies", "backup_dir", "ai_models_dir"}

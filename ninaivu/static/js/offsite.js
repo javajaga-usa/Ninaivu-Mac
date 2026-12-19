@@ -1,12 +1,10 @@
 /**
- * Mugil → Copy out of the house (cloud/offsite.py).
+ * Cloud backup → Copy out of the house (cloud/offsite.py).
  *
  * Where the encrypted off-site copy goes (Backblaze B2 or another S3
  * service, or a folder), whether it is kept and how often, Test, Send now
- * and Stop, and what it has done. On a two-computer Secondary the server
- * sends it from the originals it keeps, and the page says so. Without the
- * household's backup key it offers to bring the key from its recovery file,
- * which is how a second computer gets the same key. The secret is sent only
+ * and Stop, and what it has done. Without the household's backup key it
+ * offers to bring the key from its recovery file. The secret is sent only
  * when typed and never shown again.
  */
 
@@ -151,7 +149,6 @@ export class Offsite {
     $('#os-block').hidden = false;
     $('#os-state').textContent = status.running ? i18n.t('Sending')
       : status.enabled ? i18n.t('On') : i18n.t('Off');
-    $('#os-source').hidden = !status.from_the_originals;
     const noKey = /backup key/.test(String(status.problem || ''));
     $('#os-key-row').hidden = !noKey;
     if (!this.filled) {

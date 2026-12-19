@@ -450,8 +450,6 @@ def places(cfg: Any) -> list[tuple[str, str, str]]:
         found.append((said("Copies of the index"), backup_dir, "advanced"))
     if getattr(cfg, "mirror_enabled", False) and getattr(cfg, "mirror_dir", ""):
         found.append((said("Second copy on another disk"), str(cfg.mirror_dir), "cloud"))
-    if getattr(cfg, "mugil_role", "single") == "secondary" and getattr(cfg, "mugil_originals_dir", ""):
-        found.append((said("Originals kept for the Primary"), str(cfg.mugil_originals_dir), "cloud"))
     seen: set[str] = set()
     unique = []
     for what, path, page in found:
@@ -747,15 +745,39 @@ _held_lock = threading.Lock()
 
 
 def cached(cfg: Any, *, fresh: bool = False, **kwargs: Any) -> dict[str, Any]:
-    """:func:`run_all`, or its answer from the last :data:`FRESH_FOR` seconds."""
+    """:func:`run_all`, or its last answer.
+
+    An answer from the last :data:`FRESH_FOR` seconds is given as it is. An
+    older one is given at once too, and looked at again behind it: the checks
+    ask Tailscale and the network, which took up to half a minute on a Mac
+    with no internet, and the page sat on that every time it opened. Only the
+    first look since the server started, and "Check again" (*fresh*), wait.
+    """
     now = time.monotonic()
     with _held_lock:
-        if not fresh and _held and now - _held["at"] < FRESH_FOR and _held["cfg"] is cfg:
-            return _held["value"]
+        held = _held.get("value") if _held.get("cfg") is cfg else None
+        if not fresh and held is not None:
+            if now - _held["at"] >= FRESH_FOR and not _held.get("looking"):
+                _held["looking"] = True
+                threading.Thread(target=_look_again, args=(cfg, kwargs),
+                                 name="setup-check", daemon=True).start()
+            return held
     value = run_all(cfg, **kwargs)
     with _held_lock:
-        _held.update(at=now, cfg=cfg, value=value)
+        _held.update(at=now, cfg=cfg, value=value, looking=False)
     return value
+
+
+def _look_again(cfg: Any, kwargs: dict[str, Any]) -> None:
+    """Run the checks behind a page already given the last answer."""
+    try:
+        value = run_all(cfg, **kwargs)
+    except Exception:                                           # noqa: BLE001
+        with _held_lock:
+            _held["looking"] = False
+        return
+    with _held_lock:
+        _held.update(at=time.monotonic(), cfg=cfg, value=value, looking=False)
 
 
 __all__ = ["AREAS", "Check", "Probes", "check_drives", "check_permissions", "check_ports",

@@ -120,12 +120,12 @@ def test_the_sidebar_groups_its_views_and_offers_documents_to_administrators():
     assert "if (filters.screens) params.set('screens', '1');" in http
 
 
-def test_the_new_words_are_in_tamil():
+def test_the_new_words_are_in_the_locale():
     import json
 
-    ta = json.loads((ROOT / "ninaivu" / "static" / "i18n" / "ta.json").read_text(encoding="utf-8"))
+    en = json.loads((ROOT / "ninaivu" / "static" / "i18n" / "en.json").read_text(encoding="utf-8"))
     for key in ("Documents", "Tidy up", "No documents or screenshots", "Kept close", "Memories"):
-        assert ta.get(key) and ta[key] != key, key
+        assert en.get(key) == key, key
 
 
 def test_the_consoles_round_buttons_share_one_row_under_family_app():

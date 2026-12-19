@@ -24,6 +24,7 @@ let who = '';
 function languageButtons() {
   const box = document.getElementById('langs');
   box.replaceChildren();
+  if (i18n.LANGUAGES.length < 2) return;
   for (const lang of i18n.LANGUAGES) {
     const button = el('button', null, lang.name);
     button.type = 'button';

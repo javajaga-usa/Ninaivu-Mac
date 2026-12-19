@@ -15,7 +15,6 @@ What is being protected, roughly in order of how much it would hurt:
 from __future__ import annotations
 
 import base64
-import json
 import re
 
 import pytest
@@ -218,13 +217,12 @@ def test_the_sheet_prints_in_english(household, admin):
     assert "<script>" not in page, "the policy allows no inline script"
 
 
-def test_the_sheet_prints_in_tamil(household, admin):
+def test_a_sheet_asked_for_in_tamil_is_printed_in_english(household, admin):
+    """The Spectrum edition is in English only."""
     save(admin, household)
     page = admin.get("/api/admin/handover/sheet?lang=ta").get_data(as_text=True)
-    ta = json.loads((api_handover.LOCALES / "ta.json").read_text(encoding="utf-8"))
-    assert ta["If something happens to me — our family photos"] in page
-    assert ta["To bring the photographs back"] in page
-    assert '<html lang="ta">' in page
+    assert "If something happens to me — our family photos" in page
+    assert '<html lang="en">' in page
     assert not re.search(r"\{[a-z_]+\}", page)
     # The administrator's own words stay as they were written.
     assert "The blue folder in the steel almirah." in page

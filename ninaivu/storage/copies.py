@@ -1,7 +1,7 @@
 """How many copies of each photograph there are, and where.
 
 Ninaivu keeps up to four: the library itself, the cloud backup in Google
-Drive (Mugil), the second copy on another disk, and the encrypted copy away
+Drive (Cloud backup), the second copy on another disk, and the encrypted copy away
 from home. Each has its own page and its own
 numbers, and none of them answers the question a household actually has: *is
 there any photograph we would lose if one thing went wrong?*

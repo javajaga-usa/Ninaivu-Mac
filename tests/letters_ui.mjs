@@ -108,8 +108,8 @@ ok('and the photograph is beside it',
 await page.click('.letter-read .lr-scan');
 await page.waitForFunction(() => document.querySelector('.letter-read .lr-edit').value.includes('மதுறை'), null, { timeout: 8000 });
 ok('the words read off the photo are offered to correct', true);
-ok('Tamil is chosen for Tamil words',
-  await page.locator('.letter-read .lr-lang.on').getAttribute('data-lang') === 'ta');
+ok('there is no language to choose: the words are read as written',
+  await page.locator('.letter-read .lr-langs').isHidden());
 await shot('letter-read-to-correct');
 await page.fill('.letter-read .lr-edit', LETTER);
 await page.keyboard.press('ArrowRight');

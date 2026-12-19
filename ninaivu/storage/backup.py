@@ -73,12 +73,7 @@ EXPORT_PREFIX = "ninaivu_export_"
 EXTRAS = ("config.json", "library-path", "ninaivu-ca.crt", "ninaivu-ca.key",
           "ninaivu.crt", "ninaivu.key", "tls", "cloud-encryption.json",
           "google.json", "gemini.json", "avatars", "archive-logs",
-          "pending-uploads", "library-ids.json", "stories", "thumb-keys.json",
-          # Two computers: the pairing with the other one (mugil/pairing.py).
-          # Carried, so the index brought to a new computer is the Primary
-          # there and goes on sending to the same Secondary, which follows
-          # it (mugil/pairing.py, "Moving the Primary").
-          "mugil-pair.json")
+          "pending-uploads", "library-ids.json", "stories", "thumb-keys.json")
 
 #: Extras a restore replaces only when the bundle actually carries them. An
 #: older bundle made before these were collected must not wipe the ones this
@@ -90,7 +85,7 @@ EXTRAS = ("config.json", "library-path", "ninaivu-ca.crt", "ninaivu-ca.key",
 #: ones the thumbnails on this machine are named by.
 REPLACED_ONLY_IF_PRESENT = ("tls", "cloud-encryption.json", "google.json",
                             "gemini.json", "library-ids.json", "stories",
-                            "thumb-keys.json", "mugil-pair.json", "mugil-sent.db")
+                            "thumb-keys.json")
 
 #: What a full export carries beyond a backup (storage/full_export.py): what
 #: the machine worked out or the household made that a backup leaves to be
@@ -99,11 +94,8 @@ REPLACED_ONLY_IF_PRESENT = ("tls", "cloud-encryption.json", "google.json",
 #: working copies of pictures a browser cannot show, and the TV album's own
 #: thumbnails. Caches made again in seconds, half-sent uploads and what a
 #: page left behind for an hour are not in it.
-#: And, while the Primary is being moved, the plan for the move with the
-#: censuses it compares against (``mugil-move``, mugil/topology.py), so the
-#: computer the index goes to can prove that nothing was lost.
 FULL_EXTRAS = ("thumbs", "faces", "films", "letters", "books", "colour",
-               "renditions", "tv-album", "mugil-move")
+               "renditions", "tv-album")
 
 #: The ``kind`` a full export's manifest gives.
 FULL_KIND = "full"
@@ -116,7 +108,7 @@ FULL_KIND = "full"
 #: after the import's restart Ninaivu answered somewhere other than the page
 #: that was waiting for it (cli/backup_restore._keep_this_computer).
 THIS_COMPUTER = ("host", "network_access", "https", "port", "admin_port",
-                 "admin_host", "console_on_network", "console_from_internet",
+                 "admin_host", "console_on_network", "console_from_internet", "tailscale_only",
                  "allowed_hosts", "trusted_proxies", "tailnet_https",
                  "remote_access", "remote_networks", "remote_hostname",
                  "tv_port", "workers", "server_threads", "tuning",
@@ -126,11 +118,7 @@ THIS_COMPUTER = ("host", "network_access", "https", "port", "admin_port",
                  # put the computer it landed on into Maintenance too, the
                  # family shut out, and leaving it put back the other
                  # computer's mode.
-                 "workload_mode", "maintenance_before",
-                 # A read-only replica's own: which hand-over it serves from
-                 # and how it reaches and wakes the Mac.
-                 "index_file", "replica_from", "replica_primary_url",
-                 "replica_wake_mac")
+                 "workload_mode", "maintenance_before", "index_file")
 
 #: Left out of a scheduled bundle written outside the state folder. There it
 #: may sit on a shared or removable disk (a FAT or exFAT one keeps no
@@ -152,8 +140,7 @@ THIS_COMPUTER = ("host", "network_access", "https", "port", "admin_port",
 #: is told to trust it once more; the same computer keeps the one it has.
 #: The settings' secrets are blanked as well (:data:`BLANKED_HOME`).
 TLS_MATERIAL = ("tls", "ninaivu-ca.crt", "ninaivu-ca.key", "ninaivu.crt", "ninaivu.key")
-KEPT_HOME = ("cloud-encryption.json", "google.json", "gemini.json", "mugil-pair.json",
-             *TLS_MATERIAL)
+KEPT_HOME = ("cloud-encryption.json", "google.json", "gemini.json", *TLS_MATERIAL)
 
 #: What a bundle away from the state folder says it blanked in ``config.json``:
 #: the mail password and the notification webhook, by the same rule as the
@@ -165,12 +152,7 @@ BLANKED_HOME = "secrets_blanked"
 #: Entries that are folders, and may hold files of their own.
 _FOLDERS = ("avatars", "archive-logs", "pending-uploads", "tls", "stories", *FULL_EXTRAS)
 
-DATABASES = ("index.db", "archive.db",
-             # Two computers: what the Secondary confirmed it keeps
-             # (mugil/courier.py). Without it, a Primary moved to a new
-             # computer could not send for an original it had let go until its
-             # first run had asked the Secondary about every file again.
-             "mugil-sent.db")
+DATABASES = ("index.db", "archive.db")
 
 
 def hot_copy(source: Path, target: Path) -> bool:

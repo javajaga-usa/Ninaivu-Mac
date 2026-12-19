@@ -239,4 +239,4 @@ def test_a_failure_notification_names_no_files(world):
     _event, _title, detail = world.told[0]
     for rel in world.files:
         assert str(rel) not in detail and Path(rel).name not in detail
-    assert "Mugil page" in detail
+    assert "Cloud backup page" in detail

@@ -9,8 +9,7 @@ word "backed up" hides:
 
 * **uploaded** — the copy's engine sent it and the other end took it;
 * **verified** — somebody compared the copy's *contents* with the
-  photograph since: the second disk reads every file back, the Secondary
-  confirms each fingerprint. Google Drive and the off-site bucket only say
+  photograph since: the second disk reads every file back. Google Drive and the off-site bucket only say
   they received the right number of bytes, and that is said, not dressed up;
 * **recovered** — a sample was actually restored from it and matched
   (the backup drill, into a scratch folder of its own).
@@ -21,8 +20,7 @@ now is shown as *unknown*, never as the good news it once was.
 
 The places are kept apart: the **library** itself (where the originals live),
 the **second disk**, **Google Drive** (cloud upload), the **off-site copy**
-(encrypted, in a bucket or folder away from home) and the **Secondary**
-computer. A photograph is one fingerprint, however many files in the library
+(encrypted, in a bucket or folder away from home). A photograph is one fingerprint, however many files in the library
 have its bytes, and it may be kept at several places at once.
 
 Beside each place: what is still owed and, from the pace of the transfers it
@@ -50,7 +48,6 @@ import logging
 import sqlite3
 import threading
 import time
-from contextlib import closing
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -65,19 +62,17 @@ __all__ = ["PLACES", "CONTENT_CHECKED", "STALE_DAYS", "STALL_AFTER", "OVERDUE_DA
 
 #: Every place a copy may be kept, in the order the page shows them. The
 #: library is where the originals are; the others are ledger destinations.
-PLACES = ("library", "mirror", "drive", "offsite", "secondary")
+PLACES = ("library", "mirror", "drive", "offsite")
 
 #: The destinations whose own confirmation compares the copy's contents with
 #: the photograph: the second disk reads each file back as it copies it and
-#: the whole disk again on a schedule; the Secondary hashes what it holds
-#: and the Primary holds that to the fingerprint. Drive and the off-site
-#: bucket confirm only that they hold the right number of bytes.
-CONTENT_CHECKED = frozenset({"mirror", "secondary"})
+#: the whole disk again on a schedule. Drive and the off-site bucket confirm
+#: only that they hold the right number of bytes.
+CONTENT_CHECKED = frozenset({"mirror"})
 
 #: What each destination's own record actually proves, for the page to say.
 CONFIRMS = {
     "mirror": "read_back",
-    "secondary": "fingerprint",
     "drive": "accepted",
     "offsite": "size",
 }
@@ -298,17 +293,6 @@ def _transfers(conn: sqlite3.Connection, name: str, since: float, *,
         elif name == "drive" and ledger._has_table(conn, "cloud_uploads"):       # noqa: SLF001
             sql = ("SELECT done_at, size FROM cloud_uploads WHERE state = 'done' "
                    "AND done_at >= ? ORDER BY done_at")
-        elif name == "secondary":
-            folder = Path(state_dir) if state_dir else ledger.state_dir_of(conn)
-            if folder is None or not (folder / ledger.SENT).is_file():
-                return []
-            with closing(sqlite3.connect(f"{(folder / ledger.SENT).as_uri()}?mode=ro",
-                                         uri=True, timeout=5)) as sent:
-                if not ledger._has_table(sent, "sent"):                          # noqa: SLF001
-                    return []
-                return [(float(t), int(s or 0)) for t, s in sent.execute(
-                    "SELECT sent_at, size FROM sent WHERE sent_at >= ? ORDER BY sent_at",
-                    (since,))]
         else:
             return []
         return [(float(t), int(s or 0)) for t, s in conn.execute(sql, (since,)) if t]
@@ -661,5 +645,4 @@ def tell_if_stalled(page: dict[str, Any], notify) -> list[str]:
 
 #: The destinations as the notification names them (English only: the
 #: notifications are sent in English, utils/notify.py).
-_NAMES = {"mirror": "Second disk", "drive": "Google Drive", "offsite": "Off-site copy",
-          "secondary": "The Secondary"}
+_NAMES = {"mirror": "Second disk", "drive": "Google Drive", "offsite": "Off-site copy"}

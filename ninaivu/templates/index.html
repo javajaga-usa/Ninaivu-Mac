@@ -272,10 +272,7 @@
     </button>
 
     <button class="btn primary small" id="signin-btn" hidden data-i18n="Sign in">Sign in</button>
-    <!-- One letter for the language you would switch to; its full name, in
-           itself, is the tooltip. Somebody looking for Tamil is looking for
-           "தமிழ்", not for "Tamil". -->
-      <button class="lang-toggle" id="lang-btn" type="button" title="Language" aria-label="Language" data-i18n-title="Language" data-i18n-label="Language"><span id="lang-label" lang="ta">அ</span></button>
+
     <!-- The avatar opens a small menu: the profile itself, then the settings
          that belong to whoever is holding the device (theme), help,
          and switching profile. They were four more icons on the bar. The
@@ -547,16 +544,6 @@
       </svg>
       <span class="offline-banner-text" id="away-banner-text"></span>
     </div>
-
-    {# The read-only copy served while the Primary is off, named after the
-       household's two computers (ninaivu/replica/front.py). Rendered here, not by a script, so it is
-       there before anything loads, the sign-in page included. #}
-    {% if replica_notice %}
-    <div class="offline-banner" id="replica-banner" role="status">
-      {% set names = replica_notice.names or {"primary": "the main computer", "here": "this computer"} %}
-      <span class="offline-banner-text"><span data-i18n="This is the copy kept on {here} while {primary} is off. You can look at everything; changes wait for {primary}." data-i18n-vars='{{ names|tojson }}'>This is the copy kept on {{ names.here }} while {{ names.primary }} is off. You can look at everything; changes wait for {{ names.primary }}.</span>{% if replica_notice.as_of %} <time id="replica-as-of">{{ replica_notice.as_of }}</time>{% endif %}</span>
-    </div>
-    {% endif %}
 
     <div class="truncated-notice" id="truncated-notice" role="status" hidden></div>
 

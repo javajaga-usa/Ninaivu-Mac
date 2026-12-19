@@ -56,7 +56,7 @@ def test_the_index_copy_is_never_sent_unencrypted(tmp_path):
     copy, fake = _copy_with(tmp_path, encryption=None)
     result = copy.run()
     assert not result["ok"]
-    assert "only sent encrypted" in result["error"] and "Mugil" in result["error"]
+    assert "only sent encrypted" in result["error"] and "Cloud backup" in result["error"]
     assert fake.uploads == [], "something went to Drive in the clear"
     # And it is not even tried every half hour: the schedule says why instead.
     copy.error = ""

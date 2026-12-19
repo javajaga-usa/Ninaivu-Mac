@@ -37,11 +37,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-# Before anything can start a child process: on Windows, a Ninaivu with no
-# console (pythonw, a detached restart) would flash one for each of them.
-from . import nowindow as _nowindow
-_nowindow.install()
-
 # Before anything imports Pillow's text layout: the portable builds carry the
 # FriBiDi it needs for Tamil, and it must be found the first time it is looked for.
 from .utils import fribidi as _fribidi
@@ -133,12 +128,7 @@ class _VisionOnceLoaded:
 class Services(ScanPlanning):
     """Everything both apps share: config, scanner and AI engine."""
 
-    def __init__(self, cfg: Config, *, guest: bool = False) -> None:
-        """*guest*: built inside another Ninaivu's process, over a folder of
-        its own (the Secondary's family view, mugil/family_view.py). What is
-        set once for the whole process stays the host's: the archive's record
-        and the watch for a damaged index pointed at the guest's folder moved
-        the Secondary's own there, and withdrawing the view deleted it."""
+    def __init__(self, cfg: Config) -> None:
         from . import ai as ai_mod
         from . import archive
         from .archive.guardian import ArchiveGuardian
@@ -154,8 +144,7 @@ class Services(ScanPlanning):
         # A database found damaged while Ninaivu runs is checked and repaired
         # at the next start, before anything opens it (storage/index_check.py).
         from .storage import index_check                            # noqa: PLC0415
-        if not guest:
-            index_check.watch(cfg.state_dir)
+        index_check.watch(cfg.state_dir)
         from .utils.files import open_file_limit                    # noqa: PLC0415
         limit = open_file_limit()
         if limit is not None:
@@ -197,10 +186,9 @@ class Services(ScanPlanning):
         # it has copied and verified. Point it at Ninaivu's state directory so
         # that record lives with everything else Ninaivu owns, and survives
         # reinstalling the application.
-        if not guest:
-            archive.configure(cfg.state_dir, cfg.min_media_bytes,
-                              cfg.import_voice_audio_only, cfg.import_copy_workers)
-            archive.database.init_db()
+        archive.configure(cfg.state_dir, cfg.min_media_bytes,
+                          cfg.import_voice_audio_only, cfg.import_copy_workers)
+        archive.database.init_db()
 
         from .storage import BackupKeeper                 # noqa: PLC0415
         self.backups = BackupKeeper(cfg)
@@ -220,7 +208,7 @@ class Services(ScanPlanning):
         from .storage.library_drives import LibraryDrives  # noqa: PLC0415
         self.library_drives = LibraryDrives(
             cfg, self._library_back,
-            notice_moves=lambda c: {} if self.replica is not None else library_id.notice_moves(c))
+            notice_moves=library_id.notice_moves)
 
         # The one part of Ninaivu that speaks first. Everything else here is
         # about keeping photographs; this sends one back. Off unless the
@@ -299,52 +287,6 @@ class Services(ScanPlanning):
                              hold=lambda: self.workload.hold("upload"))
         self.mirror.scanner = self.scanner
         self.mirror.notify = self._tell_somebody
-        # Two computers: the Primary sending its originals to the Secondary.
-        # See ninaivu/mugil/.
-        from .mugil.courier import Courier                      # noqa: PLC0415
-        self.mugil_courier = Courier(cfg, lambda: db.connect(cfg.db_path),
-                                     hold=lambda: self.workload.hold("upload"),
-                                     notify=self._tell_somebody,
-                                     file_backups=self._file_phone_backups)
-        # And the family app's read-only copy on the Secondary (mugil/handover.py).
-        from .mugil.handover import Handover                    # noqa: PLC0415
-        self.mugil_handover = Handover(cfg, hold=lambda: self.workload.hold("upload"))
-        # And freeing space, only when somebody presses Free (mugil/free.py).
-        from .mugil.free import Freeing                         # noqa: PLC0415
-        self.mugil_free = Freeing(cfg, lambda: db.connect(cfg.db_path),
-                                  hold=lambda: self.workload.hold("upload"))
-        # And a new Primary's library copied back from the Secondary (mugil/rebuild.py).
-        from .mugil.rebuild import Rebuild                      # noqa: PLC0415
-        self.mugil_rebuild = Rebuild(cfg, hold=lambda: self.workload.hold("upload"),
-                                     done=self._rebuilt)
-        # The files only the Secondary has, brought in here (mugil/bring_in.py),
-        # and on the Secondary, the look for them (mugil/survey.py).
-        from .mugil.bring_in import BringIn                     # noqa: PLC0415
-        self.mugil_bring_in = BringIn(cfg, hold=lambda: self.workload.hold("upload"),
-                                      done=self._brought_in)
-        self.mugil_survey = None
-        # And the two finding each other: the Secondary's wait for a Primary
-        # and its answer to the Primary's question (ninaivu/mugil/meeting.py).
-        from .mugil import display_name                         # noqa: PLC0415
-        from .mugil.meeting import Beacon, Introductions, Welcome  # noqa: PLC0415
-        self.mugil_welcome = Welcome()
-        self.mugil_introductions = Introductions()
-        self.mugil_beacon = Beacon(cfg, self.mugil_welcome, lambda: display_name(cfg))
-        # And, on a Secondary copied to by hand, the check of that copy
-        # (mugil/adopt.py).
-        from .mugil.adopt import Adopter                        # noqa: PLC0415
-        self.mugil_adopter = Adopter(cfg)
-        # And the Secondary waking the Primary for its catch-up (mugil/wake.py).
-        from .mugil.wake import Waker                           # noqa: PLC0415
-        self.mugil_waker = Waker(cfg)
-        # And on the Secondary, the family app's read-only copy served on its
-        # own family port while the Primary is off (mugil/family_view.py).
-        from .mugil.family_view import FamilyView               # noqa: PLC0415
-        self.mugil_family_view = FamilyView(cfg)
-        #: The hand-over being served and its front door, where the Secondary's
-        #: family view sets them (mugil/family_view.py). None otherwise.
-        self.replica = None
-        self.replica_front = None
         # An encrypted copy away from home. See ninaivu/cloud/offsite.py.
         from .cloud.offsite import Offsite                      # noqa: PLC0415
         self.offsite = Offsite(cfg, lambda: db.connect(cfg.db_path),
@@ -355,7 +297,7 @@ class Services(ScanPlanning):
         from .copies.drill import BackupDrill                   # noqa: PLC0415
         self.backup_drill = BackupDrill(
             cfg, connect_db=lambda: db.connect(cfg.db_path), mirror=self.mirror,
-            offsite=self.offsite, cloud=self.cloud, courier=self.mugil_courier,
+            offsite=self.offsite, cloud=self.cloud,
             backups=self.backups, restore_tests=self.restore_tests,
             hold=lambda: self.workload.hold("upload"), notify=self._tell_somebody)
         # Damaged files put back from a copy that matches, and the storage
@@ -432,6 +374,11 @@ class Services(ScanPlanning):
         self.describer = Describer(cfg, lambda: db.connect(cfg.db_path),
                                    host=self.model_host,
                                    hold=self.analysis_hold)
+        # The best frame of each burst, by Apple's Vision on the Mac
+        # (media/best_shot.py); nothing elsewhere.
+        from .media.best_shot import BestShot                    # noqa: PLC0415
+        self.best_shot = BestShot(cfg, lambda: db.connect(cfg.db_path),
+                                  hold=self.analysis_hold)
         # The moments inside long videos, by the gallery's picture-search
         # model, while video_moments is on (features/video_moments/media.py).
         from .features.video_moments.media import MomentFinder             # noqa: PLC0415
@@ -461,15 +408,10 @@ class Services(ScanPlanning):
         # The second copy, the off-site copy, the sidecars and the catch-up.
         for keeper in (self.mirror, self.offsite, self.xmp, self.xmp_reader, self.catchup):
             keeper.supervisor = self.supervisor
-        # The two computers' keepers: sending the originals and waking the
-        # Primary.
-        for keeper in (self.mugil_courier, self.mugil_waker,
-                       self.mugil_handover, self.mugil_family_view):
-            keeper.supervisor = self.supervisor
         # The schedule of the nightly storage check.
         self.repairer.supervisor = self.supervisor
         # The AI passes: descriptions, voice stories and moments in videos.
-        for keeper in (self.describer, self.transcriber, self.moment_finder):
+        for keeper in (self.describer, self.transcriber, self.moment_finder, self.best_shot):
             keeper.supervisor = self.supervisor
         self.engine = None
         self._ai_mod = ai_mod
@@ -550,6 +492,10 @@ class Services(ScanPlanning):
         if (finder is not None and payload.get("phase") == "done"
                 and (payload.get("added") or payload.get("updated"))):
             finder.wake()
+        best = getattr(self, "best_shot", None)
+        if (best is not None and payload.get("phase") == "done"
+                and (payload.get("added") or payload.get("updated"))):
+            best.wake()
         # Once the scan has settled: look for sideways photographs among what
         # it indexed, if the household has left that switch on (the default).
         # The survey holds the indexer aside while it runs, so it is started
@@ -580,21 +526,6 @@ class Services(ScanPlanning):
         else:
             from .storage import db                                 # noqa: PLC0415
             db.set_face_person(conn, face_id, person_id, source="confirmed", confidence=1.0)
-
-    def _brought_in(self, folder: str) -> None:
-        """Files brought in from the Secondary: the library they went into is
-        scanned, so the family sees them, and their sidecars are read."""
-        self.scanner.start(folder)
-
-    def _rebuilt(self, folder: str) -> None:
-        """A library copied back from the Secondary: a library here, indexed."""
-        from .api.api_library import take_in_nested             # noqa: PLC0415
-        from .storage import db                                 # noqa: PLC0415
-        if not any(str(Path(r)) == str(Path(folder)) for r in self.cfg.roots):
-            self.cfg.add_library(folder)
-            take_in_nested(self.cfg, db.connect(self.cfg.db_path), folder)
-            self.cfg.save()
-        self.scanner.start(folder)
 
     def _tell_somebody(self, event: str, summary: str, detail: str) -> None:
         """A notification, if the household has set somewhere to send one."""
@@ -674,13 +605,25 @@ class Services(ScanPlanning):
         except OSError:
             pass
 
+    #: What the retired display copies, smaller-videos trial and video
+    #: compression of earlier versions left in the state folder.
+    OLD_FOLDERS = ("display", "video-trial")
+    OLD_FILES = ("mugil-display.db", "video-trial.db", "compress-queue.json")
+
     def _clear_old_copies(self) -> None:
-        """What the retired display copies, smaller-videos trial and video
-        compression left in the state folder goes (mugil/free.py). Never
-        stops the start, and never touches the library."""
+        """Remove what earlier versions' smaller copies left in the state
+        folder: nothing shows or makes them any more. Never stops the start,
+        and never touches the library."""
+        import shutil                                           # noqa: PLC0415
+        base = Path(self.cfg.state_dir)
         try:
-            from .mugil import free                             # noqa: PLC0415
-            free.clear_old_copies(self.cfg.state_dir)
+            for name in self.OLD_FOLDERS:
+                if (base / name).is_dir():
+                    shutil.rmtree(base / name, ignore_errors=True)
+            for name in self.OLD_FILES:
+                for path in (base / name, base / (name + "-wal"), base / (name + "-shm")):
+                    if path.is_file():
+                        path.unlink(missing_ok=True)
         except Exception:                                       # noqa: BLE001
             logging.getLogger(__name__).debug("the old smaller copies were left as they are",
                                               exc_info=True)
@@ -696,36 +639,6 @@ class Services(ScanPlanning):
         except Exception:                                       # noqa: BLE001
             logging.getLogger(__name__).exception(
                 "could not clear half-written compressed videos")
-
-    def _wait_for_a_primary(self) -> None:
-        """Two computers: a new Secondary not paired yet waits half an hour
-        for its Primary from each start, and answers the Primary's question.
-
-        Not one that keeps originals already: whoever taps first in a wait
-        is paired, with nobody asked at this computer, and could then read
-        every original kept here. Unpaired with originals on it (the Primary
-        was replaced), it waits only when somebody opens the wait on its
-        console."""
-        from .mugil import SECONDARY, pairing, role             # noqa: PLC0415
-        from .mugil.hold import Holding, find_moved             # noqa: PLC0415
-        if role(self.cfg) == SECONDARY:
-            try:
-                find_moved(self.cfg)
-            except Exception:                                   # noqa: BLE001 - looked for, not needed
-                logging.getLogger(__name__).warning("could not look for the originals folder",
-                                                    exc_info=True)
-        if role(self.cfg) == SECONDARY and pairing.load(self.cfg.state_dir) is None:
-            folder = str(getattr(self.cfg, "mugil_originals_dir", "") or "")
-            try:
-                keeps = bool(folder) and Holding(folder).last_kept() is not None
-            except Exception:                                   # noqa: BLE001 - asked, not needed
-                keeps = True
-            if not keeps:
-                self.mugil_welcome.open()
-        self.mugil_beacon.keep()
-        self.mugil_waker.keep()
-        self.mugil_adopter.resume()
-        self.mugil_family_view.keep()
 
     def _prepare_new_files_folder(self) -> None:
         """Set up the new-files folder now if a library folder is read-only.
@@ -771,10 +684,7 @@ class Services(ScanPlanning):
         self.backup_drill.keep()
         self.index_copy.start()
         self.mirror.keep()
-        self.mugil_courier.keep()
         self._clear_old_copies()
-        self.mugil_handover.keep()
-        self._wait_for_a_primary()
         self.repairer.keep()
         self.offsite.keep()
         self.xmp.keep()
@@ -786,6 +696,7 @@ class Services(ScanPlanning):
         self.transcriber.keep()
         self.describer.keep()
         self.moment_finder.keep()
+        self.best_shot.keep()
         self.catchup.keep()
         # Before any page can ask after them: a film or book still marked
         # "being made" with nothing making it is shown as failed.
@@ -1062,8 +973,6 @@ class Services(ScanPlanning):
         something this way answers the ``carry_on`` hook (ninaivu/features).
         Never on the Pi, which only serves a copy.
         """
-        if self.replica is not None:
-            return
         from . import features                                   # noqa: PLC0415
         from .storage import db, resume                          # noqa: PLC0415
 
@@ -1333,7 +1242,7 @@ class Services(ScanPlanning):
         walked, which reads only what is new or changed.
         """
         roots = [root for root in roots if root in self.cfg.libraries]
-        if not roots or self.replica is not None:
+        if not roots:
             return
         self.scanner.rewatch(roots)
         walk = list(roots)
@@ -1449,17 +1358,6 @@ class Services(ScanPlanning):
         if getattr(self, "tv_album", None) is not None:
             attempt("the TV album", self.tv_album.close)
         for name, label in (("mirror", "the second copy"), ("offsite", "the off-site copy"),
-                            ("mugil_courier", "sending the originals"),
-                            ("mugil_beacon", "answering the Primary"),
-                            ("mugil_waker", "waking the Primary"),
-                            ("mugil_handover", "sending the family app's copy"),
-                            ("mugil_free", "bringing originals back"),
-                            ("mugil_rebuild", "rebuilding the library"),
-                            ("mugil_bring_in", "bringing in the Secondary's files"),
-                            ("mugil_survey", "looking for the Secondary's own files"),
-                            ("mugil_topology", "the census and the proof"),
-                            ("mugil_adopter", "checking the copy made by hand"),
-                            ("mugil_family_view", "the family view"),
                             ("repairer", "the repair"), ("xmp", "the sidecars"),
                             ("xmp_reader", "reading the sidecars"),
                             ("keepsake", "the family archive"), ("importer", "the import")):
@@ -1475,6 +1373,9 @@ class Services(ScanPlanning):
         if getattr(self, "moment_finder", None) is not None:
             attempt("finding moments in videos",
                     functools.partial(self.moment_finder.stop, join=True))
+        if getattr(self, "best_shot", None) is not None:
+            attempt("judging burst frames",
+                    functools.partial(self.best_shot.stop, join=True))
         if (getattr(self, "_model_host", None) is not None
                 or getattr(self, "_quick_host", None) is not None):
             attempt("the AI model host", self.close_model_host)
@@ -1756,6 +1657,13 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
         Shutdown answers for itself: 404 to anything not from this computer.
         """
         from .server import remote as _remote                   # noqa: PLC0415
+        if getattr(cfg, "tailscale_only", False) and request.path not in ("/healthz", "/readyz") \
+                and not _remote.this_mac_or_tailnet(request.remote_addr, headers=request.headers):
+            return jsonify({
+                "error": ("Ninaivu answers only this Mac and devices on Tailscale. "
+                          "Sign this device in to Tailscale, or turn off tailscale_only "
+                          "in Remote access settings."),
+                "status": 403}), 403
         if _remote.plain_http_from_internet(request):
             return jsonify({
                 "error": ("Ninaivu does not answer the internet over plain HTTP: "
@@ -1907,10 +1815,6 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
                 # answers 404 rather than 403 to everything else. See
                 # admin_api.shutdown.
                 or path == "/api/admin/shutdown"
-                # The other computer of a pair, which has no session either:
-                # each request is signed with the pairing's key, and the routes
-                # check that themselves (api/mugil_api.py).
-                or path.startswith("/api/mugil/")
             )
             if not g.user.is_admin and not open_paths:
                 return jsonify({
@@ -1959,9 +1863,6 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
                 # door as a share link: the token is the only authority.
                 or path.startswith("/api/ask/")
                 or path.startswith("/ask/")
-                # The other computer of a pair: no session; its routes check
-                # the pairing themselves and refuse the internet.
-                or path.startswith("/api/mugil/")
                 or path == "/sw.js"
                 or path == "/healthz"
                 or path == "/readyz"
@@ -2078,7 +1979,7 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
 #: What the family app still answers during maintenance: the page itself, so
 #: it can show the notice; signing in, so an administrator can; and the
 #: question of whether it is over.
-_MAINTENANCE_OPEN = ("/static/", "/api/auth/", "/api/mugil/")
+_MAINTENANCE_OPEN = ("/static/", "/api/auth/")
 _MAINTENANCE_OPEN_EXACT = ("/", "/api/me", "/api/maintenance", "/sw.js",
                            "/manifest.webmanifest", "/healthz", "/readyz",
                            "/ninaivu-ca.crt", "/cert", "/favicon.ico")
@@ -2161,8 +2062,6 @@ def _console_blueprints() -> tuple:
     from .api.server_api import server_bp
     from .api.setup_check_api import setup_check_bp
     from .api.import_api import import_bp
-    from .api.mugil_api import mugil_bp, mugil_peer_bp
-    from .api.mugil_update_api import mugil_update_bp, mugil_update_peer_bp
 
     return (
         admin_bp,
@@ -2188,13 +2087,6 @@ def _console_blueprints() -> tuple:
         setup_check_bp,
         # Importing an export reads any folder on this machine: console only.
         import_bp,
-        # Two computers: the Secondary writes the originals it is sent to its
-        # disk; the console answers the Primary too, when given its address.
-        mugil_bp,
-        mugil_peer_bp,
-        # The Primary sending the Secondary a newer Ninaivu (mugil/update.py).
-        mugil_update_bp,
-        mugil_update_peer_bp,
     )
 
 
@@ -2204,25 +2096,9 @@ def create_home_app(services: Services) -> Flask:
     from .api import bp
 
     app = _base_app(services, FACE_HOME, "index.html")
-    # The other computer of a pair, Primary to Secondary: the family app's
-    # port is the one the house network reaches (api/mugil_api.py).
-    from .api.mugil_api import mugil_peer_bp
-    from .api.mugil_update_api import mugil_update_peer_bp
-    _register(app, (bp, accounts, home_accounts, mugil_peer_bp, mugil_update_peer_bp))
+    _register(app, (bp, accounts, home_accounts))
     extensions.install(app, services.cfg, FACE_HOME)
     _declared(app, FACE_HOME)
-    front = getattr(services, "replica_front", None)
-    if front is not None:
-        # The Secondary's family view: a read-only copy
-        # (ninaivu/replica/front.py).
-        from .replica import front as front_mod             # noqa: PLC0415
-        front_mod.install(app, front)
-    view = getattr(services, "mugil_family_view", None)
-    if view is not None and front is None:
-        # On a Secondary, the family view in front of its own family app
-        # while the Primary is off (ninaivu/mugil/family_view.py).
-        from .mugil import family_view                      # noqa: PLC0415
-        family_view.install(app, view)
     return app
 
 

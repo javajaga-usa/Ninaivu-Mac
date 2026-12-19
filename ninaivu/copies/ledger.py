@@ -3,8 +3,7 @@
 Each way of keeping a copy has always kept its own record, keyed by where
 the file lives in the library: ``mirror_copies`` for the second disk,
 ``offsite_copies`` for the encrypted copy away from home, ``cloud_uploads``
-for Google Drive, and ``mugil-sent.db`` for what the Secondary confirmed.
-Four records, four shapes, and no one place that answers the household's
+for Google Drive. Three records, three shapes, and no one place that answers the household's
 question: *is this photograph kept somewhere else, and where?*
 
 The ledger is that place: one row per photograph per destination, keyed by
@@ -15,8 +14,7 @@ same places. Its table, ``copies``, is index migration 3
 
 Each engine writes its row as it confirms a copy (:func:`confirm`): the
 second disk when a file is copied and read back, the off-site copy when an
-object is stored, Google Drive when an upload is done, and the Primary when
-the Secondary says it holds a file. The row is ``verified`` and says when.
+object is stored, and Google Drive when an upload is done. The row is ``verified`` and says when.
 It is written where the engine records its own success, in the same
 transaction or right after it, and a failure to write it is logged and
 never stops the copy: the engine's own record is still the one it acts on.
@@ -43,7 +41,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from contextlib import closing
 from pathlib import Path
 from typing import Any, Iterable, Sequence
 
@@ -61,10 +58,6 @@ HELD = (KEPT, VERIFIED)
 #: The engine's record of it has gone: it may be there, but nobody says so.
 UNCONFIRMED = "unconfirmed"
 
-#: The file on the Primary where the Secondary's confirmations are kept
-#: (mugil/courier.py SENT): named here so filling the ledger does not import
-#: the courier, which is not needed to read it.
-SENT = "mugil-sent.db"
 
 #: A file in the library, joined to its fingerprint when the fingerprint is
 #: of the file as it is now: its place in ``locations``, which carries one
@@ -162,47 +155,9 @@ def _from_drive(conn: sqlite3.Connection, **_: Any) -> bool:
     return True
 
 
-def _from_secondary(conn: sqlite3.Connection, *, state_dir: Path | str | None = None,
-                    **_: Any) -> bool:
-    """The Secondary (mugil/courier.py): what it confirmed holding, by path,
-    size, modified time and its own fingerprint, kept in ``mugil-sent.db``
-    beside the index. Read through a connection of its own, read-only: the
-    courier may be writing to it."""
-    folder = Path(state_dir) if state_dir else state_dir_of(conn)
-    if folder is None or not (folder / SENT).is_file():
-        return True
-    try:
-        with closing(sqlite3.connect(f"{(folder / SENT).as_uri()}?mode=ro", uri=True,
-                                     timeout=30)) as sent:
-            if not _has_table(sent, "sent"):
-                return True
-            rows = sent.execute("SELECT root, rel_path, size, mtime, algo, digest, sent_at "
-                                "FROM sent").fetchall()
-    except sqlite3.Error as exc:
-        log.info("the Secondary's record could not be read for the ledger: %s", exc)
-        return False
-    conn.execute("DROP TABLE IF EXISTS temp.copies_sent")
-    conn.execute("CREATE TEMP TABLE copies_sent (root TEXT, rel_path TEXT, size INTEGER, "
-                 "mtime REAL, algo TEXT, digest TEXT, sent_at REAL)")
-    try:
-        conn.executemany("INSERT INTO temp.copies_sent VALUES (?,?,?,?,?,?,?)", rows)
-        # Where both fingerprints are of one kind, they must agree as well.
-        conn.execute(
-            "INSERT OR IGNORE INTO temp.copies_found(fingerprint, size, verified_at) "
-            "SELECT " + _FP + ", a.size, MAX(s.sent_at) FROM temp.copies_sent s "
-            "JOIN assets a ON a.root = s.root AND a.rel_path = s.rel_path AND a.size = s.size "
-            f"AND ABS(a.mtime - s.mtime) < 0.001 {_FINGERPRINTED} "
-            "WHERE substr(l.fingerprint, 1, length(s.algo) + 1) != s.algo || ':' "
-            "OR l.fingerprint = s.algo || ':' || s.digest GROUP BY 1")
-    finally:
-        conn.execute("DROP TABLE IF EXISTS temp.copies_sent")
-    return True
-
-
 #: Every destination the ledger is filled for, by its name in the ledger.
 SOURCES = {
     "mirror": _from_mirror,
-    "secondary": _from_secondary,
     "offsite": _from_offsite,
     "drive": _from_drive,
 }

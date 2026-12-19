@@ -162,7 +162,7 @@ def test_the_advanced_page_sends_a_folder_rename_to_mugil(cfg):
     into the folder whose id was remembered."""
     from ninaivu.server import settings_groups
 
-    with pytest.raises(settings_groups.BadValue, match="Mugil"):
+    with pytest.raises(settings_groups.BadValue, match="Cloud backup"):
         settings_groups.apply(cfg, {"cloud_folder_name": "Elsewhere"})
 
 

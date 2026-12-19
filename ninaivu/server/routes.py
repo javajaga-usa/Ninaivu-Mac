@@ -148,10 +148,7 @@ OPEN: dict[str, tuple[str, str]] = {
 }
 
 #: Blueprints whose every route is guarded by the blueprint itself.
-BLUEPRINTS: dict[str, tuple[str, str]] = {
-    "mugil_peer": ("peer", "signed with the pairing key (mugil_api._peer_only)"),
-    "mugil_update_peer": ("peer", "signed with the pairing key, house network only"),
-}
+BLUEPRINTS: dict[str, tuple[str, str]] = {}
 
 
 def declare(access: str, why: str):

@@ -14,7 +14,6 @@ import pytest
 
 from ninaivu.api import admin_api
 from ninaivu.media.scanner import Scanner
-from ninaivu.mugil.bring_in import _deleted_here
 from ninaivu.storage import db, on_purpose, recycle
 from ninaivu.storage.mirror import Mirror
 from ninaivu.storage.repair import Repairer, candidates
@@ -68,8 +67,6 @@ def test_said_to_be_removed_on_purpose_it_is_forgotten_and_never_comes_back(lib)
     assert db.get_bitrot_summary(conn)["missing"] == 0, "no longer listed as missing"
     assert db.current_bitrot_issues(conn) == []
     assert on_purpose.deleted_on_purpose(conn, lib["root"], lib["rel"])
-    assert _deleted_here(conn, lib["root"], lib["rel"], lib["size"]), \
-        "the Secondary's bring-in leaves it where it is"
     fixer = repairer(lib)
     fixer.start(missing=True)
     fixer.join(30)
@@ -104,7 +101,7 @@ def test_a_scan_that_forgets_a_removed_file_records_it(lib):
     Scanner(lib["cfg"])._run(Path(lib["root"]), full=True)
     conn = lib["conn"]
     assert conn.execute("SELECT 1 FROM assets WHERE id=?", (lib["id"],)).fetchone() is None
-    assert _deleted_here(conn, lib["root"], lib["rel"], lib["size"])
+    assert on_purpose.deleted_on_purpose(conn, lib["root"], lib["rel"])
 
 
 def test_deleting_in_ninaivu_counts_as_on_purpose(lib):

@@ -459,7 +459,7 @@ def update_album(conn: sqlite3.Connection, album_id: int,
 #: The columns a duplicate group's members are read with: what best_of ranks
 #: by, and what the Duplicates review draws (a thumbnail, a name, a size).
 DUPLICATE_COLUMNS = ("id", "dup_group", "filename", "ext", "kind", "folder", "size",
-                     "width", "height", "sharpness", "thumb", "indexed_at", "rotation",
+                     "width", "height", "sharpness", "looks", "thumb", "indexed_at", "rotation",
                      "date_key")
 
 
@@ -501,8 +501,11 @@ def duplicate_groups(conn: sqlite3.Connection, roots: Sequence[str] | str, *,
 def best_of(items: Sequence[dict[str, Any]]) -> int | None:
     """Which frame of a near-identical group is the one worth keeping.
 
-    Sharpest first — that is what separates one frame of a burst from the
-    next. Resolution and file size break the tie, in that order, because two
+    Best looking first, where Apple's Vision has judged every frame
+    (``looks``, media/best_shot.py): it sees closed eyes, a tilted horizon
+    and a face turned away, which sharpness alone does not. Otherwise, and
+    between frames it judges alike, sharpest first — that is what separates
+    one frame of a burst from the next. Resolution and file size break the tie, in that order, because two
     copies of the same shot differ by how much of it survived, not by
     content. Anything a person has already marked wins outright: a favourite
     or a starred frame is a decision, and Ninaivu does not overrule it.
@@ -512,11 +515,17 @@ def best_of(items: Sequence[dict[str, Any]]) -> int | None:
     if not items:
         return None
 
+    # Only when every frame was judged: a frame judged before the others
+    # must not win for having been judged first.
+    judged = all(item.get("looks") is not None for item in items)
+
     def rank(item: dict[str, Any]) -> tuple:
         pixels = int(item.get("width") or 0) * int(item.get("height") or 0)
         return (
             1 if item.get("favorite") else 0,
             int(item.get("rating") or 0),
+            # Rounded: two frames a hair apart are a tie for sharpness to break.
+            round(float(item["looks"]), 1) if judged else 0.0,
             # Never measured sorts below every measured frame rather than
             # above them, which -1.0 would not do for a genuinely flat photo.
             float(item["sharpness"]) if item.get("sharpness") is not None

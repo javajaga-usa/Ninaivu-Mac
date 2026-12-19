@@ -34,15 +34,5 @@ ok('each named as the household knows it',
 const offs = await page.$$eval('#copies-destinations .card-sub', (nodes) => nodes.map((n) => n.textContent.trim()));
 ok('a copy not set up says Off', offs.includes('Off'), JSON.stringify(offs));
 
-/* ---------- in Tamil ---------- */
-await page.evaluate(() => { localStorage.setItem('ninaivu.lang', 'ta'); });
-await page.reload();
-await page.click('#tab-groups button[data-group="backup"]').catch(() => {});
-await page.click('#tabs button[data-tab="health"]');
-await page.waitForFunction(() => document.querySelector('#copies-headline')?.textContent.trim(),
-  null, { timeout: 15000 });
-const tamil = await page.$$eval('#copies-destinations .card-label', (nodes) => nodes.map((n) => n.textContent.trim()));
-ok('in Tamil, the copies are named in Tamil', tamil.includes('இரண்டாவது வட்டு'), JSON.stringify(tamil));
-
 ok('no script errors', errs.length === 0, errs.join('\n'));
 await done(b);

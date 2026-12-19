@@ -119,7 +119,7 @@
       <button role="tab" data-tab="visibility" data-group="people" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg><span class="tab-label" data-i18n="Visibility">Visibility</span></button>
       <button role="tab" data-tab="faces" data-group="people" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="10" r="2.5"/><path d="M8 17a4 4 0 0 1 8 0"/></svg><span class="tab-label" data-i18n="Faces">Faces</span><span class="tab-count" hidden></span></button>
       <span class="tab-group-label" aria-hidden="true" data-i18n="Backup & health">Backup &amp; health</span>
-      <button role="tab" data-tab="cloud" data-group="backup" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9a4.75 4.75 0 0 1-.5 9.5Z"/></svg><span class="tab-label" data-i18n="Mugil">Mugil</span><span class="tab-count" hidden></span></button>
+      <button role="tab" data-tab="cloud" data-group="backup" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18.5a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9a4.75 4.75 0 0 1-.5 9.5Z"/></svg><span class="tab-label" data-i18n="Cloud backup">Cloud backup</span><span class="tab-count" hidden></span></button>
       <button role="tab" data-tab="health" data-group="backup" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2.5-6 5 12 2.5-6h4"/></svg><span class="tab-label" data-i18n="Health">Health</span><span class="tab-count" hidden></span></button>
       <button role="tab" data-tab="restore" data-group="backup" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 1 2.34 5.66M4 20v-5h5"/><path d="M12 8v4l3 2"/></svg><span class="tab-label" data-i18n="Restore">Restore</span></button>
       <button role="tab" data-tab="handover" data-group="backup" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5A.5.5 0 0 1 6.5 20V4a.5.5 0 0 1 .5-.5Z"/><path d="M14 3.5V8h4M9.5 12.5h5M9.5 16h5"/></svg><span class="tab-label" data-i18n="Handover">Handover</span><span class="tab-count" hidden></span></button>
@@ -1038,7 +1038,7 @@
       <div class="admin-guide-copy">
         <p class="admin-guide-kicker" data-i18n="Your guide">Your guide</p>
         <h2 data-i18n="Another copy. More peace of mind.">Another copy. More peace of mind.</h2>
-        <p class="admin-guide-description" data-i18n="Mugil keeps an encrypted cloud copy. Connect your account, review protection, and check backup progress.">Mugil keeps an encrypted cloud copy. Connect your account, review protection, and check backup progress.</p>
+        <p class="admin-guide-description" data-i18n="Cloud backup keeps an encrypted cloud copy. Connect your account, review protection, and check backup progress.">Cloud backup keeps an encrypted cloud copy. Connect your account, review protection, and check backup progress.</p>
         <ul class="admin-guide-topics" aria-label="At a glance" data-i18n-label="At a glance"><li data-i18n="Connect account">Connect account</li><li data-i18n="Review encryption">Review encryption</li><li data-i18n="Monitor backups">Monitor backups</li></ul>
       </div>
     </div>
@@ -1046,7 +1046,7 @@
     <!-- what this does, before anything is switched on -->
     <div class="block">
       <div class="block-head">
-        <h2 data-i18n="Mugil — cloud backup">Mugil — cloud backup</h2>
+        <h2 data-i18n="Cloud backup">Cloud backup</h2>
         <span class="ar-indexer" id="cl-version" data-i18n="one way · Google Drive">one way · Google Drive</span>
       </div>
       <p class="hint" data-i18n-rich="A second copy of the library, kept in one folder in a Google Drive account you choose. It only ever goes &lt;strong&gt;out&lt;/strong&gt;.">
@@ -1118,8 +1118,6 @@
       <p class="hint" data-i18n="An encrypted copy of every original at Backblaze B2, another S3 service, or a folder on a disk kept somewhere else. The file names are encrypted too, and nothing there is ever replaced or deleted.">An encrypted copy of every original at Backblaze B2, another S3 service,
         or a folder on a disk kept somewhere else. The file names are encrypted too, and nothing
         there is ever replaced or deleted.</p>
-      <p class="hint" id="os-source" hidden data-i18n="This computer is the Secondary: it sends the copy from the originals it keeps, so it goes even while the Primary sleeps. Turn the Primary's own copy off.">This computer is the Secondary: it sends the copy from the originals it keeps,
-        so it goes even while the Primary sleeps. Turn the Primary's own copy off.</p>
       <div id="os-key-row" hidden>
         <p class="hint" data-i18n="The copy is encrypted with the household's backup key. Make it under Encryption on this page, or on a second computer bring the same key from its recovery file:">The copy is encrypted with the household's backup key. Make it under
           Encryption on this page, or on a second computer bring the same key from its recovery file:</p>

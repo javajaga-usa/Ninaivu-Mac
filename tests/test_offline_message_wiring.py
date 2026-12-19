@@ -42,13 +42,13 @@ def test_family_app_shows_only_the_offline_message():
     assert "body.is-offline .content > :not(#offline-banner):not(#empty)" in css
 
 
-def test_offline_strings_are_in_english_and_tamil():
+def test_offline_strings_are_in_english():
     keys = [
         "Ninaivu is offline. Reconnecting automatically…",
         "Ninaivu is offline at {host}. Reconnecting automatically…",
         "Ninaivu is offline",
     ]
-    for code in ("en", "ta"):
+    for code in ("en",):
         table = json.loads(_read(f"i18n/{code}.json"))
         for key in keys:
             assert table.get(key), f"{code} lacks {key!r}"

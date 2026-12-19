@@ -4,8 +4,7 @@ person who looks after this computer cannot any more.
 ``routes.py`` is what was ``features/handover/routes.py`` and ``storage.py`` what was
 ``features/handover/storage.py``; the old names are kept as the very same modules. Its
 routes are on the family API and, on the console, on the administrator's
-beside it. (Mugil's handover to a second computer, ``mugil/handover.py``, is
-a different thing and stays with Mugil.) Always on.
+beside it. Always on.
 """
 from .. import WITH_THE_CONSOLE, Feature, Tables
 

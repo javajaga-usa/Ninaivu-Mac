@@ -152,12 +152,11 @@ def test_the_control_panel_falls_back_to_the_tray_without_tk(monkeypatch):
 
 def test_the_macos_download_is_used_as_a_household_would_before_a_release():
     """tools/check_portable.py, on the macOS job's own runner: the download
-    used the way a household uses it, and two copies of it paired."""
+    used the way a household uses it."""
     yaml = pytest.importorskip("yaml")
     flow = yaml.safe_load((ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8"))
     runs = " ".join(s.get("run", "") for s in flow["jobs"]["macos"]["steps"])
     assert "tools/check_portable.py check" in runs
-    assert "tools/check_portable.py pair" in runs
 
 
 def test_each_download_is_checked_by_opening_its_one_starter():

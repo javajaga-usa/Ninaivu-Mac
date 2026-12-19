@@ -669,7 +669,7 @@ const PAGE_DESCRIPTIONS = {
   'ai-models': i18n.key('What the scan does with AI, and the models it does it with.'),
   'ai-server': i18n.key('Configure the service that powers your AI features.'),
   library: i18n.key('Library folders, and how they are indexed.'),
-  cloud: i18n.key('Mugil: the encrypted copy of the library in the cloud, and how it is going.'),
+  cloud: i18n.key('Cloud backup: the encrypted copy of the library in the cloud, and how it is going.'),
   restore: i18n.key('Bring photographs back from the cloud copy — carefully, and never over what is here.'),
   health: i18n.key('Drives, storage checks, problems and the copies of the index.'),
   settings: i18n.key('This home’s name, extensions, and what is installed on this computer.'),

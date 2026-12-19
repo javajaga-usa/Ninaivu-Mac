@@ -9,6 +9,7 @@ whose packages are missing says which command to run.
 from __future__ import annotations
 
 import importlib.util
+import sys
 import logging
 from typing import Any
 
@@ -38,6 +39,22 @@ INSTALL_HINTS = {
 }
 
 
+#: Said instead of an install command where the package cannot be installed
+#: on this Python: there is no onnxruntime for Python 3.15 yet
+#: (microsoft/onnxruntime#33271), so the requirement files leave it out there
+#: and its models wait. They come back by themselves once one ships.
+NOT_ON_THIS_PYTHON = {
+    "onnxruntime": "Waiting for onnxruntime to support Python 3.15; nothing to install yet.",
+}
+
+
+def install_hint(package: str) -> str | None:
+    """What the AI models page says to do about a missing *package*."""
+    if sys.version_info >= (3, 15) and package in NOT_ON_THIS_PYTHON:
+        return NOT_ON_THIS_PYTHON[package]
+    return INSTALL_HINTS.get(package)
+
+
 def _packages() -> dict[str, Any]:
     info: dict[str, Any] = {}
     for name in ("onnxruntime", "tokenizers", "torch", "open_clip", "transformers", "diffusers",
@@ -61,8 +78,8 @@ def _payload() -> dict[str, Any]:
     models = []
     for model_id in model_catalog.MODELS:
         entry = model_catalog.describe(model_id)
-        entry["install_hints"] = sorted({INSTALL_HINTS[p] for p in entry["missing_packages"]
-                                         if p in INSTALL_HINTS})
+        entry["install_hints"] = sorted({hint for p in entry["missing_packages"]
+                                         if (hint := install_hint(p))})
         models.append(entry)
     cfg = current_app.config["MV_CONFIG"]
     ai_on = bool(cfg.ai_enabled) and (cfg.ai_engine or "auto").lower() in ("auto", "clip") \
@@ -108,7 +125,7 @@ def _payload() -> dict[str, Any]:
 
 
 def _engine_state(cfg: Any, engine_name: str, onnx_ready: bool) -> dict[str, Any]:
-    from ..runtime import florence                 # noqa: PLC0415
+    from ..runtime import describer as describer_mod, florence  # noqa: PLC0415
     from ..models.search import runner as siglip                 # noqa: PLC0415
     from ..storage import descriptions                     # noqa: PLC0415
     services = current_app.config.get("MV_SERVICES")
@@ -123,11 +140,11 @@ def _engine_state(cfg: Any, engine_name: str, onnx_ready: bool) -> dict[str, Any
             "made": descriptions.count(conn),
             # Before any model is downloaded: what the suggested one would describe.
             "owed": descriptions.count_owed(
-                conn, florence.version() or florence.version_of(florence.suggested_model())),
-            "waits_for": florence.ready() or "",
+                conn, describer_mod.version() or florence.version_of(florence.suggested_model())),
+            "waits_for": describer_mod.ready() or "",
             # Which description model is in use, and which one this
             # computer has the memory for (large from 24 GB).
-            "model": florence.chosen_model() or "",
+            "model": describer_mod.model_in_use() or "",
             "suggested": florence.suggested_model(),
             **({k: v for k, v in describer.status().items()
                 if k in ("running", "done", "failed", "message", "per_picture")}

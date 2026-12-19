@@ -146,7 +146,7 @@ def main() -> int:
         print("  1 audio file")
 
     print(f"\nSample library ready at {root}")
-    print(f"Start it with:  python start.py {root}")
+    print(f"Start it with:  python launcher/start.py {root}")
     return 0
 
 

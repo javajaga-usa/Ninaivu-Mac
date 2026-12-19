@@ -6,23 +6,18 @@ record) used one core however many the computer has; only the parts inside
 C libraries ran side by side. Worker processes each have their own, so a
 twenty-core Mac keeps twenty cores busy.
 
-Processes are started with ``spawn`` on every computer, the way macOS and
-Windows start them anyway: a ``fork`` of a server with dozens of threads can
+Processes are started with ``spawn``, the way macOS starts them anyway: a ``fork`` of a server with dozens of threads can
 copy a lock held by one of them and hang the child. Each worker sets OpenCV
 to one thread (the pool is the parallelism) and sets up what the server set
 up for its whole process at start (:func:`server_setup`).
-On Windows, a server with no console of its own starts its workers with
-``pythonw`` so no console window opens for each of them (see nowindow.py).
 """
 from __future__ import annotations
 
 import logging
 import multiprocessing
 import os
-import sys
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
-from pathlib import Path
 
 log = logging.getLogger(__name__)
 
@@ -126,6 +121,10 @@ def watch_parent(every: float = PARENT_CHECK_SECONDS) -> None:
 def _worker_start(level: int, setup: dict | None = None) -> None:
     """Run first in every worker process."""
     watch_parent()
+    # Background work, to macOS: every core when nobody is using the
+    # gallery, and out of the way at once when somebody is (utils/qos.py).
+    from ..utils import qos                               # noqa: PLC0415
+    qos.background_work()
     for name in _ONE_THREAD:
         os.environ[name] = "1"
     logging.basicConfig(level=level, format="%(asctime)s %(levelname)s [worker] %(message)s")
@@ -143,18 +142,6 @@ def _worker_start(level: int, setup: dict | None = None) -> None:
     if setup.get("state_dir"):
         from .. import archive                            # noqa: PLC0415
         archive.configure(setup["state_dir"], setup.get("min_media_bytes"))
-
-
-def _quiet_executable() -> str | None:
-    """``pythonw.exe`` beside this Python, on Windows without a console."""
-    if sys.platform != "win32":
-        return None
-    from .. import nowindow                               # noqa: PLC0415
-    if nowindow.has_console():
-        return None
-    here = Path(sys.executable)
-    quiet = here.with_name("pythonw.exe")
-    return str(quiet) if quiet.is_file() and here.name.lower() != "pythonw.exe" else None
 
 
 class WorkerPool:
@@ -175,9 +162,6 @@ class WorkerPool:
 
     def _make(self) -> ProcessPoolExecutor:
         context = multiprocessing.get_context("spawn")
-        quiet = _quiet_executable()
-        if quiet:
-            context.set_executable(quiet)
         return ProcessPoolExecutor(
             max_workers=self.size, mp_context=context,
             initializer=_worker_start,

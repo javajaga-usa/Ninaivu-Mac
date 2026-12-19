@@ -265,7 +265,7 @@ def test_a_line_with_a_count_or_a_date_is_sent_as_its_template_too(services, peo
     assert named["params"]["when"] == {"said": "{count} days ago", "params": {"count": "17"}}
 
 
-def test_every_template_the_overview_can_send_is_in_tamil():
+def test_every_template_the_overview_can_send_is_in_the_locale():
     import json
     import re
     from pathlib import Path
@@ -273,7 +273,7 @@ def test_every_template_the_overview_can_send_is_in_tamil():
     source = Path(safety.__file__).read_text(encoding="utf-8")
     templates = set(re.findall(r'Said\("((?:[^"\\]|\\.)+)"', source))
     assert len(templates) > 30
-    tamil = json.loads((Path(safety.__file__).parents[1] / "static" / "i18n" / "ta.json")
+    tamil = json.loads((Path(safety.__file__).parents[1] / "static" / "i18n" / "en.json")
                        .read_text(encoding="utf-8"))
     missing = sorted(t for t in templates if t not in tamil)
     assert not missing, missing

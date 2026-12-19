@@ -82,38 +82,6 @@ admin | POST                 | /api/admin/migration/move-index | admin | writes 
 admin | GET                  | /api/admin/migration/recovery-cleanup | admin | reads | - | migration.recovery_preview | -
 admin | POST                 | /api/admin/migration/recovery-cleanup | admin | writes | same origin | migration.recovery_start | -
 admin | POST                 | /api/admin/migration/reroot | admin | writes | same origin | migration.reroot | -
-admin | GET                  | /api/admin/mugil | admin | reads | - | mugil.mugil_status | -
-admin | POST                 | /api/admin/mugil/bring-back | admin | writes | same origin | mugil.mugil_bring_back | -
-admin | POST                 | /api/admin/mugil/census | admin | writes | same origin | mugil.mugil_census_take | -
-admin | GET                  | /api/admin/mugil/checklist | admin | reads | - | mugil.mugil_checklist | -
-admin | POST                 | /api/admin/mugil/code | admin | writes | same origin | mugil.mugil_code | -
-admin | GET                  | /api/admin/mugil/free | admin | reads | - | mugil.mugil_free_status | -
-admin | POST                 | /api/admin/mugil/free | admin | writes | same origin | mugil.mugil_free_start | -
-admin | POST                 | /api/admin/mugil/free/stop | admin | writes | same origin | mugil.mugil_free_stop | -
-admin | POST                 | /api/admin/mugil/join | admin | writes | same origin | mugil.mugil_join | -
-admin | POST                 | /api/admin/mugil/look | admin | writes | same origin | mugil.mugil_look | -
-admin | GET                  | /api/admin/mugil/machines | admin | reads | - | mugil.mugil_machines | -
-admin | POST                 | /api/admin/mugil/manual | admin | writes | same origin | mugil.mugil_manual | -
-admin | GET                  | /api/admin/mugil/only-on-secondary | admin | reads | - | mugil.mugil_only_status | -
-admin | POST                 | /api/admin/mugil/only-on-secondary/bring | admin | writes | same origin | mugil.mugil_only_bring | -
-admin | POST                 | /api/admin/mugil/only-on-secondary/look | admin | writes | same origin | mugil.mugil_only_look | -
-admin | POST                 | /api/admin/mugil/only-on-secondary/stop | admin | writes | same origin | mugil.mugil_only_stop | -
-admin | POST                 | /api/admin/mugil/pair | admin | writes | same origin | mugil.mugil_pair | -
-admin | GET                  | /api/admin/mugil/rebuild | admin | reads | - | mugil.mugil_rebuild_status | -
-admin | POST                 | /api/admin/mugil/rebuild | admin | writes | same origin | mugil.mugil_rebuild_start | -
-admin | POST                 | /api/admin/mugil/rebuild/stop | admin | writes | same origin | mugil.mugil_rebuild_stop | -
-admin | POST                 | /api/admin/mugil/role | admin | writes | same origin | mugil.mugil_role | -
-admin | POST                 | /api/admin/mugil/send | admin | writes | same origin | mugil.mugil_send | -
-admin | POST                 | /api/admin/mugil/stop | admin | writes | same origin | mugil.mugil_stop | -
-admin | GET                  | /api/admin/mugil/topology | admin | reads | - | mugil.mugil_topology_status | -
-admin | GET                  | /api/admin/mugil/topology/plan | admin | reads | - | mugil.mugil_topology_plan_read | -
-admin | POST                 | /api/admin/mugil/topology/plan | admin | writes | same origin | mugil.mugil_topology_plan | -
-admin | POST                 | /api/admin/mugil/topology/prove | admin | writes | same origin | mugil.mugil_topology_prove | -
-admin | POST                 | /api/admin/mugil/unpair | admin | writes | same origin | mugil.mugil_unpair | -
-admin | GET                  | /api/admin/mugil/update | admin | reads | - | mugil_update.mugil_update_status | -
-admin | POST                 | /api/admin/mugil/update | admin | writes | same origin | mugil_update.mugil_update_send | -
-admin | POST                 | /api/admin/mugil/wake | admin | writes | same origin | mugil.mugil_wake_now | -
-admin | POST                 | /api/admin/mugil/welcome | admin | writes | same origin | mugil.mugil_welcome | -
 admin | GET                  | /api/admin/notifications | admin | reads | - | admin.notification_settings | -
 admin | POST                 | /api/admin/notifications | admin | writes | same origin | admin.save_notification_settings | -
 admin | POST                 | /api/admin/notifications/test | admin | writes | same origin | admin.test_notification | -
@@ -541,66 +509,6 @@ admin | GET                  | /api/moments/<int:asset_id> | guest | reads | - |
 home  | GET                  | /api/moments/<int:asset_id> | guest | reads | - | api.moments_of_clip | video_moments
 admin | GET                  | /api/moments/<int:asset_id>/frame | guest | reads | - | api.moment_frame | video_moments
 home  | GET                  | /api/moments/<int:asset_id>/frame | guest | reads | - | api.moment_frame | video_moments
-admin | PUT                  | /api/mugil/about-primary | peer | writes | same origin | mugil_peer.mugil_about_primary | -
-home  | PUT                  | /api/mugil/about-primary | peer | writes | same origin | mugil_peer.mugil_about_primary | -
-admin | GET                  | /api/mugil/census | peer | reads | - | mugil_peer.mugil_census_status | -
-home  | GET                  | /api/mugil/census | peer | reads | - | mugil_peer.mugil_census_status | -
-admin | POST                 | /api/mugil/census | peer | writes | same origin | mugil_peer.mugil_census_start | -
-home  | POST                 | /api/mugil/census | peer | writes | same origin | mugil_peer.mugil_census_start | -
-admin | GET                  | /api/mugil/census/file | peer | reads | - | mugil_peer.mugil_census_file | -
-home  | GET                  | /api/mugil/census/file | peer | reads | - | mugil_peer.mugil_census_file | -
-admin | PUT                  | /api/mugil/handover | peer | writes | same origin | mugil_peer.mugil_handover_receive | -
-home  | PUT                  | /api/mugil/handover | peer | writes | same origin | mugil_peer.mugil_handover_receive | -
-admin | POST                 | /api/mugil/handover/remove | peer | writes | same origin | mugil_peer.mugil_handover_remove | -
-home  | POST                 | /api/mugil/handover/remove | peer | writes | same origin | mugil_peer.mugil_handover_remove | -
-admin | POST                 | /api/mugil/handover/withdraw | peer | writes | same origin | mugil_peer.mugil_handover_withdraw | -
-home  | POST                 | /api/mugil/handover/withdraw | peer | writes | same origin | mugil_peer.mugil_handover_withdraw | -
-admin | POST                 | /api/mugil/have | peer | writes | same origin | mugil_peer.mugil_have | -
-home  | POST                 | /api/mugil/have | peer | writes | same origin | mugil_peer.mugil_have | -
-admin | GET                  | /api/mugil/hello | peer | reads | - | mugil_peer.mugil_hello | -
-home  | GET                  | /api/mugil/hello | peer | reads | - | mugil_peer.mugil_hello | -
-admin | GET                  | /api/mugil/inbox | peer | reads | - | mugil_peer.mugil_inbox_list | -
-home  | GET                  | /api/mugil/inbox | peer | reads | - | mugil_peer.mugil_inbox_list | -
-admin | GET                  | /api/mugil/inbox/file | peer | reads | - | mugil_peer.mugil_inbox_file | -
-home  | GET                  | /api/mugil/inbox/file | peer | reads | - | mugil_peer.mugil_inbox_file | -
-admin | PUT                  | /api/mugil/inbox/keys | peer | writes | same origin | mugil_peer.mugil_inbox_keys | -
-home  | PUT                  | /api/mugil/inbox/keys | peer | writes | same origin | mugil_peer.mugil_inbox_keys | -
-admin | POST                 | /api/mugil/inbox/taken | peer | writes | same origin | mugil_peer.mugil_inbox_taken | -
-home  | POST                 | /api/mugil/inbox/taken | peer | writes | same origin | mugil_peer.mugil_inbox_taken | -
-admin | POST                 | /api/mugil/introduce | peer | writes | same origin | mugil_peer.mugil_introduce | -
-home  | POST                 | /api/mugil/introduce | peer | writes | same origin | mugil_peer.mugil_introduce | -
-admin | POST                 | /api/mugil/join | peer | writes | same origin | mugil_peer.mugil_join_answer | -
-home  | POST                 | /api/mugil/join | peer | writes | same origin | mugil_peer.mugil_join_answer | -
-admin | GET                  | /api/mugil/kept | peer | reads | - | mugil_peer.mugil_kept_list | -
-home  | GET                  | /api/mugil/kept | peer | reads | - | mugil_peer.mugil_kept_list | -
-admin | POST                 | /api/mugil/move | peer | writes | same origin | mugil_peer.mugil_move_answer | -
-home  | POST                 | /api/mugil/move | peer | writes | same origin | mugil_peer.mugil_move_answer | -
-admin | GET                  | /api/mugil/originals | peer | reads | - | mugil_peer.mugil_give | -
-home  | GET                  | /api/mugil/originals | peer | reads | - | mugil_peer.mugil_give | -
-admin | PUT                  | /api/mugil/originals | peer | writes | same origin | mugil_peer.mugil_receive | -
-home  | PUT                  | /api/mugil/originals | peer | writes | same origin | mugil_peer.mugil_receive | -
-admin | POST                 | /api/mugil/originals/copy | peer | writes | same origin | mugil_peer.mugil_copy_kept | -
-home  | POST                 | /api/mugil/originals/copy | peer | writes | same origin | mugil_peer.mugil_copy_kept | -
-admin | POST                 | /api/mugil/originals/read-back | peer | writes | same origin | mugil_peer.mugil_read_back | -
-home  | POST                 | /api/mugil/originals/read-back | peer | writes | same origin | mugil_peer.mugil_read_back | -
-admin | POST                 | /api/mugil/originals/verify | peer | writes | same origin | mugil_peer.mugil_verify | -
-home  | POST                 | /api/mugil/originals/verify | peer | writes | same origin | mugil_peer.mugil_verify | -
-admin | POST                 | /api/mugil/pair | peer | writes | same origin | mugil_peer.mugil_pair_answer | -
-home  | POST                 | /api/mugil/pair | peer | writes | same origin | mugil_peer.mugil_pair_answer | -
-admin | GET                  | /api/mugil/survey | peer | reads | - | mugil_peer.mugil_survey_status | -
-home  | GET                  | /api/mugil/survey | peer | reads | - | mugil_peer.mugil_survey_status | -
-admin | POST                 | /api/mugil/survey | peer | writes | same origin | mugil_peer.mugil_survey_start | -
-home  | POST                 | /api/mugil/survey | peer | writes | same origin | mugil_peer.mugil_survey_start | -
-admin | GET                  | /api/mugil/survey/file | peer | reads | - | mugil_peer.mugil_survey_file | -
-home  | GET                  | /api/mugil/survey/file | peer | reads | - | mugil_peer.mugil_survey_file | -
-admin | GET                  | /api/mugil/survey/items | peer | reads | - | mugil_peer.mugil_survey_items | -
-home  | GET                  | /api/mugil/survey/items | peer | reads | - | mugil_peer.mugil_survey_items | -
-admin | GET                  | /api/mugil/update | peer | reads | - | mugil_update_peer.mugil_update_where | -
-home  | GET                  | /api/mugil/update | peer | reads | - | mugil_update_peer.mugil_update_where | -
-admin | PUT                  | /api/mugil/update | peer | writes | same origin | mugil_update_peer.mugil_update_receive | -
-home  | PUT                  | /api/mugil/update | peer | writes | same origin | mugil_update_peer.mugil_update_receive | -
-admin | PUT                  | /api/mugil/wake | peer | writes | same origin | mugil_peer.mugil_wake_asked | -
-home  | PUT                  | /api/mugil/wake | peer | writes | same origin | mugil_peer.mugil_wake_asked | -
 admin | GET                  | /api/occasions | guest | reads | - | api.occasions | -
 home  | GET                  | /api/occasions | guest | reads | - | api.occasions | -
 admin | GET                  | /api/offsite | admin | reads | - | cloud.offsite_status | -

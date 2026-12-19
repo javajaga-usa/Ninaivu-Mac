@@ -1090,6 +1090,12 @@ LATE_COLUMNS: dict[str, dict[str, str]] = {
         "indexed_at": "REAL NOT NULL DEFAULT 0",
         "large_file_reviewed_at": "REAL",
         "added_at": "REAL",
+        # How well made the picture looks, -1 to 1, by Apple's Vision on the
+        # Spectrum edition's Mac (media/best_shot.py): which frame of a burst
+        # goes on top. NULL where it was never judged. Added here only, as
+        # location_inferred is, so a fresh index and an upgraded one agree.
+        "looks": "REAL",
+        "looks_version": "INTEGER NOT NULL DEFAULT 0",
     },
     "recycled": {
         "thumb": "TEXT",

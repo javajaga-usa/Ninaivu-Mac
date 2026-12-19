@@ -290,7 +290,7 @@ def test_trouble_retried_is_said(lib):
 
 def test_the_policy_is_the_households_within_bounds():
     assert health.policy(SimpleNamespace()) == health.DEFAULT_POLICY
-    assert health.policy(SimpleNamespace(backup_policy_copies=9)) == 4
+    assert health.policy(SimpleNamespace(backup_policy_copies=9)) == 3
     assert health.policy(SimpleNamespace(backup_policy_copies=0)) == 1
     assert health.policy(SimpleNamespace(backup_policy_copies="x")) == health.DEFAULT_POLICY
 

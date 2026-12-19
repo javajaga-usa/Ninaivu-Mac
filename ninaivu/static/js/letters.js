@@ -20,8 +20,6 @@ async function call(url, options = {}) {
   return data;
 }
 
-const LANGUAGES = [['ta', 'தமிழ்'], ['en', 'English']];
-
 export class LetterPanel {
   constructor(viewer) {
     this.viewer = viewer;
@@ -114,18 +112,9 @@ export class LetterPanel {
     overlay.querySelector('.lr-play').onclick = () => this.play();
     overlay.querySelector('.lr-edit').placeholder = i18n.t('Type the words of the letter here, line by line as they are written.');
     overlay.querySelector('.lr-edit').setAttribute('aria-label', i18n.t('The words of the letter'));
-    const langs = overlay.querySelector('.lr-langs');
-    langs.setAttribute('aria-label', i18n.t('Read in'));
-    for (const [code, name] of LANGUAGES) {
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'lr-lang';
-      chip.dataset.lang = code;
-      chip.setAttribute('role', 'radio');
-      chip.textContent = name;
-      chip.onclick = () => this.choose(code);
-      langs.appendChild(chip);
-    }
+    // No "Read in" chooser: the edition is in English, and a letter is read
+    // in the language its words are written in.
+    overlay.querySelector('.lr-langs').hidden = true;
     this.viewer.root.appendChild(overlay);
     this.overlay = overlay;
     document.addEventListener('keydown', this.onKey, true);
@@ -140,9 +129,9 @@ export class LetterPanel {
     for (const button of this.overlay.querySelectorAll('.lr-bar .btn, .lr-lang')) button.disabled = !!note;
   }
 
-  /** The language shown chosen: the draft's, the kept words', else Tamil. */
+  /** The language the words are in: the draft's, the kept words', else English. */
   language() {
-    return this.draft?.language || this.status?.language || 'ta';
+    return this.draft?.language || this.status?.language || 'en';
   }
 
   render() {

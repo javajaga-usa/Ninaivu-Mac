@@ -5,7 +5,7 @@
  * originals come back with the sure one marked and open in the viewer, a
  * hidden one is marked for the administrator, and when the library has no
  * copy "Take it in" opens Scan old prints with the print already found. The
- * same in Tamil, and on a phone.
+ * same on a phone.
  *
  * The server's answer is stood in for (page.route): what it compares and
  * who may be shown what is tests/test_find_print.py.
@@ -145,9 +145,6 @@ async function tour({ page, shot, state }, label, words) {
 }
 
 await tour(desk, 'English', { found: 'Found it', hidden: 'Hidden', none: 'no copy' });
-
-const tamil = await visit('ta', { viewport: { width: 1280, height: 800 }, locale: 'ta-IN' });
-await tour(tamil, 'Tamil', { found: 'கிடைத்தது', hidden: 'மறைக்கப்பட்டவை', none: 'நூலகத்தில் இல்லை' });
 
 const phone = await visit('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
                                      isMobile: true, hasTouch: true });

@@ -11,7 +11,6 @@ import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -111,14 +110,6 @@ def test_a_switch_that_cannot_happen_at_the_start_keeps_the_index(two_indexes):
     assert relocate.resolve(current) == current
     assert relocate.status(current)["last"]["ok"] is False
 
-
-@pytest.mark.parametrize("role, replica, editable", [
-    ("single", None, True), ("primary", None, True), ("secondary", None, False),
-    ("single", "http://primary.local:8080", False),
-])
-def test_only_a_one_computer_ninaivu_and_the_primary_may_change_it(role, replica, editable):
-    with patch("ninaivu.mugil.role", return_value=role):
-        assert relocate.index_folder_editable(SimpleNamespace(replica_from=replica)) is editable
 
 
 # --- the console ----------------------------------------------------------------

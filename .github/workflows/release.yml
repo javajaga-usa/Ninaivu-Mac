@@ -38,8 +38,7 @@ name: Release installers
 # video indexed, the Control Panel drawn, ONNX Runtime installed from Extras
 # and an AI model downloaded and run, and the build's one starter opened as a
 # double-click opens it (Ninaivu.app): the Control Panel with its tray icon,
-# Ninaivu started and serving; and two copies of it paired, every original
-# checked where the Secondary keeps it. The build is then updated to, as a
+# Ninaivu started and serving. The build is then updated to, as a
 # household would: a library made by the latest release is brought into the
 # new build, opened, and given back (tools/check_bring_across.py).
 #
@@ -57,9 +56,6 @@ on:
       - "tools/build_guide_pdf.py"
       - "tools/check_bring_across.py"
       - "tools/check_portable.py"
-      - "tools/check_deb.py"
-      - "ninaivu/mugil/**"
-      - "ninaivu/api/mugil_api.py"
       - "ninaivu/media/components.py"
       - "ninaivu/desktop/**"
       - "ninaivu/storage/upgrade.py"
@@ -247,7 +243,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
 
       # The certificate's own name and team are read from it when
       # MAC_SIGN_IDENTITY and MAC_NOTARY_TEAM_ID are not set. Signed but not
@@ -312,8 +308,6 @@ jobs:
         run: bash installers/macos/viewer/build.sh
       - name: Use the zip as a household would
         run: python tools/check_portable.py check installers/macos/build/Ninaivu-*-macos-arm64-portable.zip --work "$RUNNER_TEMP/check"
-      - name: Two copies of it, paired
-        run: python tools/check_portable.py pair installers/macos/build/Ninaivu-*-macos-arm64-portable.zip --work "$RUNNER_TEMP/pair"
 
       # What a household does to update: the latest release's download
       # unpacked beside this one, its library brought across, opened, and
@@ -400,7 +394,7 @@ jobs:
         if: steps.machine-python.outputs.machine != 'true'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - name: The guide, in English and Tamil
         run: |
           src/tools/ci_apt_install.sh fonts-noto-core

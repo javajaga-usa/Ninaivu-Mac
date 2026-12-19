@@ -1,9 +1,8 @@
 """One contract for every copy of the library (4.0 proposal 4).
 
 Ninaivu keeps copies of the household's photographs in several places, and
-each grew up on its own: the second disk (storage/mirror.py), the Secondary
-computer (mugil/courier.py), the encrypted copy away from home
-(cloud/offsite.py) and Google Drive (cloud/service.py). Each has its own
+each grew up on its own: the second disk (storage/mirror.py), the encrypted
+copy away from home (cloud/offsite.py) and Google Drive (cloud/service.py). Each has its own
 engine, schedule, record and progress, and the console asked each one in its
 own words. A household cannot see from that whether a photograph is kept
 anywhere but the library, and every new kind of copy was one more of
@@ -11,8 +10,7 @@ everything.
 
 This module is the one way to ask. A :class:`Destination` says:
 
-* its **name** in the ledger and its **kind** (``folder``, ``secondary``,
-  ``s3``, ``drive``);
+* its **name** in the ledger and its **kind** (``folder``, ``s3``, ``drive``);
 * what it **keeps**: the originals, the index, the family's view;
 * whether it **encrypts**. A copy that leaves the house must, so a ``s3`` or
   ``drive`` destination that does not is a problem it says out loud
@@ -36,13 +34,13 @@ from typing import Any, Protocol, runtime_checkable
 
 from . import ledger
 
-__all__ = ["Destination", "MirrorDestination", "SecondaryDestination", "OffsiteDestination",
+__all__ = ["Destination", "MirrorDestination", "OffsiteDestination",
            "DriveDestination", "KINDS", "KEEPS", "MUST_ENCRYPT", "ORIGINALS", "INDEX",
            "FAMILY_VIEW", "FILL_EVERY", "problems", "destinations", "refresh", "report",
            "fill_job", "health_page"]
 
 #: What a destination may be.
-KINDS = ("folder", "secondary", "s3", "drive")
+KINDS = ("folder", "s3", "drive")
 
 ORIGINALS, INDEX, FAMILY_VIEW = "originals", "index", "family view"
 #: What a destination may keep.
@@ -153,57 +151,6 @@ class MirrorDestination(_Adapter):
         return {**self.engine.verify(), "test": "every file read back and checked"}
 
 
-class SecondaryDestination(_Adapter):
-    """The Secondary computer: every original, kept exactly as it was sent,
-    and, when the household turned it on, the family's read-only view."""
-
-    name, kind = "secondary", "secondary"
-    #: Plain files on a computer in the house, as the second disk's are; the
-    #: pairing signs every request between the two.
-    encrypts = False
-
-    def __init__(self, courier, handover=None) -> None:
-        self.engine = courier
-        self.handover = handover
-        self.cfg = courier.cfg
-
-    @property
-    def keeps(self) -> frozenset[str]:
-        if getattr(self.cfg, "mugil_family_copy", False):
-            return frozenset({ORIGINALS, FAMILY_VIEW})
-        return frozenset({ORIGINALS})
-
-    @property
-    def schedule(self) -> dict[str, Any]:
-        every = float(getattr(self.cfg, "mugil_copy_every_hours", 0) or 0)
-        return {"every_hours": every, "automatic": every > 0}
-
-    def _paired(self) -> bool:
-        from ..mugil import PRIMARY, pairing, role                    # noqa: PLC0415
-        return role(self.cfg) == PRIMARY and pairing.load(self.cfg.state_dir) is not None
-
-    def status(self) -> dict[str, Any]:
-        s = self.engine.status()
-        last = s.get("last") or {}
-        problem = None if s["running"] else self.engine.ready()
-        extra: dict[str, Any] = {"where": str(getattr(self.cfg, "mugil_partner_url", "") or "")}
-        if self.handover is not None:
-            view = self.handover.status()
-            extra["family_view"] = {"on": view.get("on", False), "at": view.get("at"),
-                                    "error": view.get("error", "")}
-        return self._shape(on=self._paired(), running=s["running"],
-                           problem=problem if self._paired() else None,
-                           last_finished=float(last.get("finished") or 0),
-                           error=str(last.get("error") or ""), **extra)
-
-    def restore_test(self) -> dict[str, Any]:
-        """A few originals the Secondary confirmed, read back there end to
-        end over the signed pairing, their fingerprints compared with the
-        ones it confirmed (courier.read_back)."""
-        return {"test": "a sample read back on the Secondary and compared",
-                **self.engine.read_back(3)}
-
-
 class OffsiteDestination(_Adapter):
     """The encrypted copy away from home: an S3 bucket or a folder elsewhere."""
 
@@ -304,7 +251,6 @@ def destinations(services) -> list[Destination]:
     """Every destination of this Ninaivu, from its running engines."""
     return [
         MirrorDestination(services.mirror),
-        SecondaryDestination(services.mugil_courier, getattr(services, "mugil_handover", None)),
         OffsiteDestination(services.offsite),
         DriveDestination(services.cloud, index_copy=getattr(services, "index_copy", None),
                          restore_tests=getattr(services, "restore_tests", None)),

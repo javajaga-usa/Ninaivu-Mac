@@ -1,12 +1,8 @@
 """A built portable Ninaivu, checked end to end the way a household uses it.
 
     python tools/check_portable.py check DOWNLOAD [--work DIR] [--no-ai]
-    python tools/check_portable.py pair DOWNLOAD [--work DIR]
-    python tools/check_portable.py secondary DOWNLOAD --referee-port N [--work DIR]
-    python tools/check_portable.py primary DOWNLOAD --partner HOST --referee-port N [--work DIR]
 
-DOWNLOAD is what a release attaches (the Windows .zip, the Mac .zip, a Linux
-.tar.gz) or a folder one was unpacked to. Only the standard library here, and
+DOWNLOAD is what a release attaches (the Mac .zip) or a folder one was unpacked to. Only the standard library here, and
 the Python inside the download for everything else: nothing on the machine
 running this is what is being checked.
 
@@ -26,23 +22,10 @@ running this is what is being checked.
    folder's own Python, a model downloaded, and run once on a picture;
 5. a second start on the same folder, and not one photograph changed;
 6. the download's one starter opened, as a double-click opens it
-   (``Ninaivu.exe``, ``Ninaivu.app``, the Linux folder's ``ninaivu``): the
+   (``Ninaivu.app``): the
    Control Panel comes up with its tray icon, starts Ninaivu, and Ninaivu
    serves (:func:`open_the_starter`). Only where there is a desktop to open
    it on: every runner but a Linux one without ``xvfb-run``.
-
-``pair`` is Mugil's two computers on this one machine: the download unpacked
-twice, one made the Secondary with a folder for the originals, the other the
-Primary, paired with the code the Secondary shows, the originals sent, and
-every one checked byte for byte where the Secondary keeps it.
-
-``secondary`` and ``primary`` are the same between two machines, each
-running one, reached over the tailnet (the release workflow joins both
-runners to Tailscale): the Secondary serves its pairing code and, at the end,
-its verdict on what arrived, on ``--referee-port``; the Primary finds it at
-``--partner``, pairs, sends, and asks for that verdict. That is how a Mac
-and a Linux PC, a Windows PC and a Linux PC, or a Mac and a Windows PC, are
-checked together.
 
 Exits 0 when every step held; otherwise says which did not, with the end of
 each server's log.
@@ -62,7 +45,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import threading
 import time
 import urllib.error
 import urllib.request
@@ -600,8 +582,6 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
     expect(len(before) == len(PHOTO_NAMES) + 1, f"a library of {len(before)} files made")
     server = first_start(portable, photos, logs, found)
     try:
-        status, _ = server.console.get("/api/admin/mugil")
-        expect(status == 200, "the two-computer page answers")
         if ai:
             ai_models(portable, server)
     finally:
@@ -756,189 +736,6 @@ def wait_indexed(portable: Portable, server: Server) -> None:
     print(f"   ok: the Primary indexed its {expected} files", flush=True)
 
 
-def make_secondary(server: Server, keep: Path) -> str:
-    keep.mkdir(parents=True, exist_ok=True)
-    status, body = server.console.post("/api/admin/mugil/role", {"role": "secondary", "originals_dir": str(keep)})
-    expect(status == 200 and body.get("role") == "secondary", f"made the Secondary ({status} {body!r:.300})")
-    status, body = server.console.post("/api/admin/mugil/code")
-    expect(status == 200 and body.get("code"), "it shows a pairing code")
-    return body["code"]
-
-
-def pair_and_send(server: Server, partner_url: str, code: str) -> dict:
-    status, body = server.console.post("/api/admin/mugil/role", {"role": "primary"})
-    expect(status == 200 and body.get("role") == "primary", f"made the Primary ({status} {body!r:.300})")
-    status, body = server.console.post("/api/admin/mugil/pair", {"url": partner_url, "code": code})
-    expect(status == 200 and body.get("paired"), f"paired with {partner_url} ({status} {body!r:.300})")
-    status, body = server.console.post("/api/admin/mugil/send")
-    expect(status == 200, f"sending the originals ({status} {body!r:.300})")
-
-    expected = len(PHOTO_NAMES) + 1
-
-    def done():
-        # What the Secondary confirmed it keeps, as the Primary wrote it down
-        # (mugil-sent.db): a run may already have started by itself on
-        # pairing, so the one asked for here can find nothing left to send.
-        status, body = server.console.get("/api/admin/mugil")
-        sending = body.get("sending") or {}
-        counted = sum(int(c.get("files", 0)) for c in (body.get("confirmed") or {}).values())
-        if not sending.get("running") and counted >= expected:
-            return {"confirmed": counted, "last": sending.get("last")}
-        failed = (sending.get("last") or {}).get("failed")
-        if not sending.get("running") and failed:
-            raise Failed(f"{failed} originals were not kept: {sending.get('last')}")
-        return None
-
-    result = wait_for("the originals sent and confirmed", done, PAIR_PATIENCE / 3, 3.0, server=server)
-    print(f"   {result}")
-    expect(result["confirmed"] == expected, f"the Secondary confirmed all {expected} originals")
-    return result
-
-
-def verdict(keep: Path, wanted: dict[str, str]) -> list[str]:
-    """What is wrong with the originals the Secondary keeps, against *wanted*
-    (path within the library: SHA-256)."""
-    kept: dict[str, str] = {}
-    for library in [p for p in keep.iterdir() if p.is_dir()] if keep.is_dir() else []:
-        for path in library.rglob("*"):
-            if path.is_file() and not path.name.startswith("."):
-                kept[path.relative_to(library).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
-    problems = []
-    for name, digest in sorted(wanted.items()):
-        if name not in kept:
-            problems.append(f"missing on the Secondary: {name}")
-        elif kept[name] != digest:
-            problems.append(f"different bytes on the Secondary: {name}")
-    print(f"   the Secondary keeps {len(kept)} files: {sorted(kept)}")
-    return problems
-
-
-def pair(download: Path, work: Path) -> None:
-    step(f"Two computers on this one: {download.name} unpacked twice")
-    first = Portable(unpack(download, work / "primary"), work / "home-primary")
-    second = Portable(unpack(download, work / "secondary"), work / "home-secondary")
-    photos = work / "Photos"
-    found = json.loads(first.run(INSIDE).strip().splitlines()[-1])
-    make_library(first, photos, found)
-    wanted = photo_hashes(photos)
-    keep = work / "Originals on the Secondary"
-    secondary = Server(second, None, work / "logs" / "secondary.log")
-    primary = None
-    try:
-        secondary.sign_in()
-        code = make_secondary(secondary, keep)
-        primary = Server(first, photos, work / "logs" / "primary.log")
-        primary.sign_in()
-        wait_indexed(first, primary)
-        pair_and_send(primary, f"http://127.0.0.1:{secondary.port}", code)
-        problems = verdict(keep, wanted)
-        expect(not problems, "every original is on the Secondary, byte for byte" + "".join(f"\n   {p}" for p in problems))
-        expect(photo_hashes(photos) == wanted, "and not one was changed on the Primary")
-    finally:
-        if primary is not None:
-            primary.stop()
-        secondary.stop()
-
-
-class Referee(http.server.ThreadingHTTPServer):
-    """On the Secondary's machine: the code, for the Primary's to read, and
-    the verdict on what arrived, once it says it has sent everything."""
-
-    def __init__(self, port: int, code: str, keep: Path, family_port: int):
-        self.code, self.keep, self.family_port, self.answer = code, keep, family_port, None
-        self.finished = threading.Event()
-        super().__init__(("0.0.0.0", port), RefereeHandler)
-
-
-class RefereeHandler(http.server.BaseHTTPRequestHandler):
-    server: Referee
-
-    def _send(self, status: int, body: dict) -> None:
-        raw = json.dumps(body).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(raw)))
-        self.end_headers()
-        self.wfile.write(raw)
-
-    def do_GET(self):                                          # noqa: N802
-        if self.path == "/code":
-            self._send(200, {"code": self.server.code, "port": self.server.family_port,
-                             "system": sys.platform})
-        else:
-            self._send(404, {})
-
-    def do_POST(self):                                         # noqa: N802
-        if self.path != "/done":
-            return self._send(404, {})
-        wanted = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode("utf-8"))
-        problems = verdict(self.server.keep, wanted["files"])
-        self.server.answer = {"ok": not problems, "problems": problems, "system": sys.platform,
-                              "from": wanted.get("system")}
-        self._send(200, self.server.answer)
-        self.server.finished.set()
-
-    def log_message(self, *_):
-        pass
-
-
-def secondary_side(download: Path, work: Path, referee_port: int) -> None:
-    step(f"The Secondary, on {sys.platform}: {download.name}")
-    second = Portable(unpack(download, work / "secondary"), work / "home-secondary")
-    keep = work / "Originals on the Secondary"
-    server = Server(second, None, work / "logs" / "secondary.log", public=True)
-    try:
-        server.sign_in()
-        code = make_secondary(server, keep)
-        referee = Referee(referee_port, code, keep, server.port)
-        threading.Thread(target=referee.serve_forever, daemon=True).start()
-        print(f"   waiting for the Primary on port {referee_port}", flush=True)
-        deadline = time.monotonic() + PAIR_PATIENCE
-        while not referee.finished.wait(5):
-            server.alive()
-            if time.monotonic() > deadline:
-                raise Failed("no Primary came")
-        referee.shutdown()
-        answer = referee.answer
-        print(f"   {answer}")
-        expect(answer["ok"], f"every original from {answer['from']} is here, byte for byte")
-    finally:
-        server.stop()
-
-
-def primary_side(download: Path, work: Path, partner: str, referee_port: int) -> None:
-    step(f"The Primary, on {sys.platform}, pairing with {partner}")
-    first = Portable(unpack(download, work / "primary"), work / "home-primary")
-    photos = work / "Photos"
-    found = json.loads(first.run(INSIDE).strip().splitlines()[-1])
-    make_library(first, photos, found)
-    wanted = photo_hashes(photos)
-    host = f"[{partner}]" if ":" in partner else partner
-
-    def told():
-        with urllib.request.urlopen(f"http://{host}:{referee_port}/code", timeout=10) as answer:
-            return json.loads(answer.read().decode("utf-8"))
-
-    shown = wait_for(f"the Secondary at {partner}", told, PAIR_PATIENCE, 10.0)
-    print(f"   the Secondary runs on {shown['system']}")
-    server = Server(first, photos, work / "logs" / "primary.log")
-    try:
-        server.sign_in()
-        wait_indexed(first, server)
-        pair_and_send(server, f"http://{host}:{shown['port']}", shown["code"])
-        request = urllib.request.Request(
-            f"http://{host}:{referee_port}/done", method="POST",
-            data=json.dumps({"files": wanted, "system": sys.platform}).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(request, timeout=120) as answer:
-            said = json.loads(answer.read().decode("utf-8"))
-        expect(said["ok"], f"the Secondary ({said['system']}) has every original, byte for byte"
-               + "".join(f"\n   {p}" for p in said["problems"]))
-        expect(photo_hashes(photos) == wanted, "and not one was changed on the Primary")
-    finally:
-        server.stop()
-
-
 # ---------------------------------------------------------------------------
 
 
@@ -949,16 +746,10 @@ def main(argv: list[str] | None = None) -> int:
         stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="what", required=True)
-    for name in ("check", "pair", "secondary", "primary"):
-        one = sub.add_parser(name)
-        one.add_argument("download", type=Path)
-        one.add_argument("--work", type=Path, default=None)
-        if name == "check":
-            one.add_argument("--no-ai", action="store_true", help="leave out the AI models step")
-        if name in ("secondary", "primary"):
-            one.add_argument("--referee-port", type=int, default=8765)
-        if name == "primary":
-            one.add_argument("--partner", required=True, help="the Secondary's address")
+    one = sub.add_parser("check")
+    one.add_argument("download", type=Path)
+    one.add_argument("--work", type=Path, default=None)
+    one.add_argument("--no-ai", action="store_true", help="leave out the AI models step")
     args = parser.parse_args(argv)
     work = (args.work or Path(tempfile.mkdtemp(prefix=f"ninaivu-{args.what}-"))).resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -966,14 +757,7 @@ def main(argv: list[str] | None = None) -> int:
     WORK = work
     download = args.download.resolve()
     try:
-        if args.what == "check":
-            check(download, work, ai=not args.no_ai)
-        elif args.what == "pair":
-            pair(download, work)
-        elif args.what == "secondary":
-            secondary_side(download, work, args.referee_port)
-        else:
-            primary_side(download, work, args.partner, args.referee_port)
+        check(download, work, ai=not args.no_ai)
     except (Failed, subprocess.SubprocessError, OSError) as exc:
         print(f"\nFAILED: {exc}", file=sys.stderr)
         for log in sorted((work / "logs").glob("*.log")):

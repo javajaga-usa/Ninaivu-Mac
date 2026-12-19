@@ -134,7 +134,7 @@ export class EasyView {
   off() { this.apply(false); }
 
   language() {
-    return i18n.language() === 'en' ? 'en' : 'ta';
+    return 'en';
   }
 
   /** Called by the viewer for every item it shows. */

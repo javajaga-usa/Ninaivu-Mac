@@ -23,10 +23,17 @@
 
 const STORE_KEY = 'ninaivu.lang';
 
-/** What can be chosen, and what each is called *in itself*. */
+/**
+ * What can be chosen, and what each is called *in itself*.
+ *
+ * The Spectrum edition is in English only: there is nothing to choose, so
+ * every switch that offers a language draws nothing (each already does when
+ * there is one language), and a device or profile that chose another before
+ * is shown English. The machinery stays, so a page still writes its words
+ * through `t()` and a language could come back by adding it here and its file.
+ */
 export const LANGUAGES = [
   { code: 'en', name: 'English', letter: 'A' },
-  { code: 'ta', name: 'தமிழ்', letter: 'அ' },
 ];
 
 //: Loaded strings, by code. English is empty because English is the source:
@@ -150,7 +157,6 @@ const ROLES = {
  *  the browser's own English, so an American household reads 4/3 as April
  *  and a British one reads 3/4 as April. It used to be British everywhere. */
 export function locale() {
-  if (current === 'ta') return 'ta-IN';
   try {
     for (const tag of navigator.languages || [navigator.language || '']) {
       if (!/^en(-|$)/i.test(String(tag))) continue;

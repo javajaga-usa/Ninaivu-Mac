@@ -6,6 +6,13 @@ gallery's preview (runtime/florence.py), and what comes back is kept with it
 (storage/descriptions.py), where the gallery's search reads it and the item's
 route hands it to the viewer.
 
+On the Spectrum edition's Mac with Apple Intelligence on, the on-device
+language model of Apple's Foundation Models framework writes them instead
+(runtime/apple.py): it looks at the picture itself, needs no download, and
+runs on the Neural Engine. Its descriptions are stamped above Florence-2's,
+so a library described before is described again, once, by it. Where it is
+not there, Florence-2 describes, as it always did.
+
 When it runs: shortly after start-up, after a scan has finished adding
 photographs (:meth:`Describer.wake`, from Services), after the description
 model is downloaded, and once every :data:`EVERY` seconds in case anything was
@@ -46,8 +53,35 @@ PAGE = 200
 PER_PICTURE = 120.0
 
 
+#: The name Apple's on-device model's descriptions are kept under.
+APPLE_MODEL = "apple-on-device"
+
+
+def apple() -> bool:
+    """Whether Apple's on-device model describes the pictures here."""
+    from . import apple as apple_ai                            # noqa: PLC0415
+    return apple_ai.wanted() and apple_ai.can("describe")
+
+
+def version() -> int:
+    """What a description written now is stamped with: Apple's model above
+    either Florence-2, so turning it on describes a library again once."""
+    if apple():
+        return 10 * florence.DESCRIBE_VERSION + 9
+    return florence.version()
+
+
+def model_in_use() -> str | None:
+    return APPLE_MODEL if apple() else florence.chosen_model()
+
+
+describe_version = version
+
+
 def ready() -> str | None:
     """Why pictures cannot be described on this computer, or None."""
+    if apple():
+        return None
     return florence.ready()
 
 
@@ -115,6 +149,8 @@ class Describer:
 
     def _look(self) -> None:
         self._wake.clear()
+        from ..utils import qos                               # noqa: PLC0415
+        qos.background_work()
         if self.enabled:
             self.run()
 
@@ -146,7 +182,7 @@ class Describer:
         if why_not:
             self._say(message=why_not, owed=0)
             return self.status()
-        version = florence.version()
+        version = describe_version()
         conn = self._connect()
         owed = descriptions.count_owed(conn, version)
         # Described before this pass (before a restart, too): counted as
@@ -188,6 +224,8 @@ class Describer:
                 self._say(failed=self._state["failed"] + 1)
         if not found:
             return True
+        if version == 10 * florence.DESCRIBE_VERSION + 9:
+            return self._batch_with_apple(conn, found, version)
         started = time.monotonic()
         try:
             results = self._host().call(
@@ -231,6 +269,29 @@ class Describer:
             # A better model was downloaded since the host loaded this one:
             # the next batch starts a host that loads it.
             self._host().recycle()
+        return True
+
+    def _batch_with_apple(self, conn: sqlite3.Connection, found: list[tuple[int, Path]],
+                          version: int) -> bool:
+        """Describe one batch with Apple's on-device model, one picture at a
+        time (the model takes one picture per session). A picture it will not
+        describe is set aside as Florence-2's would be."""
+        from . import apple as apple_ai                            # noqa: PLC0415
+        started = time.monotonic()
+        done = failed = 0
+        for asset_id, path in found:
+            if self._stop.is_set():
+                return False
+            text = apple_ai.describe(path)
+            if text:
+                done += descriptions.store(conn, asset_id, text[:florence.MAX_CHARS],
+                                           model=APPLE_MODEL, version=version)
+            else:
+                descriptions.fail(conn, asset_id, version, "the on-device model wrote nothing")
+                failed += 1
+        self._say(done=self._state["done"] + done, failed=self._state["failed"] + failed,
+                  seconds=self._state["seconds"] + time.monotonic() - started,
+                  owed=max(0, self._state["owed"] - len(found)))
         return True
 
     def status(self) -> dict[str, Any]:

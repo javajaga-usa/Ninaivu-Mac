@@ -1,7 +1,7 @@
 # The console
 
 Everything the administrator does: getting a library indexed, deciding who
-sees what, and the tools — Import, Faces, Mugil, Health. The console answers
+sees what, and the tools — Import, Faces, Cloud backup, Health. The console answers
 on its own port, on the computer Ninaivu runs on only until you open it to
 the home network on the Server page, and always takes a password, never a
 PIN. When the server cannot be reached, it shows *Ninaivu is Offline* rather
@@ -12,7 +12,7 @@ than the browser's own error; it keeps nothing, so it never works offline.
 !!! note "Two apps, two ports"
     The family app and the console are two applications in one process.
     The console's routes are *absent* from the family app, not merely
-    forbidden: people, visibility rules, Import, Mugil and settings exist
+    forbidden: people, visibility rules, Import, Cloud backup and settings exist
     only on the console port. An administrator signed in to the family app
     can still delete photographs and change their visibility from the
     gallery. A session made on the family app cannot open the console,
@@ -294,15 +294,15 @@ The people the face matcher found, grouped. Name one face and the rest of
 its group follow; groups waiting for a name are listed for a quick pass.
 Faces smaller than 50 pixels are skipped on purpose, which is the trade
 that keeps the ones it shows reliable. Faces are found and matched on this
-computer; the names travel only inside Mugil's encrypted copy of the index.
+computer; the names travel only inside Cloud backup's encrypted copy of the index.
 
 ## Backup & health
 
-### Mugil
+### Cloud backup
 
-![Mugil](../screens/console-cloud.jpg)
+![Cloud backup](../screens/console-cloud.jpg)
 
-**Mugil** (முகில், *cloud*): the encrypted copy of the library on Google
+**Cloud backup** (முகில், *cloud*): the encrypted copy of the library on Google
 Drive — the account, the encryption key and its recovery file (nothing is
 uploaded until the key is made), what is sent and what is kept back, speed
 and hours, and **Test restores**: the weekly test that the copy restores,

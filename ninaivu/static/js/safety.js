@@ -25,7 +25,7 @@ const el = (tag, className, text) => {
 };
 
 //: Page names, translated where the button is drawn: see i18n.key().
-const PAGES = { cloud: i18n.key('Mugil'), activity: i18n.key('Activity'), archive: i18n.key('Archive') };
+const PAGES = { cloud: i18n.key('Cloud backup'), activity: i18n.key('Activity'), archive: i18n.key('Archive') };
 
 export class SafetyPanel {
   constructor({ toast, openPage }) {

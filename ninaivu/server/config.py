@@ -495,7 +495,7 @@ class Config:
     #: above still apply.
     cloud_full_speed: bool = False
     #: Encrypt files before they go to Drive, with the key in
-    #: cloud-encryption.json (made once on the Mugil page). On by default, and
+    #: cloud-encryption.json (made once on the Cloud backup page). On by default, and
     #: nothing is uploaded until the key exists: the promise is that a
     #: photograph leaves the house encrypted, and a default of off meant the
     #: first backups — and the copy of the index, with everybody's names —
@@ -516,7 +516,7 @@ class Config:
     #: Nothing larger than this many megabytes goes up. 0 is no limit.
     cloud_max_mb: int = 0
     #: Files larger than this (megabytes) are not uploaded to the cloud until
-    #: an administrator approves each one on the Mugil page — cloud storage
+    #: an administrator approves each one on the Cloud backup page — cloud storage
     #: is paid for by the gigabyte (ninaivu/cloud/approvals.py). 0: none need it.
     cloud_approval_mb: int = 1024
     #: Folders of the library — paths inside a library folder — that are not
@@ -1189,6 +1189,13 @@ class Config:
     #: console is where the library is run, and from away it is reached over
     #: Tailscale or WireGuard, which this never blocks.
     console_from_internet: bool = False
+    #: Answer only this Mac and devices on your Tailscale network. On, a phone
+    #: or laptop on the home Wi-Fi that is not signed in to Tailscale is
+    #: refused, and so is everything else that is not this computer: the
+    #: family app and the console are for the household's own devices, and
+    #: Tailscale is how those reach it, at home and away. Off by default, so
+    #: the home network keeps working as it always has.
+    tailscale_only: bool = False
     #: Ceiling on a single request body, in megabytes. Covers /api/upload --
     #: raise it if the household shoots video larger than this.
     max_upload_mb: int = setting(512, env="NINAIVU_MAX_UPLOAD_MB", low=1, high=1048576, env_wins=True, runtime=True)
@@ -1215,47 +1222,8 @@ class Config:
     #: The most items one gallery request may ask for.
     max_page_size: int = 1000
 
-    # The family's read-only view on the Secondary, served from what the
-    # Primary sent (mugil/handover.py, mugil/family_view.py). Set by the
-    # family view for its own copy of the settings, never saved.
-    #: The hand-over folder the read-only view is served from. Empty: this
-    #: is not a read-only view.
-    replica_from: str = setting("", runtime=True)
-    #: The Primary's family app address, to send people to while it is awake.
-    replica_primary_url: str = setting("", runtime=True)
-    #: The Primary's network (MAC) address, to wake it with.
-    replica_wake_mac: str = setting("", runtime=True)
-    #: The index file, when it is not ``index.db`` in the state folder: the
-    #: replica serves each hand-over from a file of its own.
+    #: The index file, when it is not ``index.db`` in the state folder.
     index_file: str = setting("", runtime=True)
-
-    # Two computers (ninaivu/mugil/): one that does the work and one that
-    # keeps the originals. Nothing here applies to a single computer.
-    #: ``single`` (everything on this computer, as always), ``primary`` (this
-    #: computer runs the library and sends its originals to the Secondary) or
-    #: ``secondary`` (this computer keeps the originals it is sent).
-    mugil_role: str = "single"
-    #: On the Primary: the Secondary's console address, e.g. http://linux-pc:3000.
-    mugil_partner_url: str = ""
-    #: On the Secondary: the folder the originals are kept in, on the big disk.
-    mugil_originals_dir: str = ""
-    #: On the Primary: how often the originals are sent by themselves, in
-    #: hours (0: only when asked).
-    mugil_copy_every_hours: float = 24
-    #: On the Primary: also send the family app's read-only copy (the index,
-    #: thumbnails, faces) to the Secondary, so the family can browse there
-    #: while this computer is off (mugil/handover.py).
-    mugil_family_copy: bool = False
-    #: Not used since 4.0.1, and always off: the Primary no longer lets
-    #: originals go (mugil/free.py). Kept so that a settings file from 4.0.0
-    #: that has it still loads.
-    mugil_free_space: bool = False
-    #: On the Secondary: how the originals first arrive. ``automatic``: the
-    #: Primary sends every one of them once the two are paired. ``manual``:
-    #: the household copies the library folder onto the disk by hand, and the
-    #: Primary waits until it is said to be done and checked here, then sends
-    #: only what is missing or different (mugil/adopt.py).
-    mugil_copy_mode: str = "automatic"
 
     # ---------------------------------------------------------------------
     @property

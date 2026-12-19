@@ -52,8 +52,12 @@ def ninaivu_root() -> Path:
     installer put in ``NINAIVU_HOME``, since two levels up from a package in
     site-packages is nowhere a person can look.
     """
-    told = os.environ.get('NINAIVU_HOME')
-    if told:
+    told = os.environ.get('NINAIVU_HOME', '').strip()
+    # The browser suites use NINAIVU_HOME for the family app's address
+    # (tests/harness.mjs). A server or panel started from a shell that still
+    # had it set took "http://127.0.0.1:5199" for a folder and made
+    # http:/127.0.0.1:5199/.ninaivu-control in whatever folder it was in.
+    if told and '://' not in told:
         return Path(told).expanduser()
     return Path(__file__).resolve().parents[2]
 

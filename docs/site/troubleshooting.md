@@ -106,16 +106,16 @@ The models come from GitHub and Hugging Face. Check the machine has internet
 at the moment of the download; the AI models page says which file failed.
 Once a model is here nothing is asked of the internet again.
 
-## Mugil says the copy did not restore
+## Cloud backup says the copy did not restore
 
 The weekly test brings a few files back and compares them. If it fails,
-**Mugil → Test restores** says which file and why; the usual causes are a
-changed Google password (sign in again on Mugil) and a full Drive.
+**Cloud backup → Test restores** says which file and why; the usual causes are a
+changed Google password (sign in again on Cloud backup) and a full Drive.
 
-## Mugil says nothing is uploading
+## Cloud backup says nothing is uploading
 
 Encryption is on by default, and nothing is uploaded until the encryption
-key exists. Make it on the Mugil page and keep the recovery file.
+key exists. Make it on the Cloud backup page and keep the recovery file.
 
 ## Ninaivu will not start
 

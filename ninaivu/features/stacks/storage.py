@@ -18,8 +18,8 @@ stacked under a family photograph, nor a family photograph under a hidden
 one. The same day and folder keep it inside every date limit and folder a
 profile is held to.
 
-Which frame is on top is the sharpest, as "Keep only the best" picks it
-(``db.best_of``), unless somebody chose another; a stack somebody asked to
+Which frame is on top is the best looking (Apple's Vision, on the Mac) or
+else the sharpest, as "Keep only the best" picks it (``db.best_of``), unless somebody chose another; a stack somebody asked to
 see as separate photographs stays apart. Both are kept in ``stack_choices``
 by the stack's key, so a rebuild keeps them.
 
@@ -178,7 +178,7 @@ def build(conn: sqlite3.Connection, *, wait: float = -1) -> dict[str, int]:
 
 
 def _write_marks(conn: sqlite3.Connection) -> tuple[list[tuple], int]:
-    columns = ", ".join(("id", *_SHARED, "sharpness", "width", "height", "size"))
+    columns = ", ".join(("id", *_SHARED, "sharpness", "looks", "width", "height", "size"))
     rows = [dict(row) for row in conn.execute(
         f"SELECT {columns} FROM assets WHERE dup_group IS NOT NULL AND trashed = 0 "
         "AND kind = 'picture' AND live_clip = 0 AND raw_twin = 0")]

@@ -213,16 +213,40 @@ _lookups_lock = threading.Lock()
 
 
 def _remembered(name: str, key: Any, look: Callable[[], Any]) -> Any:
-    """``look()``, or its answer from the last minute when *key* is the same."""
+    """``look()``, or its last answer when *key* is the same.
+
+    An answer older than a minute is still given at once, and looked up again
+    behind it, so the Server page never waits on Tailscale or the network
+    twice: only the first look, or one after a setting changed, does.
+    """
     now = time.monotonic()
     with _lookups_lock:
         held = _lookups.get(name)
-    if held is not None and held[1] == key and now - held[0] < LOOKUP_FRESH_FOR:
-        return held[2]
+        if held is not None and held[1] == key:
+            if now - held[0] >= LOOKUP_FRESH_FOR and name not in _looking:
+                _looking.add(name)
+                threading.Thread(target=_look_again, args=(name, key, look),
+                                 name=f"server-{name}", daemon=True).start()
+            return held[2]
     value = look()
     with _lookups_lock:
         _lookups[name] = (now, key, value)
     return value
+
+
+_looking: set[str] = set()
+
+
+def _look_again(name: str, key: Any, look: Callable[[], Any]) -> None:
+    """Look *name* up again behind a page already given the last answer."""
+    try:
+        value = look()
+    except Exception:                                           # noqa: BLE001
+        value = None
+    with _lookups_lock:
+        _looking.discard(name)
+        if value is not None:
+            _lookups[name] = (time.monotonic(), key, value)
 
 
 def _remote_access(cfg):

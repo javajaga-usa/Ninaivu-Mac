@@ -255,7 +255,7 @@ def build_parser() -> argparse.ArgumentParser:
 #: ``python -m ninaivu <command>`` for the maintenance commands, which an
 #: installed copy has no ``tools/`` folder to run them from.
 COMMANDS = ("backup", "restore", "list-backups", "reroot", "reset-password",
-            "import-lite", "offsite-restore", "space", "fit", "mugil")
+            "import-lite", "offsite-restore", "space", "fit")
 
 
 def run_command(argv: list[str]) -> int:
@@ -275,9 +275,6 @@ def run_command(argv: list[str]) -> int:
     if command == "space":
         from .cli import space                                    # noqa: PLC0415
         return space.main(rest)
-    if command == "mugil":
-        from .cli import mugil                                    # noqa: PLC0415
-        return mugil.main(rest)
     if command == "fit":
         from .cli import fit                                      # noqa: PLC0415
         return fit.main(rest)
@@ -627,10 +624,6 @@ def _run(cfg, args) -> int:
     services = build_services(cfg)
     home = create_home_app(services)
     admin = None if args.no_admin else create_admin_app(services)
-    # A Secondary found by the Primary says how its family app is served
-    # (mugil/meeting.py): over HTTPS, the Primary has to speak HTTPS too.
-    services.mugil_beacon.https = bool(args.https)
-    services.mugil_beacon.own_ca = bool(args.https) and not bool(args.cert)
     for app in (home, admin):
         if app is not None:
             app.config["APP_VERSION"] = __version__
@@ -1236,6 +1229,16 @@ def _serve(home, admin, cfg, args, ssl_files=None, awake=None,
             application.config["MV_STOP_TOKEN"] = token
             application.config["MV_SCHEME"] = scheme
             application.config["MV_HOSTNAMES"] = hostnames_map
+
+    # The Setup check asks Tailscale and the network, which can take many
+    # seconds; looked at once now, behind the start, the page has an answer
+    # the first time it is opened, and refreshes it behind itself after that.
+    if admin is not None:
+        from .server import setup_check as _setup_check  # noqa: PLC0415
+        threading.Thread(
+            target=lambda: _setup_check.cached(
+                cfg, asked=admin.config.get("MV_PORTS_ASKED") or {}, scheme=scheme),
+            name="setup-check-warm", daemon=True).start()
 
     try:
         if admin is not None:

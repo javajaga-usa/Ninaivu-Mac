@@ -23,13 +23,11 @@ from __future__ import annotations
 import io
 import json
 import shutil
-import time
 from types import SimpleNamespace
 
 import pytest
 from werkzeug.datastructures import FileStorage
 
-from ninaivu.replica.receive import carry_sessions
 from ninaivu.server import auth
 from ninaivu.storage import db
 
@@ -54,75 +52,8 @@ def _next_generation(old, new_path):
 
 # --- A-01 ------------------------------------------------------------------------
 
-def test_a_replaced_account_does_not_inherit_the_old_ones_replica_session(tmp_path):
-    old_path, new_path, old = _two_generations(tmp_path)
-    original = auth.create_user(old, "original", "originalpass1", role=auth.ROLE_FAMILY)
-    token, _ = auth.start_session(old, original.id)
-    new = _next_generation(old, new_path)
-    auth.delete_user(new, original.id)
-    replacement = auth.create_user(new, "replacement", "replacementpass1", role=auth.ROLE_ADMIN)
-    assert original.id == replacement.id                # the id is given again
-    db.close_all()
-    carry_sessions(old_path, new_path)
-    assert auth.session_user(db.connect(new_path), token) is None
-
-
-def test_the_same_account_keeps_its_replica_session(tmp_path):
-    old_path, new_path, old = _two_generations(tmp_path)
-    maya = auth.create_user(old, "maya", "originalpass1", role=auth.ROLE_FAMILY)
-    token, _ = auth.start_session(old, maya.id)
-    _next_generation(old, new_path)
-    db.close_all()
-    assert carry_sessions(old_path, new_path) >= 1
-    assert auth.session_user(db.connect(new_path), token).username == "maya"
-
 
 # --- A-02 ------------------------------------------------------------------------
-
-@pytest.mark.parametrize("ending", ["password", "everywhere", "turned off"])
-def test_ending_an_accounts_sessions_on_the_mac_ends_them_on_the_pi(tmp_path, ending):
-    old_path, new_path, old = _two_generations(tmp_path)
-    maya = auth.create_user(old, "maya", "originalpass1", role=auth.ROLE_FAMILY)
-    token, _ = auth.start_session(old, maya.id)
-    time.sleep(0.01)
-    new = _next_generation(old, new_path)
-    if ending == "password":
-        auth.set_password(new, maya.id, "replacementpass1")
-    elif ending == "everywhere":
-        auth.end_all_sessions(new, maya.id)
-    else:
-        auth.set_active(new, maya.id, False)
-        auth.set_active(new, maya.id, True)
-    db.close_all()
-    carry_sessions(old_path, new_path)
-    assert auth.session_user(db.connect(new_path), token) is None
-
-
-def test_a_session_begun_on_the_pi_after_the_sign_out_is_kept(tmp_path):
-    old_path, new_path, old = _two_generations(tmp_path)
-    maya = auth.create_user(old, "maya", "originalpass1", role=auth.ROLE_FAMILY)
-    new = _next_generation(old, new_path)
-    auth.end_all_sessions(new, maya.id)
-    time.sleep(0.01)
-    token, _ = auth.start_session(old, maya.id)         # signed in again on the Pi
-    db.close_all()
-    carry_sessions(old_path, new_path)
-    assert auth.session_user(db.connect(new_path), token).username == "maya"
-
-
-def test_a_snapshot_from_an_older_mac_still_carries_sessions(tmp_path):
-    """An older Mac's index has no signed_out_at: the account check alone."""
-    old_path, new_path, old = _two_generations(tmp_path)
-    maya = auth.create_user(old, "maya", "originalpass1", role=auth.ROLE_FAMILY)
-    token, _ = auth.start_session(old, maya.id)
-    new = _next_generation(old, new_path)
-    new.execute("ALTER TABLE users DROP COLUMN signed_out_at")
-    new.commit()
-    db.close_all()
-    carry_sessions(old_path, new_path)
-    row = db.connect(new_path).execute("SELECT user_id FROM sessions WHERE token=?",
-                                       (auth.session_key(token),)).fetchone()
-    assert row is not None and row[0] == maya.id
 
 
 # --- A-03 ------------------------------------------------------------------------

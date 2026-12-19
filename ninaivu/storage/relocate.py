@@ -570,15 +570,9 @@ def apply_pending(source: Path, *, starts: ExitStack | None = None,
 
 def index_folder_editable(cfg) -> bool:
     """Whether the index folder (``state_dir``) may be changed from Advanced
-    settings: on a one-computer Ninaivu and on the Primary, not on the
-    Secondary, nor on a copy that follows another computer (the Pi)."""
-    if getattr(cfg, 'replica_from', None):
-        return False
-    try:
-        from ..mugil import SECONDARY, role
-        return role(cfg) != SECONDARY
-    except Exception:                                    # noqa: BLE001 — no two-computer setup
-        return True
+    settings. Always, on the Spectrum edition: it has no read-only copy that
+    follows another computer."""
+    return True
 
 
 def describe_index(folder: Path) -> dict:

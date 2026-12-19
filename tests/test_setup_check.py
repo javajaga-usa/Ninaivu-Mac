@@ -29,7 +29,7 @@ def config(tmp_path: Path, **overrides):
     state.mkdir(exist_ok=True)
     values = dict(port=80, admin_port=3000, host="0.0.0.0", admin_host=None,
                   roots=[str(library)], state_dir=state, backup_dir="", mirror_enabled=False,
-                  mirror_dir="", mugil_role="single", mugil_originals_dir="",
+                  mirror_dir="",
                   remote_access="auto", tailnet_https=True, remote_networks=[],
                   remote_hostname="", trusted_proxies=0)
     values.update(overrides)
@@ -213,12 +213,6 @@ def test_copies_of_the_index_on_the_index_disk_are_worth_a_look(tmp_path):
     assert by_key(checks, "backup-disk").state == "warn"
 
 
-def test_the_secondarys_originals_folder_is_looked_at(tmp_path):
-    cfg = config(tmp_path, mugil_role="secondary", mugil_originals_dir="/mnt/n300/originals")
-    missing = by_key(sc.check_drives(cfg, probes()), "there:/mnt/n300/originals")
-    assert missing.title["text"] == "The drive n300 is not connected."
-
-
 # --- tailscale -------------------------------------------------------------
 
 def tailscale(status: dict | None, funnel: str = "No serve config"):
@@ -341,10 +335,10 @@ def test_one_area_that_fails_does_not_hide_the_others(tmp_path, monkeypatch):
 
 def test_every_sentence_is_marked_for_translation_and_translated():
     """Each template sent is a said() literal, so the locale guard and the
-    Tamil file know it."""
+    locale file know it."""
     source = (ROOT / "ninaivu" / "server" / "setup_check.py").read_text(encoding="utf-8")
     templates = set(re.findall(r'said\("((?:[^"\\]|\\.)*)"\)', source))
-    ta = json.loads((ROOT / "ninaivu" / "static" / "i18n" / "ta.json").read_text(encoding="utf-8"))
+    ta = json.loads((ROOT / "ninaivu" / "static" / "i18n" / "en.json").read_text(encoding="utf-8"))
     assert templates and not sorted(t for t in templates if t not in ta)
 
 

@@ -15,5 +15,7 @@
 #
 # Then switch on `ai_runtime` (Settings → Advanced).
 onnxruntime-directml>=1.24,<2; sys_platform == 'win32'
-onnxruntime>=1.24,<2; sys_platform != 'win32'
+# No onnxruntime build for Python 3.15 yet (microsoft/onnxruntime#33271): left
+# out there, and back by itself once one ships and this marker is lifted.
+onnxruntime>=1.24,<2; sys_platform != 'win32' and python_version < '3.15'
 tokenizers>=0.23.3,<1

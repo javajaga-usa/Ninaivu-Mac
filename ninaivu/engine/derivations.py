@@ -133,7 +133,7 @@ class Derivation:
 
 def _text_version() -> int:
     from ..media import ocr                               # noqa: PLC0415
-    return int(ocr.OCR_VERSION)
+    return int(ocr.version())
 
 
 def _text_owed(conn, root: str, version: int) -> list[tuple[int, float]]:  # noqa: ANN001

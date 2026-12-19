@@ -256,7 +256,7 @@ The modules that do the work take their numbers from this table, and
 | `tasks` (job engine: describing, faces, words) | 2, an interruption is free | (as the queue drains) | 14 days |
 | `second_copy` | no limit | 1 hour | |
 | `offsite` | no limit | 1 hour | |
-| `secondary` (Mugil two computers) | no limit | 1 hour | |
+| `secondary` (Cloud backup two computers) | no limit | 1 hour | |
 | `cloud_upload` (Google Drive) | 5 | 4 s, doubling to 5 min | only when asked |
 | `backup_bundle` | no limit | 1 hour, doubling to 1 day | |
 | `import_file` (import from another disk) | 2 | 30 s, at the end of the same run | |

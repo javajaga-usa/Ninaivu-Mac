@@ -3,21 +3,21 @@
 Three things can lose a library: the disk, the house, and a mistake. Ninaivu
 keeps a copy against each.
 
-## Mugil — a copy outside the house
+## Cloud backup — a copy outside the house
 
-**Mugil** (முகில், *cloud*) keeps an encrypted copy of the library on Google
+**Cloud backup** (முகில், *cloud*) keeps an encrypted copy of the library on Google
 Drive. It is one way: nothing in Drive can change, move or remove anything at
 home, and deleting a photograph from Drive does not delete it here.
 
 Encryption is on from the start, and **nothing is uploaded until you have made
-the encryption key** on the Mugil page — so no photograph, and no copy of the
+the encryption key** on the Cloud backup page — so no photograph, and no copy of the
 index with the names given to faces, ever goes up unencrypted. An
 administrator can switch encryption off; the page then says plainly that
 photographs and names go up as they are.
 
-![Mugil](../screens/console-cloud.jpg)
+![Cloud backup](../screens/console-cloud.jpg)
 
-On the **Mugil** page: the Google account (a few minutes, once), the
+On the **Cloud backup** page: the Google account (a few minutes, once), the
 encryption key and its **recovery file**, what is sent and what is kept back,
 the speed and the hours it may use, and **Test restores** — the weekly test
 that brings a few files back and checks they match, with its history.
@@ -29,7 +29,7 @@ that brings a few files back and checks they match, with its history.
     means a lost library, however good the copy in Drive is.
     [What is in it.](../encryption-files.md)
 
-Google Drive is Mugil's destination today; the second disk and S3 are the
+Google Drive is Cloud backup's destination today; the second disk and S3 are the
 separate copies below, and WebDAV is on the [roadmap](../ROADMAP.md).
 
 **What is sent** can be narrowed in **Settings → Backup**: everything, all but
@@ -40,7 +40,7 @@ are waiting.
 
 ## A second copy, and one off-site
 
-Two more copies, set up beside Mugil:
+Two more copies, set up beside Cloud backup:
 
 * **A second copy** on another disk or a NAS share: every photograph copied
   across on a schedule and checked against its own record every few weeks.
@@ -50,7 +50,7 @@ Two more copies, set up beside Mugil:
   first copy keeps each file with the same bytes as it is, writing nothing.
 * **An off-site copy** to any S3-compatible bucket (Backblaze B2, Wasabi,
   MinIO, Amazon S3) or a folder (a friend's disk, a mounted share), encrypted
-  with the Mugil key before it leaves. It can be put back on any computer,
+  with the Cloud backup key before it leaves. It can be put back on any computer,
   with or without Ninaivu running, by
   `ninaivu offsite-restore --recovery <recovery file> <copy> <output>`.
 
@@ -62,7 +62,7 @@ photographs that have no copy anywhere but this computer.
 The scheduled check (every 30 days by default) reads every photograph and
 compares it with what was recorded when it was indexed. With **scrub repair**
 on, a file that has changed on disk without being edited is put back from the
-second copy or from Mugil, and the damaged one moved out of the library into
+second copy or from Cloud backup, and the damaged one moved out of the library into
 the state folder (`repair/damaged/`), never thrown away.
 
 ## Restore

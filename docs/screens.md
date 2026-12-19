@@ -171,14 +171,14 @@ family, or admins only. Every change can be undone in one step.
 
 The people the face matcher found, grouped. Name one face and the rest of its
 group follow; groups waiting for a name are listed for a quick pass. Faces
-are matched on this computer; the names travel only inside Mugil's encrypted
+are matched on this computer; the names travel only inside Cloud backup's encrypted
 copy of the index.
 
-### Backup & health — Mugil
+### Backup & health — Cloud backup
 
-![Mugil](screens/console-cloud.jpg)
+![Cloud backup](screens/console-cloud.jpg)
 
-**Mugil** (முகில், *cloud*): the encrypted copy of the library on Google
+**Cloud backup** (முகில், *cloud*): the encrypted copy of the library on Google
 Drive — the account, what is sent and what is kept back, speed and hours, the
 encryption key and its recovery file, and the weekly test that the copy
 restores.

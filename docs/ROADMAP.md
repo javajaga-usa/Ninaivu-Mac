@@ -13,7 +13,7 @@ This is the Spectrum edition: one household, one machine — a Mac Studio.
 - One machine: the portable download is for Apple silicon and carries its
   own Python. One Python, 3.14.
 - Backups: a second copy on another disk, an encrypted off-site copy to an
-  S3-compatible bucket, and Mugil on Google Drive.
+  S3-compatible bucket, and Cloud backup on Google Drive.
 - On-device AI only, each model fetched when it is asked for on the AI
   models page.
 
@@ -22,7 +22,7 @@ This is the Spectrum edition: one household, one machine — a Mac Studio.
 - Signed downloads. The workflow signs when the certificates and secrets are
   set ([signing the downloads](development/signing-releases.md)); they have
   not been.
-- WebDAV as a place for the off-site copy, and Mugil on more than Google
+- WebDAV as a place for the off-site copy, and Cloud backup on more than Google
   Drive.
 - Importing an Amazon Photos export.
 - Inside the code: the largest modules (`storage/db.py`, `server/config.py`,

@@ -497,10 +497,6 @@ def reroot(state_dir: Path | str, old_root: str, new_root: str, *,
         report.config_updated = rewrite_config(
             state / "config.json", old, new, False)
         move_thumb_key(state, old, new)
-        # What the Secondary confirmed it keeps, and which of its libraries
-        # this folder is: by path, like the rows above.
-        from ..mugil.courier import move_root                     # noqa: PLC0415
-        report.rows.update(move_root(state, old, new))
     finally:
         conn.close()
 

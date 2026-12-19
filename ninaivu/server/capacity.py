@@ -238,7 +238,35 @@ def _partition(path: str):
     return best
 
 
+#: What diskutil said about each mounted volume: (mountpoint, device) to
+#: (when, answer). How a disk is connected does not change while it stays
+#: mounted, and asking diskutil took a tenth of a second a volume — most of
+#: every warm opening of the Performance page, twice when the library and the
+#: index share a disk.
+_MAC_DISKS: dict[tuple[str, int], tuple[float, dict[str, Any]]] = {}
+_MAC_DISK_SECONDS = 600.0
+_mac_disk_lock = threading.Lock()
+
+
 def _mac_disk(mountpoint: str) -> dict[str, Any]:
+    try:
+        key = (mountpoint, os.stat(mountpoint).st_dev)
+    except OSError:
+        key = None
+    now = time.monotonic()
+    if key is not None:
+        with _mac_disk_lock:
+            kept = _MAC_DISKS.get(key)
+        if kept is not None and now - kept[0] < _MAC_DISK_SECONDS:
+            return dict(kept[1])
+    answer = _ask_diskutil(mountpoint)
+    if key is not None and answer:
+        with _mac_disk_lock:
+            _MAC_DISKS[key] = (now, answer)
+    return dict(answer)
+
+
+def _ask_diskutil(mountpoint: str) -> dict[str, Any]:
     raw = _run("diskutil", "info", "-plist", mountpoint)
     if not raw:
         return {}
@@ -362,6 +390,9 @@ def reading(read: Callable[[], Any], default: Any = None) -> Any:
 
 #: The machine's CPU times at the last report: (monotonic time, total, busy).
 _last_cpu: tuple[float, float, float] | None = None
+#: The last answer, and when it was measured: given again to a report asked
+#: within a quarter of a second of the one before.
+_last_percent: tuple[float, float] | None = None
 _cpu_lock = threading.Lock()
 
 
@@ -373,16 +404,30 @@ def _machine_cpu() -> float:
     that long. Every opening and every Refresh of the Performance page waited
     the 0.3 s before. Not ``psutil.cpu_percent(interval=None)``: psutil keeps
     its "since the last call" per thread, and each request has its own.
+
+    A report asked again within a quarter of a second (the page and its
+    refresh, two tabs, a busy machine answering both late) is given the
+    reading just made rather than waiting 0.3 s for a new one: the interval
+    is too short to say anything the last reading did not, and the second
+    request was the one held for it.
     """
-    global _last_cpu
+    global _last_cpu, _last_percent
     now = time.monotonic()
     times = psutil.cpu_times()
     total, busy = sum(times), sum(times) - times.idle
     with _cpu_lock:
-        previous, _last_cpu = _last_cpu, (now, total, busy)
+        previous, recent = _last_cpu, _last_percent
+        if previous is not None and now - previous[0] < 0.25 and recent is not None \
+                and now - recent[0] < 0.25:
+            return recent[1]
+        _last_cpu = (now, total, busy)
     if previous is not None and 0.25 <= now - previous[0] <= 120 and total > previous[1]:
-        return max(0.0, min(100.0, (busy - previous[2]) * 100 / (total - previous[1])))
-    return psutil.cpu_percent(interval=0.3)
+        percent = max(0.0, min(100.0, (busy - previous[2]) * 100 / (total - previous[1])))
+    else:
+        percent = psutil.cpu_percent(interval=0.3)
+    with _cpu_lock:
+        _last_percent = (now, percent)
+    return percent
 
 
 def load() -> dict[str, Any]:

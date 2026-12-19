@@ -79,7 +79,8 @@ def test_buttons_sit_flat():
     """Buttons have no drop shadow, glow or lit edge, in any state: the family
     found the raised, glowing buttons heavy. A focus ring, or a hairline drawn
     inside, is all a button's box-shadow may be."""
-    sheets = [CSS / name for name in ("premium.css", "style.css", "creative-studio.css", "ai-playground.css")]
+    sheets = [CSS / name for name in ("premium.css", "style.css", "creative-studio.css", "ai-playground.css",
+                                      "spectrum.css")]
     sheets += [TEMPLATES / "share.html", TEMPLATES / "ask.html"]
     allowed = re.compile(r"none|var\(--ring\)|inset .*|0 0 0 [\d.]+px .*")
     for sheet in sheets:

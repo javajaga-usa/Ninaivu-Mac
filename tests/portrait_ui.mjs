@@ -12,8 +12,7 @@
  *   - that everything painted and everything known about the faces goes with the
  *     picture when it is turned or cropped, and with an undo;
  *   - painting by hand where the tools missed, and taking away where they erred;
- *   - the same retouch at full size when the picture is saved;
- *   - Tamil.
+ *   - the same retouch at full size when the picture is saved.
  */
 import { createRequire } from 'node:module';
 import http from 'node:http';
@@ -385,19 +384,6 @@ try {
     await bare.close();
   });
 
-  // -------------------------------------------------------------------------
-  console.log('Tamil');
-  await step('the panel speaks Tamil when the language is Tamil', async () => {
-    const ta = await open({ width: 1440, height: 900 }, '?lang=ta');
-    await ta.locator('[data-tool="skin"]').click();
-    await ta.waitForSelector('[data-portrait="skin"] .pp-face:not(.pp-everyone)');
-    const text = await ta.locator('[data-portrait="skin"]').innerText();
-    for (const word of ['முகங்களை மேம்படுத்து', 'முகத்தின் வெளிச்சம்', 'மென்மையாக்கு', 'அனைவரும்']) assert.ok(text.includes(word), `${word} is missing`);
-    assert.ok(!/Face light|Improve faces|Everyone/.test(text), 'English is still showing');
-    await ta.locator('[data-portrait="skin"] [data-pp="improve"]').click();
-    await shot(ta, 'tamil');
-    await ta.close();
-  });
 } finally {
   await browser?.close();
   server.close();

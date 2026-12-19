@@ -94,6 +94,17 @@ class Unchanged(Exception):
     read: whatever came out describes no version of it."""
 
 
+def hasher(algo: str):
+    """A fresh fingerprint of *algo*, made the way :func:`fingerprint_file`
+    makes one, for code that reads the bytes itself (the backup drill, the
+    off-site copy); None for an algorithm this computer cannot make."""
+    if algo == "blake3" and _blake3 is not None:
+        return _blake3.blake3()
+    if algo == "blake2b":
+        return hashlib.blake2b(digest_size=32)
+    return None
+
+
 def enabled(cfg: Any) -> bool:
     """Whether this server keeps fingerprints."""
     return bool(getattr(cfg, "content_fingerprints", False))

@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Callable
 
 #: The databases of the index folder (storage/backup.py DATABASES).
-DATABASES = ("index.db", "archive.db", "mugil-sent.db")
+DATABASES = ("index.db", "archive.db")
 WANTED = "index-check-wanted.json"
 RESULT = "index-check-result.json"
 #: What SQLite says when a database file is damaged.

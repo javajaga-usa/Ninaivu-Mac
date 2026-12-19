@@ -1,4 +1,10 @@
-"""Ninaivu in Tamil, or English — the family app and the admin console.
+"""Ninaivu in English — the family app and the admin console.
+
+The Spectrum edition is in English only (the owner's decision, 2026-12-19):
+there is no language to choose, Tamil's translations are gone, and every
+switch that used to offer a language draws nothing. The words still go
+through `i18n.t()`, and English is still the source, so the guards below keep
+the keys honest and a language could come back by adding a locale file.
 
 Most of what can go wrong here is not a bug in a function, it is a page that
 says `gallery.empty.title` to somebody's mother, or a locale file that has
@@ -14,18 +20,6 @@ The rules being protected:
 * Nothing that is not this application's words — a folder name on disk, a
   product name — is marked for translation at all.
 
-The console, and why it is in here now:
-
-The family app is translated, and so is the admin console. The console was
-left in English on purpose on 2026-09-25 — it was for whoever runs the
-installation, who read English. On 2026-09-29 the owner decided otherwise
-and the console gets full Tamil support.
-
-So `admin.html` is in PAGES and its strings are in the locales like every
-other page's, and the console's scripts ask for theirs with `i18n.t()` —
-which `asked_for_in_script` already finds, since it reads every script. The
-rule against a screen in two languages still stands; it is now kept by
-translating all of the console rather than none of it.
 """
 
 from __future__ import annotations
@@ -36,8 +30,6 @@ import html
 import html.parser
 import json
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -163,20 +155,14 @@ def test_the_page_asks_for_something_to_translate():
     assert len(marked_keys()) > 50, "the template has lost its translation markup"
 
 
-@pytest.mark.parametrize("code", ["ta"])
-def test_every_string_in_the_page_is_translated(code):
-    missing = sorted(marked_keys() - set(locale(code)))
-    assert not missing, f"{code} is missing {len(missing)}: {missing[:8]}"
-
-
-@pytest.mark.parametrize("code", ["en", "ta"])
+@pytest.mark.parametrize("code", ["en"])
 def test_a_locale_carries_nothing_the_page_no_longer_says(code):
     """A stale string is a translator's time spent on a page that is gone."""
     stale = sorted(set(locale(code)) - marked_keys())
     assert not stale, f"{code} has {len(stale)} unused: {stale[:8]}"
 
 
-@pytest.mark.parametrize("code", ["en", "ta"])
+@pytest.mark.parametrize("code", ["en"])
 def test_nothing_is_translated_to_nothing(code):
     empty = [k for k, v in locale(code).items() if not str(v).strip()]
     assert not empty, f"{code} has empty strings: {empty[:8]}"
@@ -190,21 +176,6 @@ def test_english_is_the_source_not_a_translation():
 
 #: A tag in a `data-i18n-rich` string: i18n.js knows these and nothing else.
 RICH_TAG = re.compile(r"</?(?:strong|em|b|i|code|kbd|a|span)>")
-
-
-def test_a_rich_translation_carries_the_markup_of_its_english():
-    """i18n.js matches a translation's tags one for one to the elements the
-    English was written with — the first `<a>` is the first link — and shows
-    the English when they differ. So a Tamil sentence that lost its `<strong>`
-    would not be seen at all; this finds it first."""
-    from collections import Counter
-    ta = locale("ta")
-    for key in rich_keys(page()):
-        if key not in ta:
-            continue  # the test above names it
-        assert Counter(RICH_TAG.findall(ta[key])) == Counter(RICH_TAG.findall(key)), (
-            f"{key[:60]!r}: {ta[key][:60]!r}")
-        assert "<" not in RICH_TAG.sub("", ta[key]), f"markup i18n.js will refuse: {ta[key][:60]!r}"
 
 
 class _Rich(html.parser.HTMLParser):
@@ -250,9 +221,9 @@ class _Rich(html.parser.HTMLParser):
 
 def test_a_rich_key_is_the_english_it_marks():
     """The key is written out by hand beside the sentence it names, so the two
-    can drift: edit the English and the Tamil goes on translating the old
+    can drift: edit the English and the key goes on naming the old
     sentence. An empty tag in the key (`<code></code>`) stands for whatever is
-    in it — a `{{image}}`, an icon — which the translation leaves alone."""
+    in it — a `{{image}}`, an icon."""
     parser = _Rich()
     parser.feed(page())
     assert parser.found, "no data-i18n-rich markup found"
@@ -263,22 +234,11 @@ def test_a_rich_key_is_the_english_it_marks():
         assert re.fullmatch(pattern, english, re.S), f"{key[:60]!r} is not {english[:60]!r}"
 
 
-def test_tamil_is_actually_tamil():
-    """A file of English copied into place would pass every test above."""
-    strings = locale("ta")
-    tamil = [v for v in strings.values()
-             if re.search(r"[஀-௿]", str(v))]
-    assert len(tamil) > len(strings) * 0.8, (
-        f"only {len(tamil)} of {len(strings)} contain Tamil letters")
-
-
 # -- what must never be marked ----------------------------------------------
 
 #: Words that are the same in every language, or are not words at all. A
 #: folder Ninaivu makes on disk is named that on disk, whatever the person
-#: reading the page speaks. The name itself is *not* here: Ninaivu is a
-#: Tamil word, and a Tamil reader sees நினைவு, in the brand and in every
-#: sentence — see the test below.
+#: reading the page speaks.
 NEVER_TRANSLATE = ("_deleted", "_deleted/_originals", "AI")
 
 
@@ -317,16 +277,8 @@ def test_the_choice_is_kept_on_the_device():
 
 
 def test_a_locale_that_will_not_load_leaves_the_page_readable():
-    """English is a worse answer than Tamil and a much better one than nothing."""
+    """A locale that cannot be fetched leaves English, never a blank page."""
     assert re.search(r"catch\s*\{[^}]*loaded\[code\]\s*=\s*\{\}", script(), re.S)
-
-
-def test_both_languages_are_offered_and_named_in_themselves():
-    """Somebody looking for Tamil is looking for the word தமிழ்."""
-    listed = re.search(r"LANGUAGES = \[(.*?)\];", script(), re.S)
-    assert listed
-    assert "'en'" in listed.group(1) and "'ta'" in listed.group(1)
-    assert "தமிழ்" in listed.group(1)
 
 
 def test_an_attribute_marker_survives_a_comma_in_the_sentence():
@@ -336,22 +288,28 @@ def test_an_attribute_marker_survives_a_comma_in_the_sentence():
     assert "data-i18n-attr=" not in page(), "the ambiguous format is back"
 
 
-def test_the_page_carries_the_control_and_the_script_finds_it():
-    assert 'id="lang-btn"' in page()
-    assert 'id="lang-label"' in page()
+def test_english_is_the_only_language():
+    """Nothing to choose: one language listed, no locale but English's, and
+    no button for it in the family app's top bar."""
+    listed = re.search(r"LANGUAGES = \[(.*?)\];", script(), re.S)
+    assert listed
+    assert re.findall(r"code: '([a-z]+)'", listed.group(1)) == ["en"]
+    assert sorted(p.stem for p in LOCALES.glob("*.json")) == ["en"]
+    assert 'id="lang-btn"' not in page()
     app = family_app()
-    assert "#lang-btn" in app and "#lang-label" in app
     assert "i18n.start()" in app, "the language is not set before the first paint"
 
 
-def test_changing_language_leaves_what_the_page_wrote_alone():
-    """The library's folder is marked up as "No folder selected", and every
-    change of language used to put that back over the real path."""
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("Node is required to run the translation script")
-    subprocess.run([node, str(Path(__file__).with_name("language_switch.mjs"))],
-                   check=True, timeout=30)
+def test_every_switch_draws_nothing_with_one_language():
+    """The switches stay in the code, each drawing nothing when there is only
+    one language — the sign-in card, the lock screen, the console, the
+    profile, the ask page and the handover sheet."""
+    for name, guard in (("accounts.js", "i18n.LANGUAGES.length < 2"),
+                        ("lock.js", "i18n.LANGUAGES.length > 1"),
+                        ("admin.js", "i18n.LANGUAGES.length < 2"),
+                        ("ask.js", "i18n.LANGUAGES.length < 2"),
+                        ("handover.js", "i18n.LANGUAGES.length > 1")):
+        assert guard in (JS / name).read_text(encoding="utf-8"), name
 
 
 def test_every_locale_file_is_valid_json():
@@ -362,34 +320,11 @@ def test_every_locale_file_is_valid_json():
 # -- the sign-in screen, which is where somebody arrives --------------------
 
 def test_the_sign_in_screen_asks_for_its_strings_to_be_translated():
-    """It is built in JavaScript, so none of it was marked at all: a reader of
-    Tamil met an English sign-in screen."""
+    """It is built in JavaScript, so none of it was marked at all."""
     asked = asked_for_in_script()
     for line in ("Who's watching?", "Just looking", "Password",
                  "Continue as a guest"):
         assert line in asked, line
-
-
-def test_the_sign_in_card_carries_a_language_switch():
-    """The topbar's switch is not enough. `.gate` is `position: fixed; inset:
-    0`, so it covers the control that would have changed the language — which
-    left somebody who reads only Tamil with no way through.
-    """
-    source = (JS / "accounts.js").read_text(encoding="utf-8")
-    assert "gate-languages" in source
-    assert "i18n.LANGUAGES" in source, "the switch must offer every language"
-    assert "i18n.use(" in source, "picking one must actually change it"
-
-    style = (ROOT / "ninaivu" / "static" / "css" / "style.css").read_text(encoding="utf-8")
-    assert ".gate-languages" in style, "the switch needs somewhere to sit"
-
-
-def test_the_gate_still_covers_the_page():
-    """If this ever stops being true the test above has lost its reason, and
-    the switch on the card is merely a convenience rather than the way in."""
-    style = (ROOT / "ninaivu" / "static" / "css" / "style.css").read_text(encoding="utf-8")
-    gate = style[style.index(".gate {"):style.index(".gate-card")]
-    assert "position: fixed" in gate and "inset: 0" in gate
 
 
 # -- a key must be the string the app really looks up ------------------------
@@ -450,62 +385,10 @@ def test_nothing_is_translated_while_a_file_is_still_loading():
         "translated at import, so frozen in English: " + ", ".join(offenders))
 
 
-def test_in_tamil_the_name_is_written_in_tamil():
-    """நினைவு is a Tamil word before it is a product name. "Ninaivu
-    பூட்டப்பட்டுள்ளது" was half a sentence in each script."""
-    import json
-    ta = json.loads((ROOT / "ninaivu" / "static" / "i18n" / "ta.json").read_text(encoding="utf-8"))
-    assert ta["Ninaivu"] == "நினைவு"
-    # A file's name (Ninaivu.exe), in <code> or in a plain-text message, is
-    # what is on the disk, not the word.
-    latin = [k for k, v in ta.items()
-             if "Ninaivu" in re.sub(r"<code>.*?</code>|\bNinaivu\.(?:exe|app)\b", "", v)]
-    assert latin == [], f"still in Latin letters: {latin[:5]}"
-    assert ta["Ninaivu is locked"] == "நினைவு பூட்டப்பட்டுள்ளது"
-    page = PAGE.read_text(encoding="utf-8")
-    assert '<span role="heading" aria-level="1" data-i18n="Ninaivu">Ninaivu</span>' in page, "the brand in the top bar follows too"
-
-
-# --- the language follows the person -------------------------------------
-
-def test_the_language_is_saved_on_the_profile_and_comes_back_at_sign_in(app, people):
-    """Chosen once, the same on the phone, the tablet and the television —
-    and the browser's own language is only what a device asks for before
-    anybody has signed in."""
-    from conftest import FAMILY, login
-
-    client = app.test_client()
-    login(client, *FAMILY)
-    assert client.get("/api/me").get_json()["language"] == ""
-    assert client.post("/api/me", json={"language": "ta"}).status_code == 200
-    assert client.get("/api/me").get_json()["language"] == "ta"
-
-    again = app.test_client()
-    login(again, *FAMILY)
-    assert again.get("/api/me").get_json()["language"] == "ta", "another device, the same choice"
-
-    assert client.post("/api/me", json={"language": "<script>"}).status_code == 400
-    assert client.post("/api/me", json={"language": ""}).status_code == 200
-    assert client.get("/api/me").get_json()["language"] == "", "back to what the device asks for"
-
-
-def test_the_page_applies_the_profile_language_and_saves_the_button():
-    app_js = family_app()
-    assert "state.user.language" in app_js and "rememberLanguage(next)" in app_js
-
-
-def test_the_lock_screen_offers_the_languages_too():
-    """The lock covers the topbar's button; a lock screen in a language you
-    cannot read is a locked door with no handle."""
-    lock_js = (ROOT / "ninaivu" / "static" / "js" / "lock.js").read_text(encoding="utf-8")
-    assert "gate-languages" in lock_js and "i18n.LANGUAGES" in lock_js
-
-
 def test_the_server_message_catalogue_is_current():
     """ninaivu/messages.py lists every sentence the server can send, so each
-    is in the locale files and a Tamil page says it in Tamil. A sentence added
-    to the server without running tools/server_messages.py is missing there,
-    and would reach a Tamil reader in English."""
+    is a key the page can look up. A sentence added to the server without
+    running tools/server_messages.py is missing there."""
     import subprocess  # noqa: PLC0415
     import sys  # noqa: PLC0415
     done = subprocess.run([sys.executable, str(ROOT / "tools" / "server_messages.py"), "--check"],

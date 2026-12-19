@@ -144,10 +144,6 @@ function hideThenNowStrip() {
   if (banner) banner.hidden = true;
 }
 
-// What the Primary is called on the Secondary's copy when the pairing does
-// not name it (replica/front.py), so a Tamil page says it in Tamil.
-i18n.translateNames([i18n.key('the main computer')]);
-
 let grid;
 let viewer;
 let searchController = null;
