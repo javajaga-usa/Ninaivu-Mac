@@ -43,7 +43,7 @@ not — `/Users/runner` cannot be created without root — so every job that ask
 for setup-python failed at that one step.
 
 The jobs instead use this repository's own composite action,
-[`.github/actions/machine-python`](../../.github/actions/machine-python/action.yml):
+`.github/actions/machine-python/action.yml`:
 
 - It looks for the machine's interpreter of the version the project asks
   for — the action's `python-version` input, `3.14` by default: the version
