@@ -97,6 +97,7 @@ OPEN: dict[str, tuple[str, str]] = {
     "api.timeline": ("guest", GATE),
     "api.suggest": ("guest", GATE),
     "api.similar": ("guest", GATE),
+    "api.cutout": ("guest", GATE),
     "api.occasions": ("guest", GATE),
     "api.discover": ("guest", GATE),
     "api.memories_on_this_day": ("guest", GATE),

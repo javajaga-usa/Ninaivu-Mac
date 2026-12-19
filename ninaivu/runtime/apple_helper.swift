@@ -33,6 +33,7 @@
 
 import AVFoundation
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 import NaturalLanguage
@@ -92,6 +93,10 @@ struct Helper {
                 return try await faces(request)
             case "print":
                 return try featurePrint(request)
+            case "lift":
+                return try lift(request, out: output(request))
+            case "rectangles":
+                return try rectangles(request)
             default:
                 return ["ok": false, "error": "no such request: \(op)"]
             }
@@ -152,7 +157,7 @@ struct Helper {
 
     static func hello() -> [String: Any] {
         var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "frame": true,
-                                  "faces": true, "prints": true]
+                                  "faces": true, "prints": true, "lift": true, "rectangles": true]
         out["embed"] = NLEmbedding.sentenceEmbedding(for: .english) != nil
         let languages = RecognizeTextRequest().supportedRecognitionLanguages
         out["text_languages"] = languages.map { $0.maximalIdentifier }
@@ -353,6 +358,63 @@ struct Helper {
         let data = try featurePrint(of: picture)
         return ["ok": true, "print": data.base64EncodedString(),
                 "count": data.count / MemoryLayout<Float>.size]
+    }
+
+    /// The people and things in front, lifted out of the picture onto
+    /// transparency (Vision's foreground instance mask), cropped to them and
+    /// written as a PNG at *out*.
+    static func lift(_ request: [String: Any], out: URL) throws -> [String: Any] {
+        let picture = try requestImage(request)
+        let mask = VNGenerateForegroundInstanceMaskRequest()
+        let handler = VNImageRequestHandler(cgImage: picture, options: [:])
+        try handler.perform([mask])
+        guard let result = mask.results?.first, !result.allInstances.isEmpty else {
+            return ["ok": true, "found": false]
+        }
+        let buffer = try result.generateMaskedImage(ofInstances: result.allInstances,
+                                                   from: handler, croppedToInstancesExtent: true)
+        let image = CIImage(cvPixelBuffer: buffer)
+        let context = CIContext()
+        guard let cg = context.createCGImage(image, from: image.extent) else {
+            throw Failure(description: "the cut-out could not be drawn")
+        }
+        try writePNG(cg, to: out)
+        return ["ok": true, "found": true, "width": cg.width, "height": cg.height,
+                "count": result.allInstances.count]
+    }
+
+    /// The printed photographs in a picture: Vision's rectangles, up to
+    /// eight, each as four corners in whole pixels from the top left,
+    /// clockwise from the top-left one.
+    static func rectangles(_ request: [String: Any]) throws -> [String: Any] {
+        let picture = try requestImage(request)
+        let width = Double(picture.width), height = Double(picture.height)
+        let handler = VNImageRequestHandler(cgImage: picture, options: [:])
+        let find = VNDetectRectanglesRequest()
+        find.maximumObservations = 8
+        find.minimumSize = 0.12
+        find.minimumConfidence = 0.6
+        find.minimumAspectRatio = 0.3
+        find.quadratureTolerance = 25
+        try handler.perform([find])
+        func pixel(_ p: CGPoint) -> [Double] { [p.x * width, (1 - p.y) * height] }
+        let rows: [[String: Any]] = (find.results ?? []).map { found in
+            ["corners": [pixel(found.topLeft), pixel(found.topRight),
+                         pixel(found.bottomRight), pixel(found.bottomLeft)],
+             "confidence": Double(found.confidence)]
+        }
+        return ["ok": true, "rectangles": rows]
+    }
+
+    static func writePNG(_ picture: CGImage, to out: URL) throws {
+        guard let destination = CGImageDestinationCreateWithURL(out as CFURL,
+                UTType.png.identifier as CFString, 1, nil) else {
+            throw Failure(description: "cannot write \(out.path)")
+        }
+        CGImageDestinationAddImage(destination, picture, nil)
+        guard CGImageDestinationFinalize(destination) else {
+            throw Failure(description: "cannot write \(out.path)")
+        }
     }
 
     static func pngBase64(_ picture: CGImage) -> String {

@@ -344,6 +344,8 @@ admin | POST                 | /api/cloud/start | admin | writes | same origin |
 admin | GET                  | /api/cloud/status | admin | reads | - | cloud.status | -
 admin | GET                  | /api/copies | admin | reads | - | cloud.copies_summary | -
 admin | GET                  | /api/copies/single | admin | reads | - | cloud.copies_single | -
+admin | GET                  | /api/cutout/<int:asset_id> | guest | reads | - | api.cutout | -
+home  | GET                  | /api/cutout/<int:asset_id> | guest | reads | - | api.cutout | -
 admin | POST                 | /api/delete | admin | writes | same origin | api.delete_items | -
 home  | POST                 | /api/delete | admin | writes | same origin | api.delete_items | -
 admin | GET                  | /api/devices | admin | reads | - | api_admin.devices_list | -

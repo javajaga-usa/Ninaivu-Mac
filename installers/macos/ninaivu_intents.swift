@@ -22,7 +22,9 @@
 // intents, and goes when the Control Panel goes.
 
 import AppIntents
+import CoreSpotlight
 import Foundation
+import UniformTypeIdentifiers
 
 // ---------------------------------------------------------------------------
 // Talking to the running Ninaivu
@@ -305,6 +307,12 @@ struct NinaivuShortcuts: AppShortcutsProvider {
 enum NinaivuMain {
     static func main() {
         let arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments.count == 2, arguments[0] == "--spotlight" {
+            // The photographs Ninaivu gives Spotlight (runtime/spotlight.py):
+            // done here because Spotlight files an item under the app that
+            // gave it, and this executable is the app.
+            exit(Spotlight.run(URL(fileURLWithPath: arguments[1])))
+        }
         if !arguments.isEmpty {
             // From Terminal, or from one of the tools that drive the launcher
             // (--where, --bring, --go-back): forwarded untouched, standard
@@ -366,5 +374,79 @@ enum NinaivuMain {
                 "Ninaivu: cannot open the launcher: \(error.localizedDescription)\n".utf8))
             exit(1)
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Spotlight
+// ---------------------------------------------------------------------------
+
+/// Reads {"command": "add" | "remove" | "clear", "items": [...]} from a file
+/// the server wrote and hands it to Core Spotlight, in Ninaivu's own index.
+enum Spotlight {
+    static let domain = "org.ninaivu.photos"
+
+    static func run(_ file: URL) -> Int32 {
+        guard let data = try? Data(contentsOf: file),
+              let request = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let command = request["command"] as? String else {
+            FileHandle.standardError.write(Data("Spotlight: unreadable request\n".utf8))
+            return 2
+        }
+        let rows = request["items"] as? [[String: Any]] ?? []
+        let index = CSSearchableIndex(name: "Ninaivu")
+        let done = DispatchSemaphore(value: 0)
+        var failure: Error?
+        let finish: (Error?) -> Void = { error in failure = error; done.signal() }
+        switch command {
+        case "clear":
+            index.deleteSearchableItems(withDomainIdentifiers: [domain], completionHandler: finish)
+        case "remove":
+            index.deleteSearchableItems(withIdentifiers: rows.compactMap { $0["id"] as? String },
+                                        completionHandler: finish)
+        case "add":
+            index.indexSearchableItems(rows.compactMap(item), completionHandler: finish)
+        default:
+            FileHandle.standardError.write(Data("Spotlight: no such command \(command)\n".utf8))
+            return 2
+        }
+        if done.wait(timeout: .now() + 300) == .timedOut {
+            FileHandle.standardError.write(Data("Spotlight did not answer\n".utf8))
+            return 1
+        }
+        if let failure {
+            FileHandle.standardError.write(Data("Spotlight: \(failure.localizedDescription)\n".utf8))
+            return 1
+        }
+        return 0
+    }
+
+    static let day: DateFormatter = {
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy-MM-dd"
+        return format
+    }()
+
+    static func item(_ row: [String: Any]) -> CSSearchableItem? {
+        guard let id = row["id"] as? String else { return nil }
+        let video = row["video"] as? Bool ?? false
+        let attributes = CSSearchableItemAttributeSet(contentType: video ? .movie : .image)
+        attributes.title = row["title"] as? String
+        attributes.contentDescription = row["description"] as? String
+        if let text = row["text"] as? String, !text.isEmpty {
+            attributes.textContent = text
+        }
+        attributes.keywords = row["keywords"] as? [String]
+        if let path = row["path"] as? String, !path.isEmpty {
+            let url = URL(fileURLWithPath: path)
+            attributes.contentURL = url
+            attributes.thumbnailURL = url
+        }
+        if let date = (row["date"] as? String).flatMap(day.date(from:)) {
+            attributes.contentCreationDate = date
+        }
+        return CSSearchableItem(uniqueIdentifier: id, domainIdentifier: domain,
+                                attributeSet: attributes)
     }
 }

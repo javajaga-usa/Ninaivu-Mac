@@ -49,7 +49,8 @@ SWITCH = "NINAIVU_APPLE_AI"
 #: longer the first time the model is loaded.
 TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
             "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
-            "frames": 180.0, "plan": 60.0, "faces": 120.0, "print": 60.0}
+            "frames": 180.0, "plan": 60.0, "faces": 120.0, "print": 60.0,
+            "lift": 120.0, "rectangles": 60.0}
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
@@ -253,7 +254,7 @@ def can(capability: str) -> bool:
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
     if capability in ("describe", "plan", "embed", "picture", "frame",
-                      "faces", "prints"):
+                      "faces", "prints", "lift", "rectangles"):
         return bool(facts.get(capability))
     return False
 
@@ -424,6 +425,8 @@ def faceprints(path: str | Path | None = None, *, png: bytes | None = None) -> l
                 "landmarks": [[float(p[0]), float(p[1])] for p in row.get("landmarks") or []],
                 "confidence": float(row.get("confidence") or 0.0),
             }
+            if row.get("capture_quality") is not None:
+                face["capture_quality"] = float(row["capture_quality"])
             if row.get("print"):
                 face["print"] = base64.b64decode(str(row["print"]))
                 face["print_count"] = int(row.get("print_count") or 0)
@@ -455,6 +458,33 @@ def fingerprint(path: str | Path | None = None, *, png: bytes | None = None) -> 
         return base64.b64decode(str(answer["print"]))
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def lift(path: str | Path, out: str | Path) -> bool | None:
+    """The people and things in front of *path* lifted onto transparency,
+    written as a PNG at *out*. True when something was lifted, False when
+    Vision found nothing in front, None when Vision gave no answer."""
+    answer = _ask("lift", path=str(path), out=str(out))
+    if not answer or not answer.get("ok"):
+        return None
+    return bool(answer.get("found"))
+
+
+def rectangles(png: bytes) -> list[list[tuple[float, float]]] | None:
+    """The rectangles Vision finds in a picture (its PNG or JPEG bytes): each
+    four corners in whole pixels from the top left, clockwise from the
+    top-left one, most certain first. None when Vision gave no answer."""
+    import base64                                              # noqa: PLC0415
+    answer = _ask("rectangles", b64=base64.b64encode(png).decode("ascii"))
+    if not answer or not answer.get("ok"):
+        return None
+    out: list[list[tuple[float, float]]] = []
+    for row in answer.get("rectangles") or []:
+        try:
+            out.append([(float(x), float(y)) for x, y in row["corners"]])
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
 
 
 def reset() -> None:

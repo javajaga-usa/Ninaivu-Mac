@@ -2257,17 +2257,22 @@ def video_proxy(asset_id: int):
 
     store = _proxy_store()
     source = _asset_file(asset)
-    ready = store.ready(asset_id, source)
+    # HEVC when the browser says it plays it and this Mac's media engine can
+    # make it: half the size for the same picture. Anything else, H.264.
+    codec = ("hevc" if request.args.get("codec") == "hevc" and kind == "video"
+             and proxies.hevc_available() else "h264")
+    ready = store.ready(asset_id, source, codec)
     if ready is not None:
         response = send_file(ready, conditional=True,
                              mimetype="audio/mp4" if kind == "audio" else "video/mp4",
                              max_age=3600)
         response.headers["Accept-Ranges"] = "bytes"
+        response.headers["Vary"] = "Cookie"
         return response
 
     source = Path(asset["root"]) / asset["rel_path"]
-    state = store.start(asset_id, source, asset.get("duration"), kind=kind)
-    if state.state == "ready" and store.ready(asset_id, source):
+    state = store.start(asset_id, source, asset.get("duration"), kind=kind, codec=codec)
+    if state.state == "ready" and store.ready(asset_id, source, codec):
         return video_proxy(asset_id)
     status = 503 if state.state in ("failed", "unavailable", "busy") else 202
     return jsonify(state.payload()), status
@@ -3614,13 +3619,20 @@ def _duplicate_item(row: dict[str, Any], recipe: str) -> dict[str, Any]:
 def similar(asset_id: int):
     conn = _conn()
     _gate(db.get_asset(conn, asset_id))
-    row = conn.execute(
-        "SELECT vector, dim FROM embeddings WHERE asset_id=?", (asset_id,)
-    ).fetchone()
-    if not row:
-        return jsonify({"items": [], "reason": "no-embedding"})
-    ids, buffer, dim, _ = db.embedding_store(conn)
-    ranked = ai_mod.similar_to(row["vector"], ids, buffer, dim, top_k=60)
+    # Vision's fingerprint first: it compares the pictures themselves, where
+    # the search vector compares the words they were described with.
+    own = db.print_of(conn, asset_id)
+    ids, buffer, dim, _ = db.print_store(conn) if own else ([], b"", 0, {})
+    if own and dim and len(own) == dim * 4:
+        ranked = ai_mod.similar_to(own, ids, buffer, dim, top_k=60)
+    else:
+        row = conn.execute(
+            "SELECT vector, dim FROM embeddings WHERE asset_id=?", (asset_id,)
+        ).fetchone()
+        if not row:
+            return jsonify({"items": [], "reason": "no-embedding"})
+        ids, buffer, dim, _ = db.embedding_store(conn)
+        ranked = ai_mod.similar_to(row["vector"], ids, buffer, dim, top_k=60)
     ranked = [(i, s) for i, s in ranked if i != asset_id]
     if not ranked:
         return jsonify({"items": []})
@@ -3960,6 +3972,7 @@ from . import (api_faces, api_library, api_phone_backup,             # noqa: E40
                api_portrait, api_share)
 _feature("smart")
 from . import api_straighten                                         # noqa: E402,F401
+from . import api_apple_tools                                       # noqa: E402,F401
 # The week's health, for administrators on either app (server/health_week.py).
 from . import api_health_week                                        # noqa: E402,F401
 # What each person sees, for administrators (server/privacy_view.py).

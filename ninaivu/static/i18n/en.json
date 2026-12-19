@@ -5668,5 +5668,11 @@
   "{title}: {count}.": "{title}: {count}.",
   "{waiting} waiting · {accepted} accepted · {declined} turned down": "{waiting} waiting · {accepted} accepted · {declined} turned down",
   "“{path}” is not on the device any more. If the phone has locked itself, unlock it and try again. Windows hides the storage until you do.": "“{path}” is not on the device any more. If the phone has locked itself, unlock it and try again. Windows hides the storage until you do.",
-  "← Back to sign in": "← Back to sign in"
+  "← Back to sign in": "← Back to sign in",
+  "Cut out the people": "Cut out the people",
+  "Cut out the people (C)": "Cut out the people (C)",
+  "Lifting them out…": "Lifting them out…",
+  "Save as a sticker": "Save as a sticker",
+  "Nobody stands out from this photograph.": "Nobody stands out from this photograph.",
+  "The people, cut out": "The people, cut out"
 }
