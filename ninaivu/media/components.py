@@ -32,7 +32,6 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import logging
-import ntpath
 import os
 import shutil
 import subprocess
@@ -651,33 +650,25 @@ def _shown(step: list[str] | Fetch) -> str:
     return str(step) if isinstance(step, Fetch) else " ".join(step)
 
 
-#: An installer is started as the head of its own process group (POSIX), so
-#: that a stuck one can be killed with everything it started.
-_OWN_GROUP: dict[str, Any] = {} if sys.platform == "win32" else {"start_new_session": True}
+#: An installer is started as the head of its own process group, so that a
+#: stuck one can be killed with everything it started.
+_OWN_GROUP: dict[str, Any] = {"start_new_session": True}
 
 
 def _kill_tree(process: Any) -> None:
     """Kill *process* and everything it started. Never raises.
 
-    A package manager is rarely the one doing the work — winget runs an MSI,
-    pip a build backend — and killing only the parent left the child holding
+    A package manager is rarely the one doing the work — it runs an installer
+    or a build backend — and killing only the parent left the child holding
     the download, the lock and the output pipe.
     """
     pid = getattr(process, "pid", None)
     if isinstance(pid, int) and pid > 0:
-        if sys.platform == "win32":
-            try:
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)],
-                               capture_output=True, timeout=30, check=False,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            except (OSError, subprocess.SubprocessError):
-                pass
-        else:
-            try:
-                import signal                                  # noqa: PLC0415
-                os.killpg(pid, signal.SIGKILL)
-            except (OSError, AttributeError):
-                pass
+        try:
+            import signal                                  # noqa: PLC0415
+            os.killpg(pid, signal.SIGKILL)
+        except (OSError, AttributeError):
+            pass
     try:
         process.kill()
     except (OSError, AttributeError):
@@ -698,54 +689,12 @@ installs = Installs()
 MAC_TOOL_FOLDERS = ("/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin")
 
 
-def _windows_tool_folders() -> list[str]:
-    """Where Windows package managers put a command-line tool.
-
-    winget links what it installs into one folder and puts that on the user's
-    PATH, but a Ninaivu started before the install, or by something that read
-    the PATH once, never sees the change; Chocolatey and Scoop are the same
-    until a new shell is opened. Looked in directly, so an ffmpeg installed
-    outside Ninaivu counts.
-
-    Only folders that belong to the account Ninaivu runs as, or that an
-    installer made under Program Files: never ``C:/ffmpeg`` or a folder under
-    ``C:/ProgramData`` that nothing has made yet, because any user of the
-    computer can create those and put an ``ffmpeg.exe`` in them for a Ninaivu
-    running as somebody else to run. Somebody who unzipped ffmpeg there put it
-    on the PATH, which is read from the registry as before.
-    """
-    env = os.environ
-    local = env.get("LOCALAPPDATA", "")
-    home = env.get("USERPROFILE", "")
-    folders = []
-    if local:
-        links = ntpath.join(local, "Microsoft", "WinGet", "Links")
-        folders.append(links)
-        packages = Path(local) / "Microsoft" / "WinGet" / "Packages"
-        try:
-            for package in sorted(packages.glob("Gyan.FFmpeg*")):
-                folders += [str(found) for found in sorted(package.glob("ffmpeg-*/bin"))]
-                folders += [str(found) for found in sorted(package.glob("bin"))]
-        except OSError:
-            pass
-    if home:
-        folders.append(ntpath.join(home, "scoop", "shims"))
-    chocolatey = env.get("ChocolateyInstall")
-    if chocolatey:
-        folders.append(ntpath.join(chocolatey, "bin"))
-    programs = env.get("ProgramFiles")
-    if programs:
-        folders.append(ntpath.join(programs, "ffmpeg", "bin"))
-    return folders
-
-
 def _stored_path() -> str:
     """The PATH as the machine has it written down, not as we inherited it.
 
     An installer adds its folder to the environment for *new* processes; this
     one keeps the PATH it started with, so a tool installed a minute ago is
-    invisible to it. On Windows the real value is in the registry, and reading
-    it is what lets an install count without restarting Ninaivu.
+    invisible to it.
 
     On a Mac the PATH an app inherits is shorter still: Homebrew, and ffmpeg
     installed with it, were invisible even when they were there, so the Extras
@@ -766,29 +715,7 @@ def _stored_path() -> str:
                 continue
             parts += [line.strip() for line in lines if line.strip()]
         return os.pathsep.join(dict.fromkeys(parts))
-    if not sys.platform.startswith("win"):
-        return ""
-    try:
-        import winreg                                      # noqa: PLC0415
-    except ImportError:
-        return ""
-
-    parts = []
-    for root, key in ((winreg.HKEY_CURRENT_USER, r"Environment"),
-                      (winreg.HKEY_LOCAL_MACHINE,
-                       r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")):
-        try:
-            with winreg.OpenKey(root, key) as handle:
-                value, _ = winreg.QueryValueEx(handle, "Path")
-                if value:
-                    # Stored as REG_EXPAND_SZ: the user's own entries are
-                    # often "%LOCALAPPDATA%\..." and %...% means nothing to
-                    # shutil.which until it is expanded.
-                    parts.append(ntpath.expandvars(str(value)))
-        except OSError:
-            continue
-    parts.extend(_windows_tool_folders())
-    return os.pathsep.join(parts)
+    return ""
 
 
 def find_tool(name: str) -> str | None:

@@ -209,13 +209,8 @@ class _Unlocked:
 def _lock(handle) -> bool:
     """Take the lock on *handle* without waiting; whether it was free."""
     try:
-        if os.name == 'nt':
-            import msvcrt
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        import fcntl
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         return True
     except OSError:
         return False
@@ -224,10 +219,5 @@ def _lock(handle) -> bool:
 def _unlock(handle) -> None:
     if isinstance(handle, _Unlocked):
         return
-    if os.name == 'nt':
-        import msvcrt
-        handle.seek(0)
-        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-    else:
-        import fcntl
-        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    import fcntl
+    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)

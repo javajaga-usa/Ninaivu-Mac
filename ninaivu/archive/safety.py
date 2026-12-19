@@ -9,7 +9,6 @@ import functools
 import json
 import os
 import re
-import sys
 import time
 import uuid
 
@@ -40,8 +39,6 @@ def translatable(messages):
     return [{'key': m.key, 'params': m.params} if isinstance(m, Said) else None
             for m in messages]
 
-IS_WINDOWS = sys.platform.startswith('win')
-
 # Dropped at the top of an archive so the tool can recognise its own archive
 # later, from any folder inside it.
 ARCHIVE_MARKER = '.photo-archive-root'
@@ -52,13 +49,10 @@ def strip_long_prefix(path):
     r"""
     Remove a \\?\ prefix, on every platform.
 
-    Deliberately NOT platform-guarded, unlike short_path. This is the function
-    comparisons go through, and a comparison must never depend on which form a
-    path happens to be carrying. The walk runs through the long-path form on
-    Windows, so a folder inside it arrives as \\?\C:\Root\Master while the
-    destination is the plain C:\Root\Master - string-equal they are not, and
-    every path check silently answered "no". No real path on any platform
-    begins with \\?\, so stripping it unconditionally is safe.
+    Deliberately unguarded. This is the function comparisons go through, and
+    a comparison must never depend on which form a path happens to be
+    carrying. No real path on any platform begins with \\?\, so stripping it
+    unconditionally is safe.
     """
     if not isinstance(path, str):
         return path
@@ -83,33 +77,17 @@ def normalise(path):
 
 
 def long_path(path):
-    r"""
-    Windows silently fails on paths over 260 characters unless LongPathsEnabled
-    is set, and the consolidation runbook calls that out as a trap: Get-FileHash
-    and ExifTool mark the messiest folders unreadable rather than erroring.
-    The \\?\ prefix bypasses the limit regardless of the registry setting.
-
-    No-op on other platforms and on paths that already carry the prefix.
-    """
-    if not IS_WINDOWS:
-        return path
-    p = os.path.abspath(path)
-    if p.startswith('\\\\?\\'):
-        return p
-    if p.startswith('\\\\'):                      # UNC \\server\share
-        return '\\\\?\\UNC\\' + p[2:]
-    return '\\\\?\\' + p
+    """The path as the archive code carries it: this edition runs on one Mac,
+    where Windows' 260-character ``\\\\?\\`` prefix has nothing to bypass.
+    Kept as the seam the whole archive pipeline goes through, so the paths
+    stay in one form whichever way they travel."""
+    return path
 
 
 def short_path(path):
-    r"""
-    Inverse of long_path: strip the \\?\ prefix so paths that get stored,
-    logged or shown to the user stay readable. Every file operation re-applies
-    long_path, so this is purely cosmetic and never loses reach.
-    """
-    if not IS_WINDOWS:
-        return path
-    return strip_long_prefix(path)
+    """The inverse of long_path, and for the same reason the identity: the
+    stored, logged and shown path is the path itself on this edition."""
+    return path
 
 
 @functools.lru_cache(maxsize=64)
@@ -155,12 +133,6 @@ def write_archive_marker(root, layout='YYYY/MM/DD'):
         os.makedirs(root, exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=2)
-        if IS_WINDOWS:
-            try:                       # keep it out of the user's way
-                import ctypes
-                ctypes.windll.kernel32.SetFileAttributesW(path, 0x02)  # HIDDEN
-            except Exception:
-                pass
     except OSError:
         return None
     return data
@@ -411,15 +383,7 @@ def _shell_hint(path):
 
 def _is_network(path):
     text = str(path or '')
-    if text.startswith('\\\\') or text.startswith('//'):
-        return True
-    try:
-        from ..server.config import network_drives                  # noqa: PLC0415
-
-        drive = os.path.splitdrive(os.path.abspath(text))[0]
-        return bool(drive) and f'{drive}\\' in network_drives()
-    except Exception:                                        # noqa: BLE001
-        return False
+    return text.startswith('\\\\') or text.startswith('//')
 
 
 def _why_not_a_folder(path, role):
@@ -558,8 +522,7 @@ def validate_job(sources, destination, protected=()):
     elif not os.path.isabs(os.path.expanduser(destination)):
         problems.append(_say(
             said("Give the full path of the destination folder, for example {example}."),
-            example=os.path.join('D:\\', 'Photo Archive') if os.name == 'nt'
-            else os.path.join(os.path.expanduser('~'), 'Photo Archive')))
+            example=os.path.join(os.path.expanduser('~'), 'Photo Archive')))
     elif os.path.exists(destination) and not os.path.isdir(destination):
         problems.append(_say(said("Destination exists but is not a folder: {path}"),
                              path=destination))

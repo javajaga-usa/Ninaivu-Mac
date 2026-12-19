@@ -165,87 +165,6 @@ BROWSER_NATIVE = {
 }
 
 
-#: Folders already made private on Windows by this process (see below).
-_PRIVATE_ON_WINDOWS: set[str] = set()
-
-
-def _under_profile(folder: str) -> bool:
-    profile = os.environ.get("USERPROFILE")
-    if not profile:
-        return False
-    try:
-        mine = os.path.normcase(os.path.abspath(profile))
-        here = os.path.normcase(os.path.abspath(folder))
-        return os.path.commonpath([mine, here]) == mine
-    except ValueError:                               # another drive altogether
-        return False
-
-
-#: Left in a folder made private for good (``remember=True``), naming the
-#: account it was made private for.
-PRIVATE_MARK = ".ninaivu-private"
-
-
-def private_on_windows(folder: Path | str, remember: bool = False) -> None:
-    """On Windows, let only this account (and the system) into *folder*.
-
-    The 0700 and 0600 the rest of Ninaivu asks for mean nothing there: a
-    folder takes the permissions of the one it is in. Under the user's own
-    profile that is already this account alone; on another drive (``D:\\Ninaivu``,
-    a USB disk) it is usually every signed-in account. So, once per folder and
-    only outside the profile, the inherited permissions are cut off and this
-    account and SYSTEM are given full control. A failure is logged and is not
-    fatal: the folder works as before, it is just no more private than it was.
-
-    *remember*: for a large folder (the portable build's program files),
-    where Windows takes a while to pass the change down to every file. A mark
-    left in it after it worked saves doing it again at every start, for as
-    long as the same account is the one starting it.
-    """
-    if os.name != "nt":
-        return
-    folder = os.fspath(folder)
-    key = os.path.normcase(os.path.abspath(folder))
-    if key in _PRIVATE_ON_WINDOWS or not os.path.isdir(folder) or _under_profile(folder):
-        return
-    _PRIVATE_ON_WINDOWS.add(key)
-    import logging                                   # noqa: PLC0415
-    import subprocess                                # noqa: PLC0415
-
-    user = os.environ.get("USERNAME") or ""
-    domain = os.environ.get("USERDOMAIN") or ""
-    if not user:
-        logging.getLogger(__name__).warning(
-            "could not make %s private: the account name is not known", folder)
-        return
-    account = f"{domain}\\{user}" if domain else user
-    mark = os.path.join(folder, PRIVATE_MARK)
-    if remember:
-        try:
-            with open(mark, encoding="utf-8") as told:
-                if told.read().strip() == account:
-                    return
-        except OSError:
-            pass
-    command = ["icacls", folder,
-               "/inheritance:r",
-               "/grant:r", f"{account}:(OI)(CI)F",
-               "*S-1-5-18:(OI)(CI)F"]                 # SYSTEM, in any language
-    try:
-        done = subprocess.run(command, capture_output=True,
-                              timeout=600 if remember else 60, check=False,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        if done.returncode != 0:
-            logging.getLogger(__name__).warning(
-                "could not make %s private (icacls said %s): %s", folder,
-                done.returncode, (done.stdout or b"").decode(errors="replace").strip()[:200])
-        elif remember:
-            with open(mark, "w", encoding="utf-8") as told:
-                told.write(account)
-    except (OSError, subprocess.SubprocessError) as exc:
-        logging.getLogger(__name__).warning("could not make %s private: %s", folder, exc)
-
-
 def setting(default: Any = MISSING, *, factory: Any = MISSING, env: str | None = None,
             low: int | None = None, high: int | None = None,
             env_wins: bool = False, runtime: bool = False) -> Any:
@@ -832,8 +751,9 @@ class Config:
     # --- AI --------------------------------------------------------------
     #: Run the AI passes at all (tagging, search, descriptions). Off leaves the gallery, faces and places working.
     ai_enabled: bool = setting(True, env="NINAIVU_AI")
-    #: "auto" picks CLIP when torch is importable, else the light tagger.
-    ai_engine: str = setting("auto", env="NINAIVU_AI_ENGINE")  # auto | clip | light | off
+    #: "auto" picks CLIP when torch is importable, Apple's own frameworks on a
+    #: Mac whose Python cannot run the model packages, else the light tagger.
+    ai_engine: str = setting("auto", env="NINAIVU_AI_ENGINE")  # auto | clip | apple | light | off
     #: Which kind of computer this is treated as: ``auto`` (measured from the
     #: memory and the graphics processor at start), ``basic`` (2 GB and no
     #: GPU: everything but the large models) or ``full``. Decides what
@@ -1242,28 +1162,10 @@ class Config:
 
     def ensure_dirs(self) -> None:
         self.state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-        private_on_windows(self.state_dir)
-        if os.environ.get("NINAIVU_PORTABLE"):
-            # The portable build keeps its logs (the first-run setup code is
-            # in them) beside app\, and its program files in app\. On a USB
-            # drive or a second disk every account could read the one and,
-            # where it could write, replace a file of the other.
-            from ..utils import logs                 # noqa: PLC0415
-            private_on_windows(logs.folder(self.state_dir))
-            # The program folder (app\), which the launcher names since 1.12;
-            # before, NINAIVU_HOME was that folder.
-            home = (os.environ.get("NINAIVU_PROGRAM_DIR", "").strip()
-                    or os.environ.get("NINAIVU_HOME", "").strip())
-            if home and os.path.normcase(os.path.abspath(home)) not in _PRIVATE_ON_WINDOWS:
-                # Thousands of files the first time, so not on start-up's way.
-                import threading                     # noqa: PLC0415
-                threading.Thread(target=private_on_windows, args=(home,),
-                                 kwargs={"remember": True}, daemon=True,
-                                 name="private-program-folder").start()
         # The index (who signs in, and how), the mail password and the keys
         # are in here: for this account only, not for every account on a
         # shared computer. A folder made before this was 0755, so it is
-        # tightened, when it is ours. Windows keeps its own permissions.
+        # tightened, when it is ours.
         if os.name == "posix":
             try:
                 st = self.state_dir.stat()
@@ -1582,22 +1484,6 @@ FORBIDDEN_LIBRARY_ROOTS = {
 }
 
 
-def _windows_system_folders(environ: dict[str, str]) -> set[str]:
-    """Where Windows itself really is on this computer, not only on C:: a
-    machine with Windows on D: had ``D:\\Windows`` accepted as a library.
-    From Ninaivu Lite."""
-    found: set[str] = set()
-    for name in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "ProgramData",
-                 "SystemDrive"):
-        value = (environ.get(name) or "").strip()
-        if _looks_like_windows(value):
-            text = value.replace("/", "\\").rstrip("\\").lower()
-            found.add(text + "\\" if len(text) == 2 else text)
-    if found:
-        drive = next(iter(found))[:2]
-        found.add(f"{drive}\\$recycle.bin")
-    return found
-
 #: Never readable, never useful, and walking them can hang.
 UNBROWSABLE = ("/proc", "/sys", "/dev")
 
@@ -1621,12 +1507,6 @@ def _normalise(path: Path, resolve: bool = True) -> str:
         elif len(text) == 2:
             text += "\\"
         return text or "\\"
-    if os.name == "nt":
-        # A POSIX-form path on a Windows host — "/etc" typed by an admin, or
-        # written in a test. Resolving it would nail it to the current drive
-        # ("C:\etc") and the system-folder rules would stop recognising it,
-        # so it is compared in the form it was given.
-        return raw.replace("\\", "/").rstrip("/") or "/"
     try:
         return str(path.resolve()) if resolve else os.path.abspath(raw)
     except OSError:
@@ -1661,93 +1541,11 @@ def is_forbidden_root(path: Path) -> bool:
     return not _forms(path).isdisjoint(FORBIDDEN_LIBRARY_ROOTS)
 
 
-#: Windows drive-type codes from GetDriveTypeW.
-DRIVE_REMOVABLE = 2
-DRIVE_FIXED = 3
-DRIVE_REMOTE = 4
-DRIVE_CDROM = 5
-
 #: The picker asks for these on every navigation, and the answer changes only
 #: when somebody plugs something in. Recomputing it per click is what made the
 #: folder picker sit on "Loading…".
 _BROWSE_CACHE: dict[str, Any] = {"at": 0.0, "roots": None}
 BROWSE_CACHE_SECONDS = 20.0
-
-
-def windows_drives() -> list[Path]:
-    """Drive letters this machine has, without touching any of them.
-
-    The obvious loop — ``Path(f"{letter}:\\").exists()`` for A to Z — is a trap
-    on Windows. A mapped network drive whose server is off blocks until SMB
-    gives up, an empty optical drive spins up, and a card reader with no card
-    can take seconds; twenty-four of those ran on *every* folder the picker
-    opened. ``GetLogicalDrives`` returns a bitmask of which letters exist and
-    performs no I/O at all, and ``GetDriveTypeW`` then says what each one is
-    from the same table.
-
-    Network drives *are* included, and they were not always. They were left
-    out because a mapped drive whose server is asleep blocks for as long as
-    SMB takes to give up, and twenty-four of those on every folder the picker
-    opened made it unusable. That reasoning was sound and the conclusion was
-    wrong: some households keep their photographs on a NAS, and hiding the
-    drive meant the Archive tab simply could not see them.
-
-    The two calls below perform no I/O — ``GetLogicalDrives`` reads a bitmask
-    and ``GetDriveTypeW`` reads a table — so listing a network drive costs
-    nothing. What costs is *touching* one, so nothing here does: the caller
-    gets the letter and its kind, and the decision to knock on the door is
-    made once, later, by somebody who can afford to wait.
-    """
-    try:
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        mask = kernel32.GetLogicalDrives()
-    except Exception:                            # noqa: BLE001 — not Windows
-        return []
-
-    found: list[Path] = []
-    for index in range(26):
-        if not mask & (1 << index):
-            continue
-        letter = chr(ord("A") + index)
-        root = f"{letter}:\\"
-        try:
-            kind = kernel32.GetDriveTypeW(root)
-        except Exception:                        # noqa: BLE001
-            kind = DRIVE_FIXED
-        if kind == DRIVE_CDROM:
-            continue
-        if kind == DRIVE_REMOVABLE and not _drive_is_ready(root):
-            continue                             # card reader with no card
-        found.append(Path(root))
-    return found
-
-
-def network_drives() -> set[str]:
-    """Which drive letters are network mappings. No I/O, same as above.
-
-    The picker uses this to show them without probing them, and to explain
-    itself when one does not answer.
-    """
-    out: set[str] = set()
-    try:
-        import ctypes
-
-        kernel32 = ctypes.windll.kernel32
-        mask = kernel32.GetLogicalDrives()
-    except Exception:                            # noqa: BLE001 — not Windows
-        return out
-    for index in range(26):
-        if not mask & (1 << index):
-            continue
-        root = f"{chr(ord('A') + index)}:\\"
-        try:
-            if kernel32.GetDriveTypeW(root) == DRIVE_REMOTE:
-                out.add(root)
-        except Exception:                        # noqa: BLE001
-            continue
-    return out
 
 
 #: What the Windows shell shows that is not a folder on any disk.
@@ -1780,21 +1578,6 @@ def shell_namespace_hint(raw: str) -> str | None:
     return None
 
 
-def _drive_is_ready(root: str) -> bool:
-    """Is there actually media in this removable drive? Asked without waiting.
-
-    ``GetVolumeInformationW`` returns false immediately for an empty slot,
-    where opening the drive would wait for it to spin up.
-    """
-    try:
-        import ctypes
-
-        return bool(ctypes.windll.kernel32.GetVolumeInformationW(
-            root, None, 0, None, None, None, None, 0))
-    except Exception:                            # noqa: BLE001
-        return False
-
-
 def default_browse_roots() -> list[Path]:
     """Sensible starting points for the folder picker on this machine."""
     now = time.time()
@@ -1810,13 +1593,10 @@ def default_browse_roots() -> list[Path]:
         if candidate.is_dir():
             candidates.append(candidate)
 
-    if os.name == "nt":
-        candidates.extend(windows_drives())
-    else:
-        for mount in ("/Volumes", "/media", "/mnt", "/run/media", "/srv", "/home"):
-            path = Path(mount)
-            if path.is_dir():
-                candidates.append(path)
+    for mount in ("/Volumes", "/media", "/mnt", "/run/media", "/srv", "/home"):
+        path = Path(mount)
+        if path.is_dir():
+            candidates.append(path)
 
     unique: list[Path] = []
     for candidate in candidates:
@@ -1932,8 +1712,3 @@ def media_kind_named(name: str, path: str | Path) -> str:
         return "audio"
     return "unknown"
 
-
-# Added once everything above is defined (_windows_system_folders reads paths
-# with _looks_like_windows).
-if os.name == "nt":
-    FORBIDDEN_LIBRARY_ROOTS |= _windows_system_folders(dict(os.environ))

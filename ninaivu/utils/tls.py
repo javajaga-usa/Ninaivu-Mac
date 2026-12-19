@@ -545,8 +545,7 @@ def _write_private(path: Path, data: bytes) -> None:
     chmod left the key at the account's default mode for a moment, and for
     good if the process died in between. The ``tls/`` folder is already 0700,
     so this is for the backup that copies the folder and for the day the
-    folder's mode is loosened by hand. On Windows the mode means nothing and
-    the state folder's ACL (``config.private_on_windows``) does the work.
+    folder's mode is loosened by hand.
     """
     partial = path.with_name(path.name + ".part")
     with create_new(partial) as handle:
@@ -572,9 +571,8 @@ def _issue_with_openssl(directory: Path, names, addresses) -> None:
     ca_key = directory / "ninaivu-ca.key"
 
     # openssl writes the key files itself; a umask of 077 has it make them
-    # owner-only, as _write_private does for the cryptography path. Not a
-    # Windows notion, and Popen refuses it there.
-    private = {"umask": 0o077} if os.name != "nt" else {}
+    # owner-only, as _write_private does for the cryptography path.
+    private = {"umask": 0o077}
 
     def run(*args: str) -> None:
         result = subprocess.run([openssl, *args], capture_output=True, text=True, **private)
@@ -654,11 +652,11 @@ def describe(cert: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Trusting the CA on this Windows machine
+# Trusting the CA on this machine
 # ---------------------------------------------------------------------------
 
 def ca_thumbprint(cert: Path | str) -> str | None:
-    """The certificate's SHA-1 thumbprint, as Windows' certificate stores name it."""
+    """The certificate's SHA-1 thumbprint, in upper hex."""
     try:
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes
@@ -666,13 +664,6 @@ def ca_thumbprint(cert: Path | str) -> str | None:
         return certificate.fingerprint(hashes.SHA1()).hex().upper()
     except Exception:  # noqa: BLE001 - no cryptography, or not a certificate
         return None
-
-
-def windows_store_holds(store: str, thumbprint: str, runner=subprocess.run) -> bool:
-    """Whether the current user's *store* ("Root", "CA") holds the certificate."""
-    done = runner(["certutil.exe", "-user", "-store", store, thumbprint],
-                  capture_output=True, text=True, check=False)
-    return done.returncode == 0
 
 
 def trust_ca_on_mac(cert: Path | str, runner=subprocess.run) -> tuple[bool, str]:
@@ -737,29 +728,4 @@ def _mac_namesakes(thumbprint: str, runner) -> int:
     return len(found)
 
 
-def trust_ca_on_windows(cert: Path | str, runner=subprocess.run) -> tuple[bool, str]:
-    """Add Ninaivu's CA to this Windows account's Trusted Root store, and check it.
 
-    Windows' certificate import window defaults to "Automatically select the
-    certificate store", which files a home-made certificate authority under
-    Intermediate Certification Authorities -- where no browser trusts it -- so
-    the security warning stays after what looked like a successful install.
-    Adding it to Root directly, as tools/enable-local-https.ps1 always has,
-    cannot land in the wrong place. Windows asks the person to confirm adding a
-    root certificate, so nothing here is silent. Returns (trusted, message).
-    """
-    thumbprint = ca_thumbprint(cert)
-    if thumbprint is None:
-        return False, "Ninaivu's certificate could not be read, so it was not installed."
-    added = runner(["certutil.exe", "-user", "-addstore", "Root", str(cert)],
-                   capture_output=True, text=True, check=False)
-    if added.returncode != 0 or not windows_store_holds("Root", thumbprint, runner):
-        return False, ("Windows did not add the certificate to Trusted Root Certification "
-                       "Authorities (the confirmation may have been declined).")
-    message = ("Installed in Trusted Root Certification Authorities for this Windows account. "
-               "Restart the browser so it picks the certificate up.")
-    if windows_store_holds("CA", thumbprint, runner):
-        message += (" An earlier copy is also in Intermediate Certification Authorities, "
-                    "which does nothing for trust; it is harmless, and can be removed in "
-                    "certmgr.msc if you prefer.")
-    return True, message

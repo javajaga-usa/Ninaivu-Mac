@@ -23,8 +23,10 @@ seconds in case anything was missed.
 from __future__ import annotations
 
 import logging
+import shutil
 import sqlite3
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -88,11 +90,58 @@ def _ppm_frames(stream) -> Iterator[Image.Image]:  # noqa: ANN001
         yield Image.frombytes("RGB", (width, height), data)
 
 
+def _apple_frames(path: Path, duration: float,
+                  stop: Callable[[], bool] | None = None
+                  ) -> Iterator[tuple[float, Image.Image]] | None:
+    """The clip's frames, read by the Mac's media engine in one pass: the
+    moments a clip is judged by, decoded on the media engine rather than by
+    ffmpeg's CPU decoder. None when Apple's AI is off or AVFoundation cannot
+    play the file, and the caller reads it the usual way."""
+    from ...runtime import apple                                   # noqa: PLC0415
+    if stop is not None and stop():
+        return None
+    if not apple.can("frame"):
+        return None
+    step = step_for(duration)
+    count = max(2, min(MAX_FRAMES + 1, int(duration / step) + 1)) if duration > 0 else 2
+    times = [min(i * step, max(0.0, duration - 0.1)) if duration > 0 else 0.0
+             for i in range(count)]
+    out_dir = tempfile.mkdtemp(prefix="ninaivu-moments-")
+    rows = apple.frames(path, times, out_dir, edge=FRAME_SIDE)
+    if not rows:
+        shutil.rmtree(out_dir, ignore_errors=True)
+        return None
+    # The helper answers in the order the frames came back; the pass wants
+    # them in the order they happen.
+    rows = sorted(rows, key=lambda row: float(row.get("at") or 0.0))
+
+    def stream() -> Iterator[tuple[float, Image.Image]]:
+        try:
+            for row in rows:
+                if stop is not None and stop():
+                    return
+                try:
+                    with Image.open(Path(out_dir) / str(row.get("file") or "")) as img:
+                        yield float(row.get("at") or 0.0), img.convert("RGB")
+                except Exception:  # noqa: BLE001 - one bad frame, not the clip
+                    continue
+        finally:
+            shutil.rmtree(out_dir, ignore_errors=True)
+
+    return stream()
+
+
 def read_frames(path: Path, duration: float, *, keyframes_only: bool = True,
                 stop: Callable[[], bool] | None = None) -> Iterator[tuple[float, Image.Image]]:
-    """``(seconds, frame)`` every :func:`step_for` seconds of a clip, as
-    ffmpeg decodes it. With *keyframes_only*, from the clip's keyframes, the
-    nearest before each time: far quicker, and within a second or two."""
+    """``(seconds, frame)`` every :func:`step_for` seconds of a clip. On a Mac
+    the media engine reads them in one pass; elsewhere, or when it cannot play
+    the file, ffmpeg does, at a frame every few seconds, from the clip's
+    keyframes where it has them: far quicker than a full decode, and within a
+    second or two."""
+    apple_stream = _apple_frames(path, duration, stop)
+    if apple_stream is not None:
+        yield from apple_stream
+        return
     if not media.FFMPEG:
         return
     step = step_for(duration)

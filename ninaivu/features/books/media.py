@@ -138,9 +138,6 @@ def _font_dirs() -> list[Path]:
     if sys.platform == "darwin":
         dirs += [Path("/System/Library/Fonts/Supplemental"), Path("/System/Library/Fonts"),
                  Path("/Library/Fonts"), home / "Library" / "Fonts"]
-    elif os.name == "nt":
-        dirs += [Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts",
-                 home / "AppData" / "Local" / "Microsoft" / "Windows" / "Fonts"]
     else:
         dirs += [Path("/usr/share/fonts"), Path("/usr/local/share/fonts"),
                  home / ".local" / "share" / "fonts", home / ".fonts"]

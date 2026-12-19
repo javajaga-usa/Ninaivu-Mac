@@ -59,7 +59,7 @@ from . import autostart
 from . import portable
 from . import theme
 from . import control
-from .control import Controller, Monitor, read_power
+from .control import Controller, Monitor
 from .progress import describe_step, heading, may_stop, percent, remaining, stop_warning, stuck_words
 from .logs import LogTail
 
@@ -76,7 +76,6 @@ NEEDS = ('Install what the Control Panel needs into Ninaivu’s environment:\n\n
 CARDS = (
     ('cpu', 'Computer CPU'),
     ('ram', 'Computer memory'),
-    ('power', 'Battery power draw'),
     ('server', 'Ninaivu process'),
     ('battery', 'Battery'),
     ('disk', 'Free disk space'),
@@ -622,7 +621,6 @@ class Dashboard:
         self._fit_window()
         root.protocol('WM_DELETE_WINDOW', self.close_window)
         threading.Thread(target=self.monitor_loop, daemon=True, name='ninaivu-panel-monitor').start()
-        threading.Thread(target=self.power_loop, daemon=True, name='ninaivu-panel-power').start()
         threading.Thread(target=self.appearance_loop, daemon=True, name='ninaivu-panel-appearance').start()
         threading.Thread(target=self.log_loop, daemon=True, name='ninaivu-panel-logs').start()
         root.after(100, self.pump)
@@ -770,21 +768,12 @@ class Dashboard:
 
     def _title_bar(self, dark):
         """The window's own frame in the same look, where the system lets a
-        program say: a Mac's title bar, and Windows 10 and 11's."""
+        program say so: a Mac's title bar."""
         root = self.root
         try:
             if sys.platform == 'darwin':
                 appearance = {'system': 'auto'}.get(self.theme_choice.get(), 'darkaqua' if dark else 'aqua')
                 root.tk.call('::tk::unsupported::MacWindowStyle', 'appearance', root._w, appearance)
-            elif os.name == 'nt':
-                import ctypes
-                root.update_idletasks()
-                hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
-                value = ctypes.c_int(1 if dark else 0)
-                for attribute in (20, 19):                 # DWMWA_USE_IMMERSIVE_DARK_MODE, and its pre-2004 number
-                    if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(value),
-                                                                  ctypes.sizeof(value)) == 0:
-                        break
         except (tk.TclError, AttributeError, OSError):
             pass
 
@@ -1240,16 +1229,6 @@ class Dashboard:
                 self.events.put(('monitor-error', 'Some readings are unavailable for the moment.'))
             self.finished.wait(1)
 
-    def power_loop(self):
-        while not self.finished.is_set():
-            try:
-                value = read_power()
-            except Exception:  # noqa: BLE001 — a sensor failure must not stop future readings
-                log.debug('power reading unavailable', exc_info=True)
-                value = None
-            self.events.put(('power', value))
-            self.finished.wait(15)
-
     def pump(self):
         """Keep draining Tk's queue even if a reading or callback fails.
 
@@ -1286,10 +1265,6 @@ class Dashboard:
                 if not getattr(self, '_grown_for_readings', True):
                     self._grown_for_readings = True
                     self._grow_to_fit()
-            elif kind == 'power':
-                self.cards['power'][0].set(f'{value:.1f} W' if value is not None else 'Unavailable')
-                self.cards['power'][1].set('Whole-device battery discharge, not Ninaivu alone' if value is not None
-                                           else 'On AC power, or no discharge sensor; nothing is estimated')
             elif kind == 'appearance':
                 self.looks_heard += 1
                 self.system_dark = value
@@ -1970,29 +1945,6 @@ def missing_requirement():
     return None
 
 
-def windows_dpi_aware(windll=None):
-    """Tell Windows the panel draws for the screen's real density, so it is
-    sharp, not a blurred enlargement. Per-monitor v2 is Windows 10 1703 and
-    later; before that, per-monitor (8.1), then the whole system (Vista)."""
-    if windll is None:
-        import ctypes
-        windll = ctypes.windll
-        context = ctypes.c_void_p(-4)
-    else:
-        context = -4
-    # The first and last answer non-zero when they took; the middle one an
-    # HRESULT, 0 when it took.
-    for ask, took in ((lambda: windll.user32.SetProcessDpiAwarenessContext(context), bool),
-                      (lambda: windll.shcore.SetProcessDpiAwareness(2), lambda result: result == 0),
-                      (lambda: windll.user32.SetProcessDPIAware(), bool)):
-        try:
-            if took(ask()):
-                return True
-        except (AttributeError, OSError):
-            continue
-    return False
-
-
 def _main(argv=None):
     """The one desktop program: ``Ninaivu.exe``, ``Ninaivu.app`` and the
     Linux folder's ``ninaivu`` open this, and so does
@@ -2058,8 +2010,6 @@ def claim_the_desktop(claim=None, say=None):
 
 
 def _open(options, instance):
-    if os.name == 'nt':
-        windows_dpi_aware()
     root = tk.Tk(className='Ninaivu')
     # The web app's mark instead of Tk's feather, and on a Mac instead of
     # Python's rocket in the Dock, where the panel otherwise looks like any

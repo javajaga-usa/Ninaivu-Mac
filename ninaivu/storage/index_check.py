@@ -93,9 +93,7 @@ def _record(path: Path) -> dict:
 
 
 def _sync_folder(folder: Path) -> None:
-    """Make a rename in *folder* durable (POSIX; Windows has no folder sync)."""
-    if os.name == "nt":
-        return
+    """Make a rename in *folder* durable."""
     try:
         handle = os.open(folder, os.O_RDONLY)
     except OSError:

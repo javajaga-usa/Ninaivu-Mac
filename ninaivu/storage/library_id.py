@@ -183,13 +183,6 @@ def _is_network(path: Path, mounts: list[tuple[str, str]]) -> bool:
     text = str(path)
     if text.startswith("\\\\") or text.startswith("//"):
         return True
-    if os.name == "nt":
-        try:
-            from ..server.config import network_drives             # noqa: PLC0415
-            drive = os.path.splitdrive(os.path.abspath(text))[0]
-            return bool(drive) and f"{drive}\\" in network_drives()
-        except Exception:                                      # noqa: BLE001
-            return False
     # The deepest mount point that holds the path decides.
     best, kind = "", ""
     for point, fstype in mounts:
@@ -220,8 +213,6 @@ def _split_mount(old_root: str) -> tuple[list[str], str]:
 
 def _local_mount_parents() -> list[str]:
     """Where this computer puts the disks it mounts."""
-    if os.name == "nt":
-        return []                       # its drives come from windows_drives
     if sys.platform == "darwin":
         return ["/Volumes"]
     try:
@@ -233,8 +224,7 @@ def _local_mount_parents() -> list[str]:
     return places + ["/media", "/mnt"]
 
 
-def candidates(old_root: str, drives: Callable[[], Iterable[Path]] | None = None
-               ) -> list[Path]:
+def candidates(old_root: str) -> list[Path]:
     """Folders a library that was at *old_root* may be at now: the same path
     below every other mounted disk, and the top of each disk."""
     parents, tail = _split_mount(old_root)
@@ -245,11 +235,6 @@ def candidates(old_root: str, drives: Callable[[], Iterable[Path]] | None = None
         if place not in parents:
             parents.append(place)
     disks: list[Path] = []
-    if os.name == "nt":
-        if drives is None:
-            from ..server.config import windows_drives             # noqa: PLC0415
-            drives = windows_drives
-        disks = list(drives())
     for parent in parents:
         try:
             disks += [p for p in Path(parent).iterdir() if p.is_dir()]

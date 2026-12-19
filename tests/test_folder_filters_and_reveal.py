@@ -134,31 +134,6 @@ def test_a_forwarded_request_is_not_this_computer(as_admin, mixed, opened):
     assert not opened
 
 
-def test_explorer_is_given_the_path_quoted_on_its_own(as_admin, mixed, library, opened):
-    """A quoted "/select,<path>" is ignored by Explorer, which then opens
-    Documents; it has to be /select,"<path>"."""
-    spaced = library / "Birthday party" / "13. Cake and candles.jpg"
-    spaced.parent.mkdir()
-    Image.new("RGB", (400, 300), (200, 100, 50)).save(spaced)
-    root = Path(mixed.execute("SELECT root FROM assets LIMIT 1").fetchone()["root"])
-    scanner = as_admin.application.config["MV_SCANNER"]
-    # _run is called here without start(), which is what clears a stop. The
-    # running app's watcher can see the fixture's files arrive and ask the
-    # scan before this one to hand over, and that leaves the stop set: this
-    # reading then ended at its first file as "Cancelled", one run in many.
-    scanner._stop.clear()
-    scanner._run(root, full=False)
-    asset_id = mixed.execute("SELECT id FROM assets WHERE filename=?",
-                             ("13. Cake and candles.jpg",)).fetchone()["id"]
-
-    response = as_admin.post(f"/api/admin/reveal/{asset_id}")
-    assert response.status_code == 200, response.get_json()
-    command = opened[0]
-    assert isinstance(command, str)
-    assert command.startswith('explorer /select,"')
-    assert command.endswith('13. Cake and candles.jpg"')
-
-
 def test_stopping_the_server_stays_loopback_only(app, monkeypatch):
     monkeypatch.setattr(admin_api, "_own_addresses",
                         lambda: {"127.0.0.1", "::1", "192.168.0.119"})

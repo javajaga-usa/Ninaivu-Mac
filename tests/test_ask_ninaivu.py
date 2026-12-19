@@ -288,6 +288,36 @@ def test_with_the_writing_model_the_answer_is_in_words(as_family, family_album, 
     assert host.calls == []
 
 
+def test_apples_model_reads_a_question_when_no_writing_model_is_there(as_family, family_album,
+                                                                       monkeypatch):
+    """No writing model on this Mac, but Apple's on-device model: a question
+    the rules found nothing in is read by that model instead, and the answer
+    is of what it found — the same merge the writing model's plan gets."""
+    from ninaivu.runtime import apple
+    seen: dict[str, str] = {}
+    monkeypatch.setattr(api_ask_ninaivu, "_writer", lambda: (True, ""))
+    monkeypatch.setattr(api_ask_ninaivu, "_host", lambda: None)
+    monkeypatch.setattr(apple, "wanted", lambda: True)
+    monkeypatch.setattr(apple, "can", lambda what: what == "plan")
+
+    def fake_plan(system, user):
+        seen["system"], seen["user"] = system, user
+        return {"intent": "count", "search": "", "people": ["Paati"],
+                "place": "Ooty", "from": "", "to": ""}
+
+    monkeypatch.setattr(apple, "plan", fake_plan)
+    got = ask(as_family, "ஜங்கு டெம்ஸ் எத்தனை படங்கள்?").get_json()
+    # The question was read as the writing model's would be, and its reading
+    # is what the answer is of: Paati's photographs in Ooty, and no others.
+    assert "You read questions" in seen["system"] and "Question:" in seen["user"]
+    assert got["total"] == 3
+    assert {c["type"] for c in got["understood"]} == {"person", "place"}
+
+    # With Apple's model away as well, the rules' plain answer stands.
+    monkeypatch.setattr(apple, "can", lambda what: False)
+    assert ask(as_family, "ஜங்கு டெம்ஸ் எத்தனை படங்கள்?").get_json()["total"] != 3
+
+
 def test_a_model_that_fails_leaves_the_plain_answer(as_family, family_album, monkeypatch):
     class Broken:
         def call(self, *_a, **_k):

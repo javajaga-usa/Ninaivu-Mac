@@ -113,16 +113,12 @@ def _clean_rel(rel: str) -> str | None:
 
     A colon is an ordinary character in a Mac or Linux name ("Screenshot
     2019-07-01 at 10.30.00" is often written with colons), and refusing it left
-    those files out of every restore without a word. Only Windows gives it a
-    meaning (a drive, or a hidden stream of another file), so only there is it
-    replaced.
+    those files out of every restore without a word.
     """
     parts = [p for p in PurePosixPath(str(rel).replace("\\", "/")).parts
              if p not in ("", ".", "/")]
     if not parts or any(p == ".." for p in parts):
         return None
-    if os.name == "nt":
-        parts = [p.replace(":", "_") for p in parts]
     return "/".join(parts)
 
 

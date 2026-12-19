@@ -68,15 +68,6 @@ def _processor_name() -> str:
         name = _run("sysctl", "-n", "machdep.cpu.brand_string")
         if name:
             return name
-    elif sys.platform == "win32":
-        try:
-            import winreg                                # noqa: PLC0415
-
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
-                return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
-        except OSError:
-            pass
     else:
         try:
             with open("/proc/cpuinfo", encoding="utf-8") as info:
@@ -318,8 +309,6 @@ def storage(path: str, role: str) -> dict[str, Any]:
         out.update(_mac_disk(part.mountpoint))
     elif part is not None and sys.platform.startswith("linux") and part.device.startswith("/dev/"):
         out.update(_linux_disk(part.device))
-    elif part is not None and sys.platform == "win32":
-        out["internal"] = False if "removable" in opts else None
     return out
 
 

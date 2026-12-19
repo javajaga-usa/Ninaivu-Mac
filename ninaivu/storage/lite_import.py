@@ -100,10 +100,6 @@ class _Finder:
             rel = rel.replace("\\", "/").strip("/")
             row = self.conn.execute(
                 "SELECT id FROM assets WHERE root=? AND rel_path=?", (root, rel)).fetchone()
-            if row is None and os.name == "nt":
-                row = self.conn.execute(
-                    "SELECT id FROM assets WHERE root=? AND rel_path=? COLLATE NOCASE",
-                    (root, rel)).fetchone()
             if row is not None:
                 return int(row[0])
         label = f"{folder}/{rel}" if folder else str(rel)

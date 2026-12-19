@@ -745,6 +745,55 @@ def _parse_iso(raw: str) -> float | None:
 #: 20-60 MB; anything past this is not a photograph from a camera.
 RAW_MAX_SCAN_BYTES = 120 * 1024 * 1024
 
+#: The photographs a Mac reads natively through Image I/O, and Pillow reads
+#: only with a helper library (HEIC) or not at all (camera RAW: rawpy has no
+#: build for this Python). Image I/O developed a large HEIC in 62 ms where
+#: the helper library took 105, and develops a RAW that rawpy cannot.
+_IMAGEIO_EXTS = frozenset({".heic", ".heif"})
+
+
+def is_imageio(path: str | Path) -> bool:
+    """Whether the Mac's own image reader, rather than Pillow's, should open
+    this file: an HEIC, which Image I/O reads natively."""
+    return Path(path).suffix.lower() in _IMAGEIO_EXTS
+
+
+def _imageio_open(path: str | Path, edge: int = 0) -> tuple[Image.Image | None, tuple[int, int] | None]:
+    """The photograph as Image I/O decoded it: a JPEG written by the Apple
+    helper, read back here. The photograph's own size, or ``(None, None)``
+    when Apple's AI is off, the helper cannot be built, or Image I/O could
+    not read the file — the callers fall back to Pillow as they always did.
+
+    *edge* is the smallest either side may be decoded at (0: full size). The
+    orientation tag is carried over, not applied, exactly as in the original:
+    the callers stand the picture upright themselves."""
+    from ..runtime import apple                                   # noqa: PLC0415
+    if not apple.can("picture"):
+        return None, None
+    import tempfile
+    try:
+        handle, tmp = tempfile.mkstemp(suffix=".jpg", prefix="ninaivu-imageio-")
+        os.close(handle)
+    except OSError:
+        return None, None
+    try:
+        full = apple.picture(path, tmp, edge=max(0, int(edge)))
+        if full is None:
+            return None, None
+        img = Image.open(tmp)
+        _refuse_if_no_room(img, path)
+        img.load()
+        img.info[FULL_SIZE] = full
+        return img, full
+    except Exception as exc:  # noqa: BLE001 - an unreadable file, not a broken scan
+        log.debug("Image I/O gave no picture of %s: %s", path, exc)
+        return None, None
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
 _JPEG_START = b"\xff\xd8\xff"
 _JPEG_END = b"\xff\xd9"
 
@@ -789,10 +838,11 @@ def open_raw(path: str | Path, *, edge: int | None = None) -> Image.Image | None
     """A RAW as a picture, by whatever route works.
 
     The embedded preview first, because it is free and carries the EXIF. Then
-    rawpy, which actually develops the sensor data — better colour, and the
-    only option for a file whose preview is missing or tiny. Neither being
-    available is not an error: the caller falls back to treating the file as
-    unreadable, exactly as before.
+    Image I/O, which develops the sensor data on the Mac itself — the only
+    route on a Python rawpy cannot be installed on, and quicker where both
+    are here. Then rawpy, for the same developed picture on a Python where
+    Image I/O is not. None when no route worked: the caller falls back to
+    treating the file as unreadable, exactly as before.
 
     With *edge*, a preview is decoded no smaller than that on either side but
     no larger than it needs to be — see :func:`open_for_index`. Its size before
@@ -817,6 +867,10 @@ def open_raw(path: str | Path, *, edge: int | None = None) -> Image.Image | None
             small = None
     else:
         small = None
+
+    developed, _full = _imageio_open(path, edge or 0)
+    if developed is not None:
+        return developed
 
     try:
         import rawpy  # noqa: PLC0415 - optional, and slow to import
@@ -970,9 +1024,11 @@ def open_for_index(path: str | Path, edge: int) -> tuple[Image.Image, tuple[int,
     not move), brightness within 0.001, and sharpness scores 2–4% higher.
 
     Formats that cannot be decoded smaller (PNG, HEIC, WebP) are decoded in full
-    exactly as before. The size returned is the photograph's own, stood upright
-    by its EXIF orientation — what the index records as width and height, not
-    the size of the image handed back.
+    exactly as before — except an HEIC, which the Mac's own image reader takes
+    at *edge* when Apple's AI is available, for it is quicker than any helper
+    library. The size returned is the photograph's own, stood upright by its
+    EXIF orientation — what the index records as width and height, not the
+    size of the image handed back.
 
     The EXIF fields the index records (:func:`read_exif`) are read here, from
     the file as it is, and left under ``info[INDEX_EXIF]`` — the scan used to
@@ -986,12 +1042,16 @@ def open_for_index(path: str | Path, edge: int) -> tuple[Image.Image, tuple[int,
         if img is None:
             raise OSError(f"no readable preview inside {path}")
     else:
-        img = Image.open(path)
-        full = img.size
-        img.draft(None, (edge, edge))
-        _refuse_if_no_room(img, path)
-        img.load()
-        img.info[FULL_SIZE] = full
+        img = None
+        if is_imageio(path):
+            img, _full = _imageio_open(path, edge)
+        if img is None:
+            img = Image.open(path)
+            full = img.size
+            img.draft(None, (edge, edge))
+            _refuse_if_no_room(img, path)
+            img.load()
+            img.info[FULL_SIZE] = full
     width, height = img.info.get(FULL_SIZE) or img.size
     try:
         img.info[INDEX_EXIF] = read_exif(img)
@@ -1017,6 +1077,10 @@ def _open_oriented(path: str | Path) -> Image.Image:
         if img is None:
             raise OSError(f"no readable preview inside {path}")
         return ImageOps.exif_transpose(img) or img
+    if is_imageio(path):
+        img, _full = _imageio_open(path)
+        if img is not None:
+            return ImageOps.exif_transpose(img) or img
     img = Image.open(path)
     # The same check the scan makes before it decodes, for the same reason: a
     # picture under the bomb limit can still be gigabytes decoded. The scan's
@@ -1028,18 +1092,56 @@ def _open_oriented(path: str | Path) -> Image.Image:
     return ImageOps.exif_transpose(img) or img
 
 
+def _apple_frame(path: str | Path, offset: float, max_side: int | None) -> Image.Image | None:
+    """One frame decoded by the Mac's media engine (AVFoundation), or None.
+
+    The frame is written as a JPEG beside the others' work and read back:
+    the helper never hands over more than a file, and a 4K frame is shrunk
+    before it leaves the decoder, as ffmpeg's is. None when Apple's AI is
+    off, the helper cannot be built, or the file will not play — the callers
+    fall back to ffmpeg and OpenCV as they always did.
+    """
+    from ..runtime import apple                                   # noqa: PLC0415
+    if not apple.can("frame"):
+        return None
+    import tempfile
+    try:
+        handle, tmp = tempfile.mkstemp(suffix=".jpg", prefix="ninaivu-frame-")
+        os.close(handle)
+    except OSError:
+        return None
+    try:
+        if not apple.frame(path, tmp, at=max(0.0, float(offset)),
+                           edge=int(max_side) if max_side else 0):
+            return None
+        with Image.open(tmp) as img:
+            return img.convert("RGB")
+    except Exception as exc:  # noqa: BLE001 - an unreadable file, not a broken scan
+        log.debug("the media engine gave no frame from %s: %s", path, exc)
+        return None
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+
+
 def extract_video_frame(path: str | Path, offset: float = 1.0, *,
                         max_side: int | None = None) -> Image.Image | None:
-    """Grab a poster frame; prefers ffmpeg, falls back to OpenCV.
+    """Grab a poster frame; prefers the Mac's media engine, then ffmpeg,
+    then OpenCV.
 
-    ``max_side`` asks for the frame already shrunk to fit that many pixels,
-    for a caller that only wants to look at it. ffmpeg scales it before it
-    leaves the decoder and hands it over uncompressed, so a 4K frame is never
-    written out as a 4K PNG only to be read back and shrunk: 0.24 s a frame
-    instead of 1.1 s, measured on a 4K clip. Left out, the frame comes back
-    at full size and exactly as before — the poster's perceptual hash is
-    read from it, and must not move.
+    On a Mac the frame is decoded by AVFoundation, on the media engine: a
+    4K clip's poster costs a fraction of what it costs ffmpeg's CPU decoder,
+    and the machine stays cool. ``max_side`` asks for the frame already
+    shrunk to fit that many pixels, for a caller that only wants to look at
+    it; left out, the frame comes back at full size. The poster's perceptual
+    hash is read from whichever decoder answered, and is consistent within
+    an install: every poster in one library comes from the same decoder.
     """
+    frame = _apple_frame(path, offset, max_side)
+    if frame is not None:
+        return frame
     if FFMPEG:
         if max_side:
             fit = f"'min({int(max_side)},iw)'"

@@ -18,30 +18,6 @@ class SystemConditions:
     temperature_c: float | None = None
 
 
-def _windows_battery() -> tuple[bool | None, int | None]:
-    try:
-        import ctypes
-
-        class Status(ctypes.Structure):
-            _fields_ = [
-                ("ACLineStatus", ctypes.c_ubyte),
-                ("BatteryFlag", ctypes.c_ubyte),
-                ("BatteryLifePercent", ctypes.c_ubyte),
-                ("SystemStatusFlag", ctypes.c_ubyte),
-                ("BatteryLifeTime", ctypes.c_ulong),
-                ("BatteryFullLifeTime", ctypes.c_ulong),
-            ]
-
-        status = Status()
-        if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(status)):
-            return None, None
-        on_battery = None if status.ACLineStatus == 255 else status.ACLineStatus == 0
-        percent = None if status.BatteryLifePercent == 255 else int(status.BatteryLifePercent)
-        return on_battery, percent
-    except Exception:  # noqa: BLE001 - optional advisory signal
-        return None, None
-
-
 #: Power supplies that feed the computer itself. A USB-C port shows up as one
 #: of the USB kinds and is online while a charger is plugged into it.
 _LINUX_MAINS = {'mains', 'usb', 'usb_c', 'usb_pd', 'usb_pd_drp', 'usb_dcp', 'usb_cdp', 'usb_aca'}
@@ -158,8 +134,6 @@ def _temperature() -> float | None:
 
 def read_battery() -> tuple[bool | None, int | None]:
     """(on battery, percent), each None when this machine cannot say."""
-    if sys.platform == 'win32':
-        return _windows_battery()
     if sys.platform == 'darwin':
         return _macos_battery()
     return _linux_battery()

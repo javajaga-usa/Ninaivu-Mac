@@ -112,13 +112,9 @@ def is_within(child: str, parent: str) -> bool:
 def drive_of(path: str) -> str | None:
     """The root of the plugged-in drive *path* would be on, by its spelling:
     ``/Volumes/NAME`` on a Mac, ``/media/USER/NAME`` or ``/run/media/USER/NAME``
-    on Linux, ``E:\\`` on Windows. None for a path on the computer's own disk
-    (or one that names no drive at all)."""
+    on Linux. None for a path on the computer's own disk (or one that names no
+    drive at all)."""
     text = str(path or "")
-    if os.name == "nt" and len(text) >= 2 and text[1] == ":" and text[0].isalpha():
-        letter = text[0].upper()
-        return None if letter == (os.environ.get("SystemDrive") or "C:")[:1].upper() \
-            else f"{letter}:\\"
     parts = [p for p in text.replace("\\", "/").split("/") if p]
     if not text.startswith("/") or not parts:
         return None
@@ -173,114 +169,6 @@ def _usage(path: str) -> tuple[int, int]:
         return u.total, u.free
     except OSError:
         return 0, 0
-
-
-# --- Windows -------------------------------------------------------------------------
-
-DRIVE_REMOVABLE = 2
-DRIVE_FIXED = 3
-#: STORAGE_BUS_TYPE values of a drive that was plugged in: 1394, USB, SD, MMC.
-CARRIED_BUSES = {4, 7, 12, 13}
-IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400
-SEM_FAILCRITICALERRORS = 0x0001
-
-
-def _windows_bus(letter: str) -> int | None:
-    """Which bus the drive hangs off (STORAGE_DEVICE_DESCRIPTOR.BusType), or None.
-
-    Opened with no access rights, which needs no administrator and does not
-    wake a sleeping disk."""
-    import ctypes
-    from ctypes import wintypes
-
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    kernel32.CreateFileW.restype = wintypes.HANDLE
-    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-                                     wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD,
-                                     wintypes.HANDLE]
-    kernel32.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID,
-                                         wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
-                                         ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
-    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    invalid = wintypes.HANDLE(-1).value
-    handle = kernel32.CreateFileW(f"\\\\.\\{letter}:", 0, 3, None, 3, 0, None)
-    if not handle or handle == invalid:
-        return None
-    try:
-        query = (ctypes.c_uint32 * 3)(0, 0, 0)  # StorageDeviceProperty, PropertyStandardQuery
-        out = (ctypes.c_ubyte * 1024)()
-        returned = wintypes.DWORD(0)
-        ok = kernel32.DeviceIoControl(handle, IOCTL_STORAGE_QUERY_PROPERTY,
-                                      ctypes.byref(query), ctypes.sizeof(query),
-                                      ctypes.byref(out), ctypes.sizeof(out),
-                                      ctypes.byref(returned), None)
-        if not ok or returned.value < 32:
-            return None
-        return int.from_bytes(bytes(out[28:32]), "little")
-    finally:
-        kernel32.CloseHandle(handle)
-
-
-def _windows_drives() -> list[Drive]:
-    import ctypes
-
-    kernel32 = ctypes.windll.kernel32
-    # No "There is no disk in the drive" box for an empty card reader.
-    old_mode = ctypes.c_uint(0)
-    try:
-        set_mode = kernel32.SetThreadErrorMode
-        set_mode(SEM_FAILCRITICALERRORS, ctypes.byref(old_mode))
-        restore = lambda: set_mode(old_mode.value, None)  # noqa: E731
-    except AttributeError:
-        previous = kernel32.SetErrorMode(SEM_FAILCRITICALERRORS)
-        restore = lambda: kernel32.SetErrorMode(previous)  # noqa: E731
-    system = (os.environ.get("SystemDrive") or "C:")[:1].upper()
-    found = []
-    try:
-        mask = kernel32.GetLogicalDrives()
-        for i in range(26):
-            if not mask & (1 << i):
-                continue
-            letter = chr(ord("A") + i)
-            if letter in "AB" or letter == system:
-                continue
-            root = f"{letter}:\\"
-            kind = kernel32.GetDriveTypeW(root)
-            if kind == DRIVE_FIXED:
-                try:
-                    carried = _windows_bus(letter) in CARRIED_BUSES
-                except Exception:  # noqa: BLE001 — unknown is "the computer's own"
-                    carried = False
-                if not carried:
-                    continue
-            elif kind != DRIVE_REMOVABLE:
-                continue
-            name = ctypes.create_unicode_buffer(261)
-            serial = ctypes.c_uint32(0)
-            # Fails for an empty card reader: nothing to ask about.
-            if not kernel32.GetVolumeInformationW(root, name, 261, ctypes.byref(serial),
-                                                  None, None, None, 0):
-                continue
-            total, free = _usage(root)
-            label = name.value.strip()
-            found.append(Drive(_drive_id(root, label, serial.value, total), root,
-                               label or root, total, free,
-                               volume=f"{serial.value:08X}" if serial.value else ""))
-    finally:
-        restore()
-    return found
-
-
-def _windows_phones() -> list[Drive]:
-    """Phones and cameras Windows shows in Explorer, as the Import page
-    reads them; [] without the optional ``comtypes``."""
-    from . import devices                                    # noqa: PLC0415
-
-    if not devices.available():
-        return []
-    return [Drive(_drive_id(d["path"], d["name"], "phone", 0), d["path"], d["name"],
-                  0, 0, kind="phone", shell=True)
-            for d in devices.list_devices()]
 
 
 # --- macOS and Linux -----------------------------------------------------------------
@@ -531,13 +419,6 @@ def _posix_parents() -> list[str]:
 def connected() -> list[Drive]:
     """The drives plugged in now; [] when they cannot be read."""
     try:
-        if sys.platform == "win32":
-            found = _windows_drives()
-            try:
-                found += _windows_phones()
-            except Exception:  # noqa: BLE001 — the drives still count
-                log.debug("drives: could not list phones", exc_info=True)
-            return found
         found = _mount_drives(_posix_parents())
         if sys.platform.startswith("linux"):
             found += _gvfs_phones()
@@ -645,9 +526,6 @@ class Watcher:
 
 #: How long an eject may take: a disk spinning down first can take a while.
 EJECT_SECONDS = 60
-#: How long to wait for Windows, whose Eject answers before it is done, to
-#: let the drive go.
-EJECT_GONE_SECONDS = 8.0
 
 
 class EjectRefused(OSError):
@@ -680,15 +558,6 @@ def _linux_device(path: str, table: str = "/proc/mounts") -> str | None:
     return None
 
 
-def _gone(path: str, seconds: float) -> bool:
-    deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        if not os.path.exists(path):
-            return True
-        time.sleep(0.25)
-    return not os.path.exists(path)
-
-
 def eject(drive: Drive) -> None:
     """Let *drive* go, so it can be pulled out: unmounted, and powered down
     where the system can. Raises :class:`EjectRefused` saying why when the
@@ -699,13 +568,6 @@ def eject(drive: Drive) -> None:
                            "copying from it.")
     if sys.platform == "darwin":
         why = _run_eject(["diskutil", "eject", drive.path])
-    elif sys.platform == "win32":
-        letter = drive.path[:2]
-        script = ("(New-Object -ComObject Shell.Application).Namespace(17)"
-                  f".ParseName('{letter}').InvokeVerb('Eject')")
-        why = _run_eject(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
-        if not why and not _gone(drive.path, EJECT_GONE_SECONDS):
-            why = "Windows did not let it go"
     else:
         device = _linux_device(drive.path)
         if device and shutil.which("udisksctl"):

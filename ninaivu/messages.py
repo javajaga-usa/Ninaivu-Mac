@@ -747,6 +747,7 @@ MESSAGES = (
     said('the text encoder does not take vectors in'),
     said('there is no backup key'),
     said("there is not enough free space on the library's disk for it"),
+    said('this Mac gave no sentence vectors for the search'),
     said('this OpenCV build has no dnn module'),
     said('this file is encrypted and no key was given'),
     said('this file was encrypted with a different key'),

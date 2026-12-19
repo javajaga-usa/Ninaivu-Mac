@@ -57,17 +57,9 @@ def _browse_roots(cfg: Config) -> list[Path]:
 
 
 def _is_network_path(path: Path) -> bool:
-    """A UNC name, or a drive letter Windows has mapped to one."""
+    """A UNC name."""
     text = str(path)
-    if text.startswith("\\\\") or text.startswith("//"):
-        return True
-    try:
-        from ..server.config import network_drives                # noqa: PLC0415
-
-        root = os.path.splitdrive(os.path.abspath(text))[0]
-        return bool(root) and f"{root}\\" in network_drives()
-    except Exception:                                     # noqa: BLE001
-        return False
+    return text.startswith("\\\\") or text.startswith("//")
 
 
 def _network_aware_reason(path: Path, exc: Exception) -> str:
@@ -120,15 +112,12 @@ def _shortcuts(cfg: Config) -> list[dict[str, str]]:
     drives unlistable in the first place. They are offered, and they answer
     for themselves when somebody actually clicks one.
     """
-    from ..server.config import network_drives                      # noqa: PLC0415
-
     home = Path.home()
-    network = network_drives()
     out: list[dict[str, str]] = []
     seen: set[str] = set()
     for root in _browse_roots(cfg):
         key = str(root)
-        remote = key in network or key.startswith("\\\\")
+        remote = key.startswith("\\\\")
         if not remote:
             try:
                 if not root.is_dir():

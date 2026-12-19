@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import shutil
 import sys
+from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
@@ -177,6 +180,227 @@ def test_the_real_helper_reads_a_sign(monkeypatch, tmp_path):
     assert lines and "PLATFORM 4" in " ".join(text for text, _ in lines).upper()
     score = apple.looks(picture)
     assert score is not None and -1.0 <= score <= 1.0
+
+
+# --- faces, by Vision --------------------------------------------------------------------------
+
+_REAL_FACES = _REAL and (Path(__file__).resolve().parents[1] / "tests/data/face.jpg").is_file()
+_FACE_JPG = Path(__file__).resolve().parents[1] / "tests/data/face.jpg"
+
+
+@pytest.mark.skipif(not _REAL_FACES, reason="needs a Mac with the Swift compiler and a face to find")
+def test_the_real_helper_finds_and_fingerprints_a_face(monkeypatch):
+    monkeypatch.setenv(apple.SWITCH, "1")
+    monkeypatch.setenv("NINAIVU_APPLE_CACHE", str(apple._cache_dir()))  # the real, shared cache
+    if not apple.can("faces"):
+        pytest.skip("the helper could not be built here")
+    found = apple.faceprints(_FACE_JPG)
+    assert found, "Vision found no face in tests/data/face.jpg"
+    face = found[0]
+    x, y, w, h = face["bbox"]
+    assert min(w, h) > 16 and x >= -w * 0.25 and y >= -h * 0.25
+    assert len(face["landmarks"]) == 5
+    assert len(face["print"]) == face["print_count"] * 4 == 768 * 4
+    assert face["crop_png"][:4] == b"\x89PNG"
+
+
+@pytest.mark.skipif(not _REAL_FACES, reason="needs a Mac with the Swift compiler")
+def test_the_real_helper_fingerprints_a_whole_picture(monkeypatch):
+    monkeypatch.setenv(apple.SWITCH, "1")
+    monkeypatch.setenv("NINAIVU_APPLE_CACHE", str(apple._cache_dir()))
+    if not apple.can("prints"):
+        pytest.skip("the helper could not be built here")
+    one = apple.fingerprint(_FACE_JPG)
+    two = apple.fingerprint(_FACE_JPG)
+    assert one and two and len(one) == 768 * 4
+    a = np.frombuffer(one, dtype="float32")
+    b = np.frombuffer(two, dtype="float32")
+    assert float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))) > 0.99
+
+
+def test_the_vision_face_choice_needs_no_models(tmp_path, monkeypatch):
+    """``face_model = "vision"`` finds faces with nothing downloaded and no
+    ONNX Runtime: the engine says it is Vision's, and its rows carry Vision's
+    model id and the 768 it fingerprints faces with."""
+    from ninaivu.models.faces import engine as faces_mod
+    from ninaivu.media import facematch
+    monkeypatch.setenv(apple.SWITCH, "1")
+    apple.reset()
+    monkeypatch.setattr(apple, "wanted", lambda: True)
+    monkeypatch.setattr(apple, "can", lambda what: what == "faces")
+    import io
+    rng = np.random.default_rng(7)
+    crop = io.BytesIO()
+    Image.fromarray(rng.integers(0, 255, (112, 112, 3), dtype=np.uint8)).save(crop, "PNG")
+    monkeypatch.setattr(apple, "faceprints", lambda **_: [{
+        "bbox": [10.0, 20.0, 100.0, 100.0],
+        "landmarks": [[40.0, 40.0]] * 5,
+        "confidence": 0.99,
+        "print": rng.standard_normal(768).astype("float32").tobytes(),
+        "print_count": 768,
+        "crop_png": crop.getvalue(),
+    }])
+    engine = faces_mod.FaceEngine(tmp_path, model="vision")
+    assert engine.available
+    assert engine.model_id == faces_mod.VISION_MODEL_ID
+    assert engine.embed_dim == 768
+    assert facematch.thresholds_for(engine.model_id) is facematch.VISION
+    found = engine.detect(np.zeros((200, 200, 3), dtype="uint8"))
+    assert len(found) == 1
+    assert found[0].bbox == (10, 20, 100, 100)
+    assert found[0].embedding.shape == (768,)
+
+
+# --- search by description, on Apple's own frameworks ------------------------------------------
+
+def test_apple_search_is_ready_only_with_both_halves(monkeypatch):
+    """Vision labels the photographs; Natural Language reads the question. A
+    Mac with only one of the two cannot search by description."""
+    from ninaivu import ai
+    _stand_in(monkeypatch, see=True, embed=True)
+    assert ai.apple_search_ready()
+    _stand_in(monkeypatch, see=True, embed=False)
+    assert not ai.apple_search_ready()
+    _stand_in(monkeypatch, see=False, embed=True)
+    assert not ai.apple_search_ready()
+
+
+def test_the_apple_engine_is_chosen_when_no_model_can_run(monkeypatch):
+    """No onnxruntime for Python 3.15 and no torch: the Apple engine is what
+    ``clip`` resolves to, and its vectors carry its own model id."""
+    from ninaivu import ai
+    monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: False)
+    monkeypatch.setattr(ai, "apple_search_ready", lambda: True)
+    monkeypatch.setattr(ai, "ClipEngine", lambda *a, **k: pytest.fail("torch was not needed"))
+    monkeypatch.setattr(ai, "_engine", None)
+    try:
+        engine = ai.build_engine(SimpleNamespace(ai_enabled=True, ai_engine="clip"), force=True)
+        assert isinstance(engine, ai.AppleSearchEngine)
+        assert engine.semantic and engine.model_id == "vision/nl-v1"
+    finally:
+        monkeypatch.setattr(ai, "_engine", None)
+
+
+def test_the_apple_engine_tags_and_vectors_a_photograph(monkeypatch):
+    """The whole contract the scanner uses: tags, a caption, and a 512-wide
+    unit vector per photograph, with the question's vector in the same space."""
+    from ninaivu import ai
+    from ninaivu.runtime import apple as apple_mod
+    monkeypatch.setenv(apple_mod.SWITCH, "1")
+    apple_mod.reset()
+    _stand_in(monkeypatch, see=True, embed=True)
+    monkeypatch.setattr(apple_mod, "see",
+                        lambda path, **_: [("beach", 0.9), ("ocean", 0.8), ("noise", 0.01)])
+    monkeypatch.setattr(apple_mod, "embed",
+                        lambda texts: [[float(len(t)), 1.0] for t in texts])
+    engine = ai.AppleSearchEngine()
+    results = engine.analyse([Path("/nowhere.jpg")])
+    assert results[0]["tags"] == ["beach", "ocean"]
+    assert results[0]["caption"] == "beach, ocean"
+    vector = np.frombuffer(results[0]["embedding"], dtype="float32")
+    assert len(vector) == 2
+    assert abs(float(np.linalg.norm(vector)) - 1.0) < 1e-5
+    monkeypatch.setattr(apple_mod, "embed", lambda texts: None)
+    assert engine.analyse([Path("/nowhere.jpg")])[0]["embedding"] is None
+
+
+_REAL_SEARCH = _REAL and (Path(__file__).resolve().parents[1] / "tests/data/face.jpg").is_file()
+
+
+@pytest.mark.skipif(not _REAL_SEARCH, reason="needs a Mac with the Swift compiler")
+def test_the_real_helper_searches_by_description(monkeypatch):
+    """The real thing, end to end: a photograph is labelled by Vision, its
+    vector and a question's vector meet in Natural Language's space, and the
+    question that means the photograph scores above the one that does not."""
+    from ninaivu import ai
+    monkeypatch.setenv(apple.SWITCH, "1")
+    monkeypatch.setenv("NINAIVU_APPLE_CACHE", str(apple._cache_dir()))  # the real, shared cache
+    if not ai.apple_search_ready():
+        pytest.skip("the helper could not be built here")
+    engine = ai.AppleSearchEngine()
+    face = Path(__file__).resolve().parents[1] / "tests/data/face.jpg"
+    results = engine.analyse([face])
+    assert results[0]["tags"], "Vision labelled nothing"
+    assert results[0]["embedding"] is not None
+    near = engine.encode_text("a photograph of a person")
+    far = engine.encode_text("a night-time city street")
+    assert near is not None and far is not None
+    vector = np.frombuffer(results[0]["embedding"], dtype="float32")
+    assert float(near @ vector) > float(far @ vector)
+
+
+# --- HEIC and RAW, by Image I/O ----------------------------------------------------------------
+
+def test_an_heic_goes_by_the_macs_own_reader_when_apple_is_there(monkeypatch, tmp_path):
+    """The wiring: with Image I/O available the HEIC is read by it — the
+    photograph's own size is kept — and without it the same file still opens
+    by the helper library, exactly as before."""
+    from ninaivu.media import media
+    import pillow_heif  # noqa: PLC0415 - registered by the import above
+    heic = tmp_path / "phone.heic"
+    Image.new("RGB", (64, 48), (200, 30, 30)).save(heic, "HEIF")
+
+    _stand_in(monkeypatch, picture=True)
+    made = []
+
+    def fake_picture(path, out, *, edge):
+        made.append((str(path), edge))
+        Image.new("RGB", (32, 32), (0, 0, 200)).save(out, "PNG")
+        return (64, 48)
+
+    monkeypatch.setattr(apple, "picture", fake_picture)
+    img, (width, height) = media.open_for_index(heic, edge=32)
+    assert made and made[0] == (str(heic), 32)
+    assert img.size == (32, 32) and (width, height) == (64, 48)
+    assert img.info[media.FULL_SIZE] == (64, 48)
+    # It is Image I/O's picture that is read back, not the HEIC's own.
+    assert img.convert("RGB").getpixel((0, 0)) == (0, 0, 200)
+
+    # Without Apple's AI the helper library reads it, as it always did.
+    _stand_in(monkeypatch)
+    img, (width, height) = media.open_for_index(heic, edge=32)
+    assert img is not None and (width, height) == (64, 48)
+    assert pillow_heif is not None
+
+
+def test_a_raw_with_no_preview_is_developed_by_image_io(monkeypatch, tmp_path):
+    """A RAW whose preview is too small to show is developed by Image I/O
+    where rawpy is not installed — the route that makes RAW work at all on
+    this Python. The file here is an HEIC wearing a RAW's extension: Image
+    I/O decides by content, not by name, which is how a camera RAW is read
+    too."""
+    from ninaivu.media import media
+    raw = tmp_path / "camera.nef"
+    Image.new("RGB", (64, 48), (10, 200, 10)).save(raw, "HEIF")
+    assert media.is_raw(raw) and not media.embedded_jpeg(raw)
+
+    _stand_in(monkeypatch, picture=True)
+    monkeypatch.setattr(apple, "picture",
+                        lambda path, out, *, edge: Image.new("RGB", (8, 8)).save(out) or (64, 48))
+    img = media.open_raw(raw)
+    assert img is not None and img.info[media.FULL_SIZE] == (64, 48)
+
+    # And with Image I/O away, open_raw falls back as it always did.
+    _stand_in(monkeypatch)
+    assert media.open_raw(raw) is None
+
+
+@pytest.mark.skipif(not _REAL, reason="needs a Mac with the Swift compiler")
+def test_the_real_helper_reads_an_heic_by_image_io(monkeypatch, tmp_path):
+    """The real thing: an HEIC is read by Image I/O, at the size asked for,
+    and stands upright for the face pass and the browser alike."""
+    from ninaivu.media import media
+    monkeypatch.setenv(apple.SWITCH, "1")
+    monkeypatch.setenv("NINAIVU_APPLE_CACHE", str(apple._cache_dir()))  # the real, shared cache
+    if not apple.can("picture"):
+        pytest.skip("the helper could not be built here")
+    heic = tmp_path / "phone.heic"
+    Image.new("RGB", (640, 480), (200, 30, 30)).save(heic, "HEIF")
+    img, full = media._imageio_open(heic, edge=160)
+    assert img is not None and full == (640, 480)
+    assert max(img.size) <= 640 and min(img.size) >= 160
+    upright = media._open_oriented(heic)
+    assert upright is not None and max(upright.size) <= 640
 
 
 def test_on_python_3_15_onnxruntime_is_waited_for_not_installed(monkeypatch):

@@ -53,41 +53,6 @@ def test_a_custom_certificate_does_not_open_the_old_local_ca(tmp_path, monkeypat
     assert "custom certificate" in notices[0]
 
 
-def test_it_trusts_after_asking_and_says_so(tmp_path, ninaivu_ca, monkeypatch):
-    from ninaivu.utils import tls
-    dashboard, notices = _dashboard_for(tmp_path, monkeypatch)
-    asked = []
-    monkeypatch.setattr(app.messagebox, "askyesno", lambda *a, **k: asked.append(a) or True)
-    monkeypatch.setattr(tls, "trust_ca_on_windows", lambda path: (True, "Installed in Trusted Root."))
-    opened = []
-    monkeypatch.setattr("ninaivu.desktop.tray.open_file", opened.append)
-    dashboard.open_certificate()
-    assert asked, "it trusted without asking"
-    assert opened == [], "no certificate window when trusting worked"
-    assert notices == ["Installed in Trusted Root."]
-
-
-def test_saying_no_changes_nothing(tmp_path, ninaivu_ca, monkeypatch):
-    from ninaivu.utils import tls
-    dashboard, notices = _dashboard_for(tmp_path, monkeypatch)
-    monkeypatch.setattr(app.messagebox, "askyesno", lambda *a, **k: False)
-    monkeypatch.setattr(tls, "trust_ca_on_windows", lambda path: pytest.fail("must not install"))
-    dashboard.open_certificate()
-    assert notices == ["Left as it was."]
-
-
-def test_if_it_fails_the_certificate_window_opens_with_the_store_named(tmp_path, ninaivu_ca, monkeypatch):
-    from ninaivu.utils import tls
-    dashboard, notices = _dashboard_for(tmp_path, monkeypatch)
-    monkeypatch.setattr(app.messagebox, "askyesno", lambda *a, **k: True)
-    monkeypatch.setattr(tls, "trust_ca_on_windows", lambda path: (False, "Windows did not add it."))
-    opened = []
-    monkeypatch.setattr("ninaivu.desktop.tray.open_file", opened.append)
-    dashboard.open_certificate()
-    assert opened == [ninaivu_ca]
-    assert "Trusted Root Certification Authorities" in notices[0]
-
-
 def test_on_a_mac_the_certificate_is_trusted_after_asking(tmp_path, ninaivu_ca, monkeypatch):
     """Not imported through Keychain Access, which offers keychains that take no
     certificates and refuses one already there — "unable to import", untrusted."""

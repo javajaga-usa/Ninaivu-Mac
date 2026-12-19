@@ -100,33 +100,6 @@ def test_a_linux_desktop_scaled_up_says_so_in_xft_dpi():
     assert app.desktop_dpi("linux", run=missing) is None
 
 
-def test_windows_before_1703_is_still_told_the_panel_is_dpi_aware():
-    calls = []
-
-    def absent():
-        raise AttributeError("no such function")
-
-    def took(name, answer):
-        def call(*a):
-            calls.append(name)
-            return answer
-        return call
-
-    new = SimpleNamespace(user32=SimpleNamespace(SetProcessDpiAwarenessContext=took("context", 1)))
-    assert app.windows_dpi_aware(new) is True and calls == ["context"]
-
-    calls.clear()
-    eight = SimpleNamespace(user32=SimpleNamespace(SetProcessDpiAwarenessContext=lambda *a: absent(),
-                                                   SetProcessDPIAware=took("system", 1)),
-                            shcore=SimpleNamespace(SetProcessDpiAwareness=took("monitor", 0)))
-    assert app.windows_dpi_aware(eight) is True and calls == ["monitor"]
-
-    calls.clear()
-    vista = SimpleNamespace(user32=SimpleNamespace(SetProcessDpiAwarenessContext=lambda *a: absent(),
-                                                   SetProcessDPIAware=took("system", 1)))
-    assert app.windows_dpi_aware(vista) is True and calls == ["system"]
-
-
 # ---------------------------------------------------------------------------
 # Dark mode on Linux desktops that are not GNOME
 # ---------------------------------------------------------------------------

@@ -90,55 +90,6 @@ def test_a_unc_path_is_recognised_as_a_network_location():
 # Mapped network drives are offered again
 # ---------------------------------------------------------------------------
 
-def test_network_drives_are_listed_without_being_touched(as_admin, monkeypatch):
-    """Listing one must cost nothing: that is why they were dropped before.
-
-    A mapped drive whose server is asleep blocks until SMB gives up, so the
-    shortcut list may name a network drive but must never stat it.
-    """
-    from pathlib import Path as _Path
-
-    # The library picker moved into api_library when api.py was split; the
-    # routes and their behaviour did not.
-    from ninaivu.api import api_library
-    from ninaivu.server import config
-
-    remote = "Z:\\"
-    monkeypatch.setattr(config, "network_drives", lambda: {remote})
-    monkeypatch.setattr(api_library, "_browse_roots", lambda cfg: [_Path(remote)])
-
-    real_is_dir = _Path.is_dir
-
-    def guarded(self):
-        if str(self) == remote:
-            raise AssertionError("a network drive must not be probed")
-        return real_is_dir(self)
-
-    monkeypatch.setattr(_Path, "is_dir", guarded)
-    # Called through the endpoint so the app context exists.
-    body = as_admin.get("/api/library/browse").get_json()
-    names = [s["name"] for s in body["shortcuts"]]
-    assert any("network" in n for n in names), names
-
-
-def test_the_drive_lister_no_longer_filters_network_drives():
-    import inspect
-
-    from ninaivu.server import config
-
-    source = inspect.getsource(config.windows_drives)
-    assert "DRIVE_CDROM" in source
-    assert "kind in (DRIVE_REMOTE, DRIVE_CDROM)" not in source, \
-        "network drives should no longer be skipped"
-
-
-def test_network_drives_helper_is_safe_off_windows():
-    """It must return an empty set rather than raising on Linux or macOS."""
-    from ninaivu.server.config import network_drives
-
-    assert isinstance(network_drives(), set)
-
-
 # ---------------------------------------------------------------------------
 # The picker
 # ---------------------------------------------------------------------------

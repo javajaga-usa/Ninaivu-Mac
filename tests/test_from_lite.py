@@ -154,16 +154,6 @@ def test_thumbnail_writers_do_not_share_a_temporary_file(tmp_path, monkeypatch):
     assert not list(tmp_path.glob("*.tmp"))
 
 
-def test_windows_system_folders_are_refused_on_whichever_drive_windows_is():
-    from ninaivu.server.config import _windows_system_folders
-
-    found = _windows_system_folders({"SystemRoot": r"D:\Windows",
-                                     "ProgramFiles": r"D:\Program Files",
-                                     "SystemDrive": "D:"})
-    assert {r"d:\windows", r"d:\program files", "d:\\"} <= found
-    assert _windows_system_folders({}) == set()
-
-
 # --- import --------------------------------------------------------------------
 
 def test_the_archive_is_never_written_into_ninaivu_s_own_data_folder(tmp_path):

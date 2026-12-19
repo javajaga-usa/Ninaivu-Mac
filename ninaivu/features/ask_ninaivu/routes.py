@@ -76,6 +76,25 @@ def _host():
     return services.model_host() if services is not None else None
 
 
+def _apple_plan(q: question_mod.Question,
+                people: list[tuple[int, str]], places: list[str]) -> dict[str, Any] | None:
+    """Apple's on-device model's reading of the question, or None when this
+    Mac has no such model, or it could not read the question.
+
+    The same reading the writing model is asked for (ask/question.py
+    ``plan_messages``), so the merge is identical; it is what answers the
+    question on a Mac where the writing model is not there."""
+    from ...runtime import apple                                   # noqa: PLC0415
+    if not apple.can("plan"):
+        return None
+    try:
+        messages = question_mod.plan_messages(q, people, places)
+        return apple.plan(messages[0]["content"], messages[1]["content"])
+    except Exception:                                               # noqa: BLE001 - the rules' reading stands
+        log.info("Apple's model could not read a question", exc_info=True)
+        return None
+
+
 @bp.get("/api/ask-ninaivu")
 @require_family
 def ask_status():
@@ -138,6 +157,14 @@ def _answer(asked: str, *, plain: bool = False) -> dict[str, Any]:
             host = None
         except Exception:                                       # noqa: BLE001 - the rules' reading stands
             log.info("the writing model could not read a question", exc_info=True)
+    if host is None and writes and (q.language == "ta" or not (q.people or q.place or q.window)):
+        # The writing model is not here to read the question, or was not
+        # asked to; Apple's on-device model reads it instead, when this Mac
+        # has one. "beach photos with Amma last summer" needs a model to
+        # turn into dates, people and places; the rules alone cannot.
+        plan = _apple_plan(q, people, places)
+        if plan is not None:
+            q = question_mod.merge_plan(q, plan, people=people, places=places)
 
     since: float | None = None
     only: list[int] | None = None

@@ -9,11 +9,14 @@
 # Python (a python-build-standalone "install_only" build — a venv would not
 # do: it keeps the standard library in the Python it was made from, and links
 # that Python's framework by an absolute path, so it runs only on the build
-# machine) with Ninaivu and its wheels installed into it, and a launcher
-# (launcher.sh) that opens the Control Panel. Beside `.ninaivu-portable` the
-# launcher keeps everything in the folder (data/, logs/); dragged on its own
-# into Applications, the app keeps its files in Application Support, as an
-# installed app does. Nothing is downloaded when it runs.
+# machine) with Ninaivu and its wheels installed into it, a launcher
+# (launcher.sh) that opens the Control Panel, and — when a Swift compiler is
+# there to compile it — the App Intents (ninaivu_intents.swift) that Shortcuts
+# and Siri ask of the running app, compiled into the app's main executable.
+# Beside `.ninaivu-portable` the launcher keeps everything in the folder
+# (data/, logs/); dragged on its own into Applications, the app keeps its
+# files in Application Support, as an installed app does. Nothing is
+# downloaded when it runs.
 #
 # Signing and notarising happen when these are set (the release workflow
 # sets them from secrets); otherwise the build is unsigned and says so, and
@@ -146,6 +149,37 @@ install -m 0755 "$here/launcher.sh" "$app/Contents/MacOS/ninaivu"
 install -m 0644 "$here/original_path.py" "$app/Contents/Resources/original_path.py"
 "$py" -c "import tkinter" || { echo "the bundled Python has no Tk; the Control Panel needs it" >&2; exit 1; }
 
+# 2b. The App Intents (ninaivu_intents.swift): "Back up now", "Show this day
+#     last year" and "Ask Ninaivu" for Shortcuts and Siri, compiled into the
+#     app's main executable in place of the shell launcher, when a Swift
+#     compiler is here. The executable forwards its command line (--where,
+#     --bring, --go-back) to the launcher, kept beside it as
+#     ninaivu-launcher, so the tools that drive the launcher keep working.
+#     Without a compiler the shell script stays the executable, as it always
+#     was, and the app simply has no intents: nothing breaks either way.
+sn="$(command -v swiftc 2>/dev/null || true)"
+[ -n "$sn" ] || sn="$(xcrun --find swiftc 2>/dev/null || true)"
+[ -n "$sn" ] || sn="/Library/Developer/CommandLineTools/usr/bin/swiftc"
+if [ -x "$sn" ]; then
+    sdk=""
+    case "$sn" in
+        *CommandLineTools*)
+            tools_sdk="${sn%/usr/bin/swiftc}/SDKs/MacOSX.sdk"
+            [ -d "$tools_sdk" ] && sdk="-sdk $tools_sdk" ;;
+    esac
+    # shellcheck disable=SC2086
+    if "$sn" -O -parse-as-library -target arm64-apple-macos14.0 $sdk \
+            "$here/ninaivu_intents.swift" -o "$app/Contents/MacOS/ninaivu" \
+            2>"$build/intents-compile.log"; then
+        install -m 0755 "$here/launcher.sh" "$app/Contents/MacOS/ninaivu-launcher"
+        echo "the App Intents are compiled into the app's executable"
+    else
+        echo "warning: the App Intents did not compile; the app ships without them: $(head -1 "$build/intents-compile.log")" >&2
+    fi
+else
+    echo "warning: no Swift compiler (xcode-select --install puts one here); the app ships without its App Intents" >&2
+fi
+
 # 3. The icon and the plist.
 if ! iconutil -c icns "$here/ninaivu.iconset" -o "$app/Contents/Resources/ninaivu.icns"; then
     python3 "$root/installers/macos/pack_icon.py" "$root/installers/macos/ninaivu.iconset" "$app/Contents/Resources/ninaivu.icns"
@@ -162,7 +196,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>ninaivu</string>
   <key>CFBundleIconFile</key><string>ninaivu</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><false/>
   <key>NSHumanReadableCopyright</key><string>Jagadeesh Rajendran · MIT licence</string>
   <key>NSLocalNetworkUsageDescription</key><string>Ninaivu answers to phones and tablets on the home network.</string>

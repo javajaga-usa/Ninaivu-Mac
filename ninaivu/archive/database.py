@@ -695,8 +695,7 @@ def note_library_deletion(paths, deleted=True):
         return 0
     spellings = sorted({*paths, *(normalise(p) for p in paths)})
     marks = ','.join('?' * len(spellings))
-    # Windows paths are one path whatever their case, and normalise() folds it.
-    column = 'destination_path COLLATE NOCASE' if os.name == 'nt' else 'destination_path'
+    column = 'destination_path'
 
     try:
         with _writer_lock:

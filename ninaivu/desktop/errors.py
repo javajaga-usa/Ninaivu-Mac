@@ -24,10 +24,6 @@ def tell(message):
             subprocess.run(['osascript', '-e', f'display dialog "{quoted}" with title "{TITLE}" '
                             'buttons {"OK"} default button "OK" with icon caution'], check=False)
             return
-        if sys.platform == 'win32':
-            import ctypes
-            ctypes.windll.user32.MessageBoxW(0, message, TITLE, 0x10)
-            return
         if sys.platform.startswith('linux'):
             # Debian and Ubuntu's Python has no Tk until python3-tk is
             # installed, so the desktop's own dialog says it instead.

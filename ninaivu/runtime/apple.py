@@ -48,7 +48,8 @@ SWITCH = "NINAIVU_APPLE_AI"
 #: and looks are a fraction of a second; a description a second or two, and
 #: longer the first time the model is loaded.
 TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
-            "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0, "plan": 60.0}
+            "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
+            "frames": 180.0, "plan": 60.0, "faces": 120.0, "print": 60.0}
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
@@ -73,20 +74,45 @@ def _cache_dir() -> Path:
     return Path.home() / "Library" / "Caches" / "Ninaivu" / "apple"
 
 
-def _swiftc() -> str | None:
+def _swiftc() -> list[str]:
+    """The Swift compilers to try, best first.
+
+    The ``swiftc`` on the PATH is the one the active developer directory
+    names; when that is Xcode.app and its licence has not been agreed, it
+    refuses to compile anything. The Command Line Tools' own compiler is not
+    gated that way, so it is kept as a way back, told explicitly where its
+    SDK is.
+    """
+    candidates: list[str] = []
     found = shutil.which("swiftc")
     if found:
-        return found
+        candidates.append(found)
     xcrun = shutil.which("xcrun")
-    if xcrun is None:
-        return None
-    try:
-        done = subprocess.run([xcrun, "--find", "swiftc"], capture_output=True, text=True,
-                              timeout=30)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    path = done.stdout.strip()
-    return path if done.returncode == 0 and path else None
+    if xcrun is not None:
+        try:
+            done = subprocess.run([xcrun, "--find", "swiftc"], capture_output=True,
+                                  text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            done = None
+        if done is not None and done.returncode == 0:
+            path = done.stdout.strip()
+            if path and path not in candidates:
+                candidates.append(path)
+    tools = Path("/Library/Developer/CommandLineTools/usr/bin/swiftc")
+    if tools.is_file() and str(tools) not in candidates:
+        candidates.append(str(tools))
+    return candidates
+
+
+def _compiler_arguments(compiler: str) -> list[str]:
+    """The compiler's own arguments: the Command Line Tools' compiler is told
+    where its SDK is, so an unagreed Xcode licence cannot hide it."""
+    arguments = [compiler, "-O", "-parse-as-library"]
+    if "CommandLineTools" in compiler:
+        sdk = Path(compiler).parents[2] / "SDKs" / "MacOSX.sdk"
+        if sdk.is_dir():
+            arguments += ["-sdk", str(sdk)]
+    return arguments
 
 
 def binary() -> Path | None:
@@ -101,8 +127,8 @@ def binary() -> Path | None:
     target = folder / "ninaivu-apple"
     if target.is_file() and os.access(target, os.X_OK):
         return target
-    compiler = _swiftc()
-    if compiler is None:
+    compilers = _swiftc()
+    if not compilers:
         log.info("Apple's AI is not used: there is no Swift compiler "
                  "(xcode-select --install puts one here)")
         return None
@@ -115,19 +141,22 @@ def binary() -> Path | None:
         if target.is_file() and os.access(target, os.X_OK):
             return target
         partial = folder / f"ninaivu-apple.{os.getpid()}.partial"
-        try:
-            done = subprocess.run(
-                [compiler, "-O", "-parse-as-library", str(SOURCE), "-o", str(partial)],
-                capture_output=True, text=True, timeout=COMPILE_SECONDS)
-        except (OSError, subprocess.SubprocessError) as exc:
-            log.warning("could not compile the Apple AI helper: %s", exc)
-            return None
-        if done.returncode != 0 or not partial.is_file():
-            log.warning("could not compile the Apple AI helper:\n%s", done.stderr[-2000:])
+        errors: list[str] = []
+        for compiler in compilers:
+            try:
+                done = subprocess.run(
+                    _compiler_arguments(compiler) + [str(SOURCE), "-o", str(partial)],
+                    capture_output=True, text=True, timeout=COMPILE_SECONDS)
+            except (OSError, subprocess.SubprocessError) as exc:
+                errors.append(f"{compiler}: {exc}")
+                continue
+            if done.returncode == 0 and partial.is_file():
+                os.replace(partial, target)
+                return target
+            errors.append(f"{compiler}: {(done.stderr or '').strip()[-400:]}")
             partial.unlink(missing_ok=True)
-            return None
-        os.replace(partial, target)
-    return target
+        log.warning("could not compile the Apple AI helper:\n%s", "\n".join(errors[-2:]))
+        return None
 
 
 class _Helper:
@@ -213,16 +242,18 @@ def hello() -> dict[str, Any]:
 
 
 def can(capability: str) -> bool:
-    """Whether this Mac does *capability*: ``"text"``, ``"looks"`` and
-    ``"see"`` (Vision), ``"embed"`` (Natural Language's sentence vectors),
-    ``"picture"`` (Image I/O), ``"frame"`` (AVFoundation), ``"describe"`` and
-    ``"plan"`` (the on-device language model)."""
+    """Whether this Mac does *capability*: ``"text"``, ``"looks"``, ``"see"``,
+    ``"faces"`` and ``"prints"`` (Vision), ``"embed"`` (Natural Language's
+    sentence vectors), ``"picture"`` (Image I/O), ``"frame"``
+    (AVFoundation), ``"describe"`` and ``"plan"`` (the on-device language
+    model)."""
     facts = hello()
     if not facts.get("ok"):
         return False
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
-    if capability in ("describe", "plan", "embed", "picture", "frame"):
+    if capability in ("describe", "plan", "embed", "picture", "frame",
+                      "faces", "prints"):
         return bool(facts.get(capability))
     return False
 
@@ -280,11 +311,20 @@ def describe(path: str | Path) -> str | None:
     return text or None
 
 
-def see(path: str | Path, *, limit: int = 12,
-        floor: float = 0.1) -> list[tuple[str, float]] | None:
+def see(path: str | Path | None = None, *, png: bytes | None = None,
+        limit: int = 12, floor: float = 0.1) -> list[tuple[str, float]] | None:
     """What Vision sees in a picture: its labels, best first, each with its
-    confidence (at least *floor*); None when Vision gave no answer."""
-    answer = _ask("see", path=str(path), limit=int(limit), floor=float(floor))
+    confidence (at least *floor*); None when Vision gave no answer. *path* is
+    the photograph's own file, or *png* its pixels as a PNG made in memory."""
+    request: dict[str, Any] = {"limit": int(limit), "floor": float(floor)}
+    if path is not None:
+        request["path"] = str(path)
+    elif png is not None:
+        import base64                                          # noqa: PLC0415
+        request["b64"] = base64.b64encode(png).decode("ascii")
+    else:
+        return None
+    answer = _ask("see", **request)
     if not answer or not answer.get("ok"):
         return None
     out = []
@@ -333,6 +373,20 @@ def frame(path: str | Path, out: str | Path, *, at: float = 1.0,
     return bool(answer and answer.get("ok"))
 
 
+def frames(path: str | Path, ats: list[float], out_dir: str | Path, *,
+           edge: int = 0) -> list[dict[str, Any]] | None:
+    """Several frames of one video in a single media-engine pass: the moments
+    a clip is read by, at once, each written as *out_dir*/*index*.jpg. Each
+    answer row says its width, height and the time it was reached; None when
+    AVFoundation cannot play the file."""
+    answer = _ask("frames", path=str(path), ats=[float(at) for at in ats],
+                  out=str(out_dir), edge=int(edge))
+    if not answer or not answer.get("ok"):
+        return None
+    rows = answer.get("frames")
+    return rows if isinstance(rows, list) else None
+
+
 def plan(system: str, user: str) -> dict[str, Any] | None:
     """The on-device model's reading of a search question, in the fields
     ``ask.question.PLAN_SCHEMA`` names; None without an answer."""
@@ -343,6 +397,64 @@ def plan(system: str, user: str) -> dict[str, Any] | None:
         return None
     fields = answer.get("plan")
     return fields if isinstance(fields, dict) else None
+
+
+def faceprints(path: str | Path | None = None, *, png: bytes | None = None) -> list[dict[str, Any]] | None:
+    """Every face Vision finds in a photograph: its box and five points in
+    whole pixels from the top left, its identity fingerprint as bytes, and its
+    aligned crop as PNG bytes. *path* is the photograph's own file, or *png*
+    its pixels as a PNG made in memory. None when Vision gave no answer."""
+    request: dict[str, Any] = {"op": "faces"}
+    if path is not None:
+        request["path"] = str(path)
+    elif png is not None:
+        import base64                                          # noqa: PLC0415
+        request["b64"] = base64.b64encode(png).decode("ascii")
+    else:
+        return None
+    answer = _ask("faces", **{k: v for k, v in request.items() if k != "op"})
+    if not answer or not answer.get("ok"):
+        return None
+    import base64                                                # noqa: PLC0415
+    out: list[dict[str, Any]] = []
+    for row in answer.get("faces") or []:
+        try:
+            face: dict[str, Any] = {
+                "bbox": [float(value) for value in row["bbox"]],
+                "landmarks": [[float(p[0]), float(p[1])] for p in row.get("landmarks") or []],
+                "confidence": float(row.get("confidence") or 0.0),
+            }
+            if row.get("print"):
+                face["print"] = base64.b64decode(str(row["print"]))
+                face["print_count"] = int(row.get("print_count") or 0)
+            if row.get("crop_png"):
+                face["crop_png"] = base64.b64decode(str(row["crop_png"]))
+            out.append(face)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def fingerprint(path: str | Path | None = None, *, png: bytes | None = None) -> bytes | None:
+    """A photograph's own fingerprint (Vision's image feature print) as raw
+    bytes: two pictures of the same thing sit close together on it, and two
+    different things far apart. None when Vision gave no answer."""
+    request: dict[str, Any] = {"op": "print"}
+    if path is not None:
+        request["path"] = str(path)
+    elif png is not None:
+        import base64                                          # noqa: PLC0415
+        request["b64"] = base64.b64encode(png).decode("ascii")
+    else:
+        return None
+    answer = _ask("print", **{k: v for k, v in request.items() if k != "op"})
+    if not answer or not answer.get("ok"):
+        return None
+    import base64                                                # noqa: PLC0415
+    try:
+        return base64.b64decode(str(answer["print"]))
+    except (KeyError, TypeError, ValueError):
+        return None
 
 
 def reset() -> None:

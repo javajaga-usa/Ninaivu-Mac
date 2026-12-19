@@ -423,19 +423,6 @@ class Tray:
             return
 
         def trust() -> str:
-            if sys.platform == "win32":
-                from ..utils.tls import trust_ca_on_windows
-                if not self.ask("HTTPS certificate",
-                                "Add Ninaivu's certificate to Trusted Root Certification Authorities "
-                                "for this Windows account, so browsers here open Ninaivu without a "
-                                "warning? Windows will ask you to confirm. Only do this for your own Ninaivu."):
-                    return "Left as it was."
-                trusted, message = trust_ca_on_windows(path)
-                if not trusted:
-                    open_file(path)
-                    message += (" In the certificate window choose Install Certificate → Current User → "
-                                "Trusted Root Certification Authorities.")
-                return message
             if sys.platform == "darwin":
                 from ..utils.tls import trust_ca_on_mac
                 if not self.ask("HTTPS certificate",
@@ -466,16 +453,12 @@ class Tray:
 
 def open_file(path: Path) -> None:
     """Open *path* with whatever this computer opens it with."""
-    if sys.platform == "win32":
-        import os
-        os.startfile(str(path))                             # noqa: S606 — the person's own file
-    else:
-        # Started, not waited for: xdg-open waits for the program it opens
-        # with on some desktops (an editor, a terminal), and the tray's menu
-        # waited with it.
-        opener = "open" if sys.platform == "darwin" else "xdg-open"
-        subprocess.Popen([opener, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, start_new_session=True)
+    # Started, not waited for: xdg-open waits for the program it opens
+    # with on some desktops (an editor, a terminal), and the tray's menu
+    # waited with it.
+    opener = "open" if sys.platform == "darwin" else "xdg-open"
+    subprocess.Popen([opener, str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 # -- without Tk: the menu as the whole program ---------------------------
@@ -546,10 +529,6 @@ def _ask_native(title: str, question: str) -> bool:
                       'buttons {"No", "Yes"} default button "Yes"')
             done = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, check=False)
             return "Yes" in done.stdout
-        if sys.platform == "win32":
-            import ctypes
-            MB_YESNO, IDYES = 0x4, 6
-            return ctypes.windll.user32.MessageBoxW(0, question, title, MB_YESNO | 0x40) == IDYES
         done = subprocess.run(["zenity", "--question", f"--title={title}", f"--text={question}"],
                               check=False)
         return done.returncode == 0

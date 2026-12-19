@@ -341,45 +341,6 @@ def windows(monkeypatch, tmp_path):
     return SimpleNamespace(calls=calls, config=config_mod)
 
 
-def test_the_program_folder_is_made_private_once_for_good(windows, tmp_path, monkeypatch):
-    folder = tmp_path / "E" / "Ninaivu" / "app"
-    folder.mkdir(parents=True)
-    windows.config.private_on_windows(folder, remember=True)
-    assert len(windows.calls) == 1
-    assert (folder / windows.config.PRIVATE_MARK).read_text() == "HOMEPC\\amma"
-    # The next start, a new process: nothing to do.
-    monkeypatch.setattr(windows.config, "_PRIVATE_ON_WINDOWS", set())
-    windows.config.private_on_windows(folder, remember=True)
-    assert len(windows.calls) == 1
-    # Another account starting the same copy makes it its own.
-    monkeypatch.setattr(windows.config, "_PRIVATE_ON_WINDOWS", set())
-    monkeypatch.setenv("USERNAME", "appa")
-    windows.config.private_on_windows(folder, remember=True)
-    assert len(windows.calls) == 2
-
-
-def test_the_portable_logs_and_program_are_made_private(tmp_path, monkeypatch):
-    from ninaivu.server import config as config_mod
-    from ninaivu.server.config import Config
-
-    portable = tmp_path / "E" / "Ninaivu"
-    (portable / "app").mkdir(parents=True)
-    (portable / "logs").mkdir()
-    monkeypatch.setenv("NINAIVU_PORTABLE", "1")
-    monkeypatch.setenv("NINAIVU_HOME", str(portable / "app"))
-    monkeypatch.setenv("NINAIVU_LOG_DIR", str(portable / "logs"))
-    made = []
-    monkeypatch.setattr(config_mod, "private_on_windows",
-                        lambda folder, remember=False: made.append((str(folder), remember)))
-    monkeypatch.setattr(threading, "Thread", lambda target, args, kwargs, **_: SimpleNamespace(
-        start=lambda: target(*args, **kwargs)))
-    cfg = Config()
-    cfg.state_dir = portable / "app" / "data"
-    cfg.ensure_dirs()
-    assert (str(portable / "logs"), False) in made
-    assert (str(portable / "app"), True) in made
-
-
 def _jpeg() -> bytes:
     stream = io.BytesIO()
     Image.new("RGB", (64, 48), "green").save(stream, "JPEG")

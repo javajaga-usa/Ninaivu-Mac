@@ -208,7 +208,6 @@ def python_for_server(root: Path, platform: str | None = None) -> Path:
 
 
 ROOT = ninaivu_root()
-HIDDEN = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
 
 
 #: Options that belong to one start and must not be carried into the next.
@@ -247,35 +246,6 @@ def without_one_shot_options(arguments):
             continue
         kept.append(arg)
     return kept
-
-
-def discharge_watts(rows):
-    """Only absolute mW sensors while discharging; no guessed CPU wattage."""
-    if isinstance(rows, dict):
-        rows = [rows]
-    if not isinstance(rows, list) or not rows:
-        return None
-    total = 0
-    for row in rows:
-        value = row.get('DischargeRate')
-        if (row.get('PowerOnline') or not row.get('Discharging') or row.get('Relative')
-                or not isinstance(value, (float, int)) or not 0 < value < 2_147_483_647):
-            return None
-        total += value
-    return total / 1000
-
-
-def read_power():
-    if sys.platform != 'win32':
-        return None
-    # Query both status and units: some batteries report relative units, not mW.
-    command = "$s=Get-CimInstance -Namespace root/wmi -Class BatteryStatus -ErrorAction Stop; $i=Get-CimInstance -Namespace root/wmi -Class BatteryStaticData -ErrorAction Stop; @($s | ForEach-Object { $b=$_; $u=$i | Where-Object InstanceName -EQ $b.InstanceName; [pscustomobject]@{ DischargeRate=$b.DischargeRate; PowerOnline=$b.PowerOnline; Discharging=$b.Discharging; Relative=(!$u -or (($u.Capabilities -band 1073741824) -ne 0)) } }) | ConvertTo-Json -Compress"
-    try:
-        result = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',command],
-                                capture_output=True,text=True,timeout=8,creationflags=HIDDEN)
-        return discharge_watts(json.loads(result.stdout)) if result.returncode == 0 else None
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
 
 
 #: Starts of a newly updated portable Ninaivu that ended before it was
@@ -555,11 +525,10 @@ class Controller:
             clean.append(str(arg))
         clean += ['--workers',str(budget()['workers'])]
         # Its own session on macOS, so closing the panel — or the Terminal it
-        # was opened from — leaves the server running, as it does on Windows.
-        # Windows ignores start_new_session; HIDDEN is its half of this.
+        # was opened from — leaves the server running.
         with open_log(self.logs/'server.log') as log:
             self.started = subprocess.Popen([str(python),'-m','ninaivu',*clean],cwd=self.root,env=env,
-                                            stdout=log,stderr=log,creationflags=HIDDEN,
+                                            stdout=log,stderr=log,
                                             start_new_session=True)
         return self._wait_for_start(time.time())
 
@@ -687,7 +656,7 @@ class Controller:
         if not executable.is_file(): return
         env=dict(env,OLLAMA_MODELS=str(model_catalog.models_root()/'ollama'),OLLAMA_HOST='127.0.0.1:11434',OLLAMA_NO_CLOUD='1')
         with open_log(self.logs/'ollama.log') as log:
-            subprocess.Popen([str(executable),'serve'],env=env,stdout=log,stderr=log,creationflags=HIDDEN)
+            subprocess.Popen([str(executable),'serve'],env=env,stdout=log,stderr=log)
 
     def stop(self):
         record=self.record()
@@ -778,13 +747,6 @@ class Controller:
         env = dict(os.environ, NINAIVU_STATE_DIR=str(self.cfg.state_dir), PYTHONUNBUFFERED='1')
         with open_log(self.logs / 'restart.log') as log:
             kwargs = dict(cwd=self.root, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-            if sys.platform == 'win32':
-                detached = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-                try:
-                    return subprocess.Popen(command, creationflags=detached | subprocess.CREATE_BREAKAWAY_FROM_JOB
-                                            | HIDDEN, **kwargs)
-                except OSError:
-                    return subprocess.Popen(command, creationflags=detached | HIDDEN, **kwargs)
             return subprocess.Popen(command, start_new_session=True, **kwargs)
 
 def describe_wait(seconds):

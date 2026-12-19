@@ -48,9 +48,6 @@ def make_ready() -> bool:
         return False
     import ctypes                                         # noqa: PLC0415
     try:
-        if sys.platform == "win32":
-            ctypes.WinDLL(str(path))
-            return True
         ctypes.CDLL(str(path), mode=ctypes.RTLD_GLOBAL)
         here = os.getcwd()
         os.chdir(path.parent)
