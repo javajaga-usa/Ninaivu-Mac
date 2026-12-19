@@ -17,11 +17,25 @@ Three asks are answered here, each a small piece of what the app can do:
 * ``POST /api/admin/intents/ask`` — a question about the photographs,
   answered plainly, within the owner's own limits, exactly as the family app
   answers it.
+
+A Shortcut on a phone, a tablet or another Mac has no run file to read. It
+proves itself instead with the **Shortcut key** that ``ninaivu shortcuts``
+made and wrote into the Shortcuts it made (cli/shortcuts.py), sent as the
+``X-Ninaivu-Shortcut-Key`` header. Only its SHA-256 is kept here, in the
+state folder, readable by Ninaivu's own account alone; making a new key
+turns the old one away. The key counts only from the home network or
+Tailscale, and never through a proxy or tunnel: the same 404 everywhere
+else.
 """
 from __future__ import annotations
 
+import hashlib
 import hmac
+import ipaddress
+import os
+import secrets
 from datetime import date, datetime
+from pathlib import Path
 
 from flask import current_app, g, jsonify, request
 
@@ -55,6 +69,72 @@ def _token_proves_local() -> bool:
     return hmac.compare_digest(offered.encode("utf-8"), str(expected).encode("utf-8"))
 
 
+#: The file in the state folder that keeps the Shortcut key's SHA-256.
+KEY_FILE = "shortcut-key.sha256"
+#: The header a Shortcut sends its key in.
+KEY_HEADER = "X-Ninaivu-Shortcut-Key"
+#: Tailscale's addresses (100.64.0.0/10), which ``is_private`` leaves out.
+TAILNET = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _digest(key: str) -> str:
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def make_key(state_dir: Path) -> str:
+    """A new Shortcut key: its SHA-256 written to the state folder, readable
+    by this account alone, and the key itself handed back once, to be written
+    into the Shortcuts. The key before it no longer counts."""
+    key = secrets.token_urlsafe(32)
+    target = Path(state_dir) / KEY_FILE
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_suffix(".partial")
+    fd = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        out.write(_digest(key) + "\n")
+    os.replace(partial, target)
+    return key
+
+
+def _from_home(address: str) -> bool:
+    """Whether *address* is on this home's network or its Tailscale: a
+    private, link-local or loopback address, or one of Tailscale's."""
+    try:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+    except ValueError:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    return ip.is_private or ip.is_link_local or ip.is_loopback or ip in TAILNET
+
+
+def _key_proves_home() -> bool:
+    """Whether the request carries the Shortcut key from the home network or
+    Tailscale. A request through a proxy or a tunnel never counts: behind one
+    the address is the proxy's own, whoever is on the other side."""
+    offered = request.headers.get(KEY_HEADER, "")
+    if not offered:
+        return False
+    if any(request.headers.get(h) for h in auth.FORWARDING_HEADERS):
+        return False
+    if int(getattr(_cfg(), "trusted_proxies", 0) or 0) > 0:
+        return False
+    if not _from_home((request.remote_addr or "").strip()):
+        return False
+    try:
+        kept = (Path(_cfg().state_dir) / KEY_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    if not kept:
+        return False
+    return hmac.compare_digest(_digest(offered).encode("ascii"), kept.encode("ascii"))
+
+
+def _proven() -> bool:
+    """This machine's run-file token, or a Shortcut's key from home."""
+    return _token_proves_local() or _key_proves_home()
+
+
 def _owner() -> auth.User | None:
     """The first active administrator — the account Ninaivu runs as.
 
@@ -82,7 +162,7 @@ def _day_a_year_ago() -> str:
 @admin_bp.post("/api/admin/intents/backup")
 def intents_backup():
     """Back up now, at the request of a Shortcut or of Siri."""
-    if not _token_proves_local():
+    if not _proven():
         return jsonify({"error": "not found"}), 404
     keeper = current_app.config.get("MV_BACKUPS")
     if keeper is None:
@@ -103,7 +183,7 @@ def intents_day():
     Counted within the owner's own limits, the way the gallery counts them:
     the bin is left out, as everywhere else.
     """
-    if not _token_proves_local():
+    if not _proven():
         return jsonify({"error": "not found"}), 404
     owner = _owner()
     if owner is None:
@@ -134,7 +214,7 @@ def intents_ask():
     Siri: answered plainly, as the family app answers it, within the owner's
     own limits. Nothing leaves the computer, and no writing model is asked
     for — the answer is the plain one, ready to be read aloud."""
-    if not _token_proves_local():
+    if not _proven():
         return jsonify({"error": "not found"}), 404
     if not features.on(_cfg(), "ask_ninaivu"):
         return jsonify({"error": "not found"}), 404

@@ -29,8 +29,6 @@ log = logging.getLogger(__name__)
 #: What to do instead of reading a phone directly, in the words of the computer
 #: Ninaivu runs on: a Mac has no Explorer and no Windows Import.
 _COPY_FIRST = {
-    "win32": "Copy the photographs into a folder first — in Explorer, or with "
-             "Windows' own Import — and point Ninaivu at that.",
     "darwin": "Copy the photographs into a folder first — in Finder, or with "
               "Image Capture or the Photos app — and point Ninaivu at that.",
 }.get(sys.platform, "Copy the photographs into a folder first and point "
@@ -39,7 +37,6 @@ _COPY_FIRST = {
 
 #: A folder of media, against a system folder, as this computer writes them.
 _MEDIA_EXAMPLE = {
-    "win32": "C:\\Users\\you\\Pictures rather than C:\\",
     "darwin": "/Users/you/Pictures rather than /",
 }.get(sys.platform, "/home/you/Pictures rather than /")
 

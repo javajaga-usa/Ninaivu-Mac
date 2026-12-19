@@ -12,11 +12,8 @@ from ninaivu.utils import fribidi
 
 def test_each_build_carries_it_where_pillow_looks(tmp_path):
     (tmp_path / "lib").mkdir()
-    assert fribidi.bundled("win32", str(tmp_path)) is None
     assert fribidi.bundled("darwin", str(tmp_path)) is None
-    (tmp_path / "libfribidi-0.dll").write_bytes(b"")
     (tmp_path / "lib" / "libfribidi.dylib").write_bytes(b"")
-    assert fribidi.bundled("win32", str(tmp_path)) == tmp_path / "libfribidi-0.dll"
     assert fribidi.bundled("darwin", str(tmp_path)) == tmp_path / "lib" / "libfribidi.dylib"
     # Linux has FriBiDi as part of its desktop: nothing is carried.
     assert fribidi.bundled("linux", str(tmp_path)) is None

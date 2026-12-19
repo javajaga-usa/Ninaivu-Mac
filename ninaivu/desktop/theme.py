@@ -144,11 +144,6 @@ def system_prefers_dark(platform=None, run=subprocess.run, environ=None):
             out = run(['defaults', 'read', '-g', 'AppleInterfaceStyle'],
                       capture_output=True, text=True, timeout=3)
             return out.stdout.strip().lower() == 'dark'
-        if platform == 'win32':
-            import winreg
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
-                                r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as key:
-                return winreg.QueryValueEx(key, 'AppsUseLightTheme')[0] == 0
     except (OSError, ValueError, subprocess.SubprocessError, ImportError):
         return False
     return _linux_prefers_dark(run, environ=os.environ if environ is None else environ)

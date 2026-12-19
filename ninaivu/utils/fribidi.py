@@ -30,9 +30,7 @@ def bundled(platform: str | None = None, prefix: str | None = None) -> Path | No
     """The copy of FriBiDi this Python carries, or None when it carries none."""
     platform = platform or sys.platform
     base = Path(prefix or sys.base_prefix)
-    if platform == "win32":
-        path = base / "libfribidi-0.dll"
-    elif platform == "darwin":
+    if platform == "darwin":
         path = base / "lib" / "libfribidi.dylib"
     else:
         return None

@@ -69,9 +69,6 @@ def _user_control_dir(platform: str | None = None) -> Path:
     """A per-user folder for the run-time files, for when the installation
     itself cannot be written to."""
     platform = platform or sys.platform
-    if platform == 'win32':
-        base = Path(os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local')
-        return base / 'Ninaivu' / 'control'
     if platform == 'darwin':
         return Path.home() / 'Library' / 'Application Support' / 'Ninaivu' / 'control'
     base = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local' / 'state')

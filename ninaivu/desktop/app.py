@@ -196,9 +196,6 @@ def font_families(root, platform=None):
     if platform == 'darwin':
         ui = tkfont.nametofont('TkDefaultFont').actual('family')   # San Francisco
         mono = 'SF Mono' if 'SF Mono' in available else 'Menlo'
-    elif platform == 'win32':
-        ui = 'Segoe UI'
-        mono = 'Cascadia Mono' if 'Cascadia Mono' in available else 'Consolas'
     else:
         ui = next((f for f in ('Inter', 'Cantarell', 'Ubuntu', 'Noto Sans', 'DejaVu Sans') if f in available),
                   tkfont.nametofont('TkDefaultFont').actual('family'))

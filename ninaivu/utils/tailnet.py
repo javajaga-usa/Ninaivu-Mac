@@ -43,7 +43,6 @@ log = logging.getLogger(__name__)
 CANDIDATES = {
     "darwin": ["/Applications/Tailscale.app/Contents/MacOS/Tailscale",
                "/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale"],
-    "win32": [r"C:\Program Files\Tailscale\tailscale.exe"],
 }
 #: How often the certificate is fetched again. Tailscale renews it a month
 #: before its 90 days are up, so this only has to notice within days.

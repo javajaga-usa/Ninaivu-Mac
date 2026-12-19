@@ -71,9 +71,7 @@ def test_the_setting_and_the_environment_still_win_over_the_default(tmp_path, mo
 
 
 def test_the_per_user_folder_on_each_platform(tmp_path, monkeypatch):
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "xdg"))
-    assert model_catalog.user_models_dir("win32") == tmp_path / "Local" / "Ninaivu" / "ai-models"
     assert model_catalog.user_models_dir("darwin") == (
         Path.home() / "Library" / "Application Support" / "Ninaivu" / "ai-models")
     assert model_catalog.user_models_dir("linux") == tmp_path / "xdg" / "ninaivu" / "ai-models"

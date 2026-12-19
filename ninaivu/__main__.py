@@ -250,11 +250,14 @@ def build_parser() -> argparse.ArgumentParser:
 #: ``python -m ninaivu <command>`` for the maintenance commands, which an
 #: installed copy has no ``tools/`` folder to run them from.
 COMMANDS = ("backup", "restore", "list-backups", "reroot", "reset-password",
-            "import-lite", "offsite-restore", "space", "fit")
+            "import-lite", "offsite-restore", "space", "fit", "shortcuts")
 
 
 def run_command(argv: list[str]) -> int:
     command, rest = argv[0], argv[1:]
+    if command == "shortcuts":
+        from .cli import shortcuts                                # noqa: PLC0415
+        return shortcuts.main(rest)
     if command == "reset-password":
         from .cli import reset_password                           # noqa: PLC0415
         return reset_password.main(rest)
