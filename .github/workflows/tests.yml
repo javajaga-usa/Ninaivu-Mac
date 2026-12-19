@@ -54,10 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: "pip"
+        uses: ./.github/actions/machine-python
 
       # Ruff at the version in requirements-dev.txt, which is the one the
       # pre-commit hook and every developer run: an inline pin here drifted to
@@ -132,10 +129,7 @@ jobs:
     timeout-minutes: 130
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: "pip"
+      - uses: ./.github/actions/machine-python
       # The browserless UI checks under tests/*.mjs run through pytest wrappers
       # that skip only where Node is missing, so the job brings Node too.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -184,10 +178,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: "pip"
+      - uses: ./.github/actions/machine-python
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip setuptools wheel
@@ -221,10 +212,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: "pip"
+      - uses: ./.github/actions/machine-python
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip setuptools wheel
@@ -269,10 +257,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: "pip"
+        uses: ./.github/actions/machine-python
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -338,10 +323,7 @@ jobs:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.14"
-          cache: "pip"
+        uses: ./.github/actions/machine-python
 
       - name: Does this commit change the dependencies?
         id: deps

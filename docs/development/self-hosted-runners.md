@@ -1,104 +1,104 @@
-# Running the checks on the Mac mini
+# Running the checks on the Mac Studio
 
-The source repository is private. A private repository on GitHub Free gets
-2,000 Actions minutes a month, with Windows counted twice and macOS ten times.
-One run of Tests & Linting on 27 October 2026 took 50 macOS minutes, 131
-Windows minutes and about 150 Linux minutes: about 910 of those 2,000. There
-were about fifteen such runs that day. So the checks run at home, on the Mac
-mini, and GitHub's own runners are kept for what the Mac cannot do.
+This edition is for one machine, so its checks run on that machine: two
+self-hosted GitHub Actions runners on the household's Mac Studio. The full
+test tier takes minutes there where it takes the better part of an hour on
+GitHub's hosted macOS runners, the two runners share one run's jobs between
+them, and nothing about the checks depends on a machine GitHub lends for the
+occasion. GitHub's own runners remain the fallback: unset the repository
+variable `MAC_RUNNER` and every job goes back to `macos-15` and `ubuntu-latest`
+as before, so the setup below can be undone at any time.
 
-Nothing changes until the repository variables below are set. With none of
-them set, every job runs on GitHub's runners as before, so they can be unset
-again at any time (a Mac that is retired, a month of travelling).
+## What is installed
 
-## What runs where
-
-| Job | With the variables set | Without them |
-| --- | --- | --- |
-| Tests on Linux, Lint, Dependency audit, Browser tests, the release gate, the docs site | a Linux runner in Docker on the Mac (`ninaivu-linux`) | `ubuntu-latest` |
-| Basic tier | the 2 GB Linux runner on the Mac (`ninaivu-linux-2gb`) | `ubuntu-latest`, in a 2 GB systemd scope |
-| Full tier, the macOS download, the real-models check on Apple silicon | the Mac itself (`ninaivu-mac`) | `macos-14` |
-| The Linux arm64 download, the Docker image's arm64 check | a Linux runner on the Mac (they are arm64) | `ubuntu-24.04-arm` (free for public repositories only) |
-| Tests on Windows | Sunday nights and "Run workflow", (`WINDOWS_TESTS` = `weekly`) | every run |
-| The Windows and Linux x64 downloads, publishing a release, the Docker image | GitHub's runners (a few minutes per release) | the same |
-
-A check waits while the Mac is asleep or off, and starts when it is back. The
-release gate waits for Tests & Linting on the commit as before, so a release
-waits for the Mac too.
-
-## Setting it up
-
-You need Docker on the Mac (Immich already uses it) and about 20 GB free for
-the runners' work folders.
-
-### 1. The macOS runner
-
-1. Open [Ninaivu's runner settings](https://github.com/javajaga-usa/Ninaivu/settings/actions/runners/new)
-   and choose **macOS** and **ARM64**.
-2. In Terminal, run the commands it shows, in `~/actions-runner`. When
-   `./config.sh` asks:
-   - name: `mac-mini`
-   - additional labels: `ninaivu-mac`
-   - work folder: the default (`_work`)
-3. Make it start by itself, at sign-in, as a background service:
-
-       cd ~/actions-runner
-       ./svc.sh install
-       ./svc.sh start
-
-The runner runs as you, so a job can read what your account can. Only this
-private repository's own workflows run on it. It never uses `sudo`: the one
-step that did (a fix for GitHub's own macOS 15 machines) is skipped on it.
-
-### 2. The Linux runners, in Docker
-
-1. Make a fine-grained token at
-   [github.com/settings/personal-access-tokens/new](https://github.com/settings/personal-access-tokens/new):
-   repository access **Only select repositories → Ninaivu**, permission
-   **Administration: Read and write**, nothing else.
-2. In the checkout:
-
-       cd installers/ci-runner
-       cp .env.example .env
-       # put the token after ACCESS_TOKEN= in .env
-       docker compose up -d
-
-3. Four runners appear under **Settings → Actions → Runners**: three
-   `ninaivu-linux` and one `ninaivu-linux-2gb`. Each takes one job and
-   restarts clean.
-
-Docker Desktop (or OrbStack) needs enough memory for three 8 GB runners and
-one 2 GB one at the same time: 26 GB of the Mac's 48 in its settings.
-
-### 3. The repository variables
-
-At [Settings → Secrets and variables → Actions → Variables](https://github.com/javajaga-usa/Ninaivu/settings/variables/actions),
-add:
-
-| Name | Value |
+| Piece | Where |
 | --- | --- |
-| `MAC_RUNNER` | `ninaivu-mac` |
-| `LINUX_RUNNER` | `ninaivu-linux` |
-| `LINUX_ARM64_RUNNER` | `ninaivu-linux` |
-| `BASIC_TIER_RUNNER` | `ninaivu-linux-2gb` |
-| `WINDOWS_TESTS` | `weekly` |
+| Two runner instances, actions/runner 2.339.1 (osx-arm64) | `~/actions-runner-spectrum` and `~/actions-runner-spectrum-2` |
+| Their LaunchAgents (start at login, restart if they exit) | `~/Library/LaunchAgents/com.ninaivu.spectrum.runner{1,2}.plist` |
+| Their logs | `~/Library/Logs/ninaivu-spectrum-runner{1,2}.log` |
+| The label both carry | `ninaivu-spectrum-mac` |
+| The repository variable that asks for them | `MAC_RUNNER` = `ninaivu-spectrum-mac` |
 
-Set them before the repository is made private, and watch one pull request's
-checks go green on the Mac first.
+Every macOS job in `tests.yml`, `release.yml` and `ai-engine.yml` runs on
+`${{ vars.MAC_RUNNER || 'macos-15' }}`: the label at home when the variable
+is set, GitHub's hosted Apple-silicon runners when it is not. The docs site
+(`docs.yml`) still builds on `ubuntu-latest` — a public repository's Linux
+minutes are free, and the site needs no Apple hardware.
+
+Two runner instances rather than one because a single run has six jobs
+(Lint, the full tier, the upgrade check, the browser tests on two engines,
+the dependency audit), and one runner would take them one after the other.
+They share this machine's caches — pip's download cache under
+`~/Library/Caches/pip`, Playwright's browser builds under
+`~/Library/Caches/ms-playwright` — so the second instance is usually as fast
+as the first.
+
+## Why the jobs do not use actions/setup-python here
+
+`actions/setup-python` hardcodes `AGENT_TOOLSDIRECTORY` to
+`/Users/runner/hostedtoolcache` on macOS, and its macOS installer then runs
+`sudo installer -pkg` into that directory. On GitHub's own runners that works:
+the `runner` account there has passwordless sudo. On a runner at home it does
+not — `/Users/runner` cannot be created without root — so every job that asked
+for setup-python failed at that one step.
+
+The jobs instead use this repository's own composite action,
+[`.github/actions/machine-python`](../../.github/actions/machine-python/action.yml):
+
+- It looks for a `python3` on the machine that is at least the action's
+  `min-python` input (default `3.14`, which is what every `pyproject.toml`
+  here requires), preferring the machine's default `python3` — the one the app
+  itself runs on.
+- It puts that interpreter in a virtual environment of the job's own (Homebrew's
+  Python is externally managed, but a venv is exempt from that marker) and puts
+  it first on the PATH, so the job's bare `python`, `pip` and test tools all
+  resolve to it.
+- When nothing on the machine is new enough — GitHub's hosted runners, where
+  the download does work — the action falls back to `actions/setup-python`,
+  exactly as the jobs used to do it themselves.
+
+The machine's default `python3` is Homebrew's; a `brew upgrade python` that
+moves it across the minimum would simply move the checks to the next interpreter
+that satisfies it, and if none does, to the fallback.
+
+## Managing them
+
+Both runners are LaunchAgents of the logged-in user; they start at login and
+are restarted if they exit.
+
+```sh
+# Are they awake?
+launchctl print gui/$(id -u)/com.ninaivu.spectrum.runner1 | grep state
+gh api repos/javajaga-usa/Ninaivu-Spectrum/actions/runners \
+  --jq '.runners[] | .name + " " + .status'
+
+# Stop one (a job waits while it is stopped; the other still runs)
+launchctl bootout gui/$(id -u)/com.ninaivu.spectrum.runner1
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ninaivu.spectrum.runner1.plist
+
+# Take the whole setup off the machine: stop both, delete the plists and the
+# two directories, then remove the runners from the repository (the Actions
+# page, or DELETE /repos/javajaga-usa/Ninaivu-Spectrum/actions/runners/<id>),
+# and unset the MAC_RUNNER variable.
+```
+
+To put them back: download the osx-arm64 tar.gz of the runner release from
+the repository's Actions → Runners page, unpack each into its directory,
+`./config.sh --url https://github.com/javajaga-usa/Ninaivu-Spectrum
+--token <registration token> --labels ninaivu-spectrum-mac --unattended`,
+and write the two plists above (the runner release no longer ships a macOS
+service installer; the LaunchAgents are the service).
 
 ## Things to know
 
-- The Linux runners are arm64, and GitHub's were x64. A test that only fails
-  on one of them is a real difference worth a look, not a flaky runner.
-- The Mac is also the household's server. A full run keeps several cores busy
-  for most of an hour; Tuning's "Automatic" keeps Ninaivu's own work polite,
-  and the daily catch-up waits for an idle Mac as before.
-- Signing: with the Apple signing secrets set
-  ([signing-releases.md](signing-releases.md)), the macOS download job makes
-  a temporary keychain and puts it in your keychain search list. On the Mac
-  mini that is your own account's list: before adding those secrets, run the
-  macOS download job on GitHub's runner instead (unset `MAC_RUNNER` for that
-  release) or ask for the job to restore the list afterwards.
-- `RELEASES_REPO` (optional) names the public repository the downloads and
-  the docs site go to; it defaults to `javajaga-usa/Ninaivu-releases`.
-  `RELEASES_TOKEN` (a secret) is the fine-grained token that may write there.
+- The Mac is also the machine the app runs on. A full run keeps several cores
+  busy for a while; the nightly run and any push to `main` bring it on its own.
+- The release gate waits for a fully green Tests & Linting run on the commit
+  being tagged (a push to `main`, or "Run workflow"), so a release waits for
+  the Mac too — as it waits for any machine.
+- The macOS download of a release is signed and notarised only when the Apple
+  signing secrets are set ([signing-releases.md](signing-releases.md));
+  without them it goes out unsigned, and the release notes say so.
+- A run never writes to the repository: the runners work under their own
+  `_work` folders, and the workflows ask for read-only permissions except the
+  one job that publishes a release.

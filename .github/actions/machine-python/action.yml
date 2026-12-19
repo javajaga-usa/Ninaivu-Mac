@@ -1,0 +1,85 @@
+name: Machine Python
+description: >
+  Put a Python new enough for this repository on the job's PATH, preferring the
+  one already installed on the machine. actions/setup-python cannot do that on
+  a self-hosted macOS runner: it hardcodes AGENT_TOOLSDIRECTORY to
+  /Users/runner/hostedtoolcache on macOS, and its installer then needs root to
+  create that directory and run installer -pkg — which a runner at home does
+  not grant. So this action takes the machine's own python3 when it is new
+  enough (>= min-python), puts it in a virtual environment of the job's own,
+  and leaves pip's download cache under the runner user's home to make repeat
+  runs fast. When the machine has nothing new enough — GitHub's hosted runners,
+  where the download does work — it hands the job to actions/setup-python as
+  before. See docs/development/self-hosted-runners.md.
+
+inputs:
+  min-python:
+    description: >
+      The smallest Python the job may use, "3.14" form. A machine's own
+      interpreter is used when it is at least this new; this is also the version
+      asked of actions/setup-python on the fallback path.
+    required: false
+    default: "3.14"
+  cache:
+    description: >
+      Passed to actions/setup-python on the fallback path only ("pip", or empty
+      for none). It makes no difference on the machine path: pip's own download
+      cache under the runner user's home is what makes repeat runs fast there.
+    required: false
+    default: "pip"
+
+runs:
+  using: composite
+  steps:
+    - name: Use the machine's own Python when it is new enough
+      id: machine
+      shell: bash
+      env:
+        MIN_PYTHON: ${{ inputs.min-python }}
+      run: |
+        set -u
+        min="$MIN_PYTHON"
+        venv="$RUNNER_TEMP/machine-python-venv"
+        chosen=""
+
+        # The interpreters to consider, most preferred first: the machine's
+        # default python3 — the one the app itself runs on — then the
+        # versioned Homebrew ones, then anything else on the PATH.
+        for cand in python3 python3.15 python3.14 /opt/homebrew/bin/python3 \
+                    /usr/local/bin/python3 /usr/bin/python3; do
+          command -v "$cand" >/dev/null 2>&1 || continue
+          # New enough? (requires-python is >= min-python everywhere here.)
+          if ! MIN="$min" "$cand" -c \
+               'import os,sys; w=tuple(int(x) for x in os.environ["MIN"].split(".")[:2]); sys.exit(0 if sys.version_info[:2] >= w else 1)' \
+               >/dev/null 2>&1; then
+            continue
+          fi
+          # A venv of the job's own, so the job can pip install into it:
+          # Homebrew's Python is externally managed (PEP 668), but a venv is
+          # exempt from that marker. Created fresh every job: nothing of a
+          # previous run's is trusted, and two runners sharing this machine
+          # never race over it.
+          rm -rf "$venv"
+          if "$cand" -m venv "$venv" >/dev/null 2>&1 && \
+             "$venv/bin/python" -c 'import sys, ensurepip' >/dev/null 2>&1; then
+            chosen="$cand"
+            break
+          fi
+          # It looked new enough but could not make a venv; try the next.
+        done
+
+        if [ -n "$chosen" ]; then
+          echo "$RUNNER_TEMP/machine-python-venv/bin" >> "$GITHUB_PATH"
+          echo "machine=true" >> "$GITHUB_OUTPUT"
+          echo "Using the machine's own Python: $("$chosen" -V 2>&1), in a venv at $venv"
+        else
+          echo "machine=false" >> "$GITHUB_OUTPUT"
+          echo "No interpreter on this machine is >= $min; actions/setup-python will provide it."
+        fi
+
+    - name: Let actions/setup-python provide it
+      if: steps.machine.outputs.machine != 'true'
+      uses: actions/setup-python@6d3fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.min-python }}
+        cache: ${{ inputs.cache }}
