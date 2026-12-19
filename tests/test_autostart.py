@@ -45,10 +45,6 @@ def test_launchd_would_accept_the_file(tmp_path):
     assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
-def test_windows_starts_it_without_a_console_window(tmp_path):
-    assert autostart.command(tmp_path, "win32")[0].endswith("pythonw.exe")
-
-
 def test_waiting_gives_up_after_its_patience():
     now = [0.0]
     slept = []

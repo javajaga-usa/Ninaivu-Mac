@@ -37,11 +37,6 @@ import time
 from pathlib import Path
 from typing import Any
 
-# Before anything can start a child process: on Windows, a Ninaivu with no
-# console (pythonw, a detached restart) would flash one for each of them.
-from . import nowindow as _nowindow
-_nowindow.install()
-
 # Before anything imports Pillow's text layout: the portable builds carry the
 # FriBiDi it needs for Tamil, and it must be found the first time it is looked for.
 from .utils import fribidi as _fribidi

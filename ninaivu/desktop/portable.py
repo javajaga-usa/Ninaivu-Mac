@@ -495,27 +495,14 @@ def _follow_sign_in(older: Folder) -> bool:
     open the older folder, now without its library, at the next sign-in.
     """
     from . import autostart                              # noqa: PLC0415
-    platform = sys.platform
     old = os.path.normcase(str(older.path))
     try:
-        if platform == "win32":
-            stored = autostart._stored_command()          # noqa: SLF001
-            if not stored or old not in os.path.normcase(stored):
-                return False
-        elif platform == "darwin":
-            import plistlib                              # noqa: PLC0415
-            agent = autostart.agent_path()
-            if not agent.is_file():
-                return False
-            if old not in os.path.normcase(json.dumps(plistlib.loads(agent.read_bytes()),
-                                                      default=str)):
-                return False
-        elif platform.startswith('linux'):
-            path = autostart.desktop_path()
-            from .linux_menu import quote_exec
-            if not path.is_file() or quote_exec(str(older.path / 'ninaivu')) not in path.read_text():
-                return False
-        else:
+        import plistlib                                  # noqa: PLC0415
+        agent = autostart.agent_path()
+        if not agent.is_file():
+            return False
+        if old not in os.path.normcase(json.dumps(plistlib.loads(agent.read_bytes()),
+                                                  default=str)):
             return False
         autostart.enable()
         return True

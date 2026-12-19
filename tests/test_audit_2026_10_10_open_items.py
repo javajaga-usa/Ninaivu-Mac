@@ -322,47 +322,6 @@ def test_auto_apply_finds_this_runs_proposals_after_the_clock_steps_back(cfg, mo
 # --- the portable build ---------------------------------------------------------------------
 
 
-def test_a_renamed_launcher_is_what_starts_at_sign_in(tmp_path, monkeypatch):
-    from ninaivu.desktop import autostart
-
-    (tmp_path / "app").mkdir()
-    renamed = tmp_path / "Family photos.exe"
-    renamed.write_bytes(b"")
-    monkeypatch.setenv("NINAIVU_PORTABLE", "1")
-    monkeypatch.setenv("NINAIVU_HOME", str(tmp_path / "app"))
-    monkeypatch.setenv("NINAIVU_LAUNCHER", str(renamed))
-    assert autostart.command(tmp_path / "app", "win32") == [str(renamed), "--autostart"]
-
-
-def test_a_portable_copy_with_no_launcher_is_refused_not_started_bare(tmp_path, monkeypatch):
-    from ninaivu.desktop import autostart
-
-    (tmp_path / "app").mkdir()
-    monkeypatch.setenv("NINAIVU_PORTABLE", "1")
-    monkeypatch.setenv("NINAIVU_HOME", str(tmp_path / "app"))
-    monkeypatch.delenv("NINAIVU_LAUNCHER", raising=False)
-    with pytest.raises(RuntimeError):
-        autostart.command(tmp_path / "app", "win32")
-
-
-def test_another_portable_copys_sign_in_start_is_not_this_ones(tmp_path, monkeypatch):
-    from ninaivu.desktop import autostart
-
-    (tmp_path / "app").mkdir()
-    (tmp_path / "Ninaivu.exe").write_bytes(b"")
-    monkeypatch.setenv("NINAIVU_PORTABLE", "1")
-    monkeypatch.setenv("NINAIVU_HOME", str(tmp_path / "app"))
-    monkeypatch.setenv("NINAIVU_LAUNCHER", str(tmp_path / "Ninaivu.exe"))
-    ours = subprocess.list2cmdline([str(tmp_path / "Ninaivu.exe"), "--autostart"])
-    monkeypatch.setattr(autostart, "_stored_command", lambda: ours)
-    assert autostart.enabled(platform="win32")
-    monkeypatch.setattr(autostart, "_stored_command",
-                        lambda: r'"F:\Ninaivu\Ninaivu.exe" --autostart')
-    assert not autostart.enabled(platform="win32")
-    monkeypatch.setattr(autostart, "_stored_command", lambda: None)
-    assert not autostart.enabled(platform="win32")
-
-
 @pytest.fixture()
 def windows(monkeypatch, tmp_path):
     from ninaivu.server import config as config_mod

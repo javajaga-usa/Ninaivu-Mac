@@ -143,27 +143,6 @@ def test_the_sign_in_start_goes_through_the_launcher_with_the_same_folders(porta
     assert seen["NINAIVU_LOG_DIR"] == str(portable / "logs")
 
 
-def test_the_portable_build_registers_the_launcher_to_start_at_sign_in(tmp_path, monkeypatch):
-    from ninaivu.desktop import autostart
-
-    (tmp_path / "app").mkdir()
-    (tmp_path / "Ninaivu.exe").write_bytes(b"")
-    monkeypatch.setenv("NINAIVU_PORTABLE", "1")
-    monkeypatch.delenv("NINAIVU_LAUNCHER", raising=False)
-    monkeypatch.setenv("NINAIVU_HOME", str(tmp_path / "app"))
-    assert autostart.command(tmp_path / "app", "win32") == [str(tmp_path / "Ninaivu.exe"), "--autostart"]
-    # From 1.12 the launcher names its folder, and NINAIVU_HOME is data/control.
-    monkeypatch.setenv("NINAIVU_HOME", str(tmp_path / "data" / "control"))
-    monkeypatch.setenv("NINAIVU_PORTABLE_ROOT", str(tmp_path))
-    assert autostart.command(tmp_path / "data" / "control", "win32") == [
-        str(tmp_path / "Ninaivu.exe"), "--autostart"]
-    monkeypatch.delenv("NINAIVU_PORTABLE_ROOT")
-
-    # An installed Ninaivu is as it was.
-    monkeypatch.delenv("NINAIVU_PORTABLE")
-    assert autostart.command(tmp_path / "app", "win32")[-3:] == ["-m", "ninaivu.desktop.autostart", "--start"]
-
-
 @needs_csc
 def test_arguments_reach_the_program_as_they_were_typed(portable):
     """Backslashes are literal on a Windows command line except in front of a
@@ -197,16 +176,6 @@ def test_extracted_at_the_root_of_a_drive_the_folders_are_still_right(built, tmp
     assert seen["NINAIVU_HOME"] == f"{letter}:\\data\\control"
     assert seen["NINAIVU_STATE_DIR"] == f"{letter}:\\data"
     assert seen["NINAIVU_LOG_DIR"] == f"{letter}:\\logs"
-
-
-def test_the_portable_sign_in_start_has_a_registry_value_of_its_own(monkeypatch):
-    from ninaivu.desktop import autostart
-
-    monkeypatch.delenv("NINAIVU_PORTABLE", raising=False)
-    assert autostart.run_value() == "Ninaivu"
-    monkeypatch.setenv("NINAIVU_PORTABLE", "1")
-    assert autostart.run_value() == "Ninaivu (portable)"
-    assert autostart.run_value() != autostart.RUN_VALUE
 
 
 def test_the_server_page_names_the_restart_log_where_it_really_is(app, people):

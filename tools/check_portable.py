@@ -22,23 +22,10 @@ running this is what is being checked.
    folder's own Python, a model downloaded, and run once on a picture;
 5. a second start on the same folder, and not one photograph changed;
 6. the download's one starter opened, as a double-click opens it
-   (``Ninaivu.exe``, ``Ninaivu.app``, the Linux folder's ``ninaivu``): the
+   (``Ninaivu.app``): the
    Control Panel comes up with its tray icon, starts Ninaivu, and Ninaivu
    serves (:func:`open_the_starter`). Only where there is a desktop to open
    it on: every runner but a Linux one without ``xvfb-run``.
-
-``pair`` is Mugil's two computers on this one machine: the download unpacked
-twice, one made the Secondary with a folder for the originals, the other the
-Primary, paired with the code the Secondary shows, the originals sent, and
-every one checked byte for byte where the Secondary keeps it.
-
-``secondary`` and ``primary`` are the same between two machines, each
-running one, reached over the tailnet (the release workflow joins both
-runners to Tailscale): the Secondary serves its pairing code and, at the end,
-its verdict on what arrived, on ``--referee-port``; the Primary finds it at
-``--partner``, pairs, sends, and asks for that verdict. That is how a Mac
-and a Linux PC, a Windows PC and a Linux PC, or a Mac and a Windows PC, are
-checked together.
 
 Exits 0 when every step held; otherwise says which did not, with the end of
 each server's log.

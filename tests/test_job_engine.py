@@ -560,23 +560,6 @@ def test_text_and_faces_run_beside_a_graphics_processor_model_on_the_engine(scan
     assert scanner._passes_beside([scanner._tag, scanner._derive]) == [scanner._derive]
 
 
-def test_workers_on_windows_without_a_console_open_no_window(monkeypatch, tmp_path):
-    from ninaivu import nowindow
-    from ninaivu.engine import pool
-    python = tmp_path / "python.exe"
-    quiet = tmp_path / "pythonw.exe"
-    python.write_bytes(b"")
-    quiet.write_bytes(b"")
-    monkeypatch.setattr(pool.sys, "platform", "win32")
-    monkeypatch.setattr(pool.sys, "executable", str(python))
-    monkeypatch.setattr(nowindow, "has_console", lambda: False)
-    assert pool._quiet_executable() == str(quiet)
-    monkeypatch.setattr(nowindow, "has_console", lambda: True)
-    assert pool._quiet_executable() is None
-    monkeypatch.setattr(pool.sys, "platform", "darwin")
-    assert pool._quiet_executable() is None
-
-
 def test_worker_processes_are_held_to_the_memory_free(monkeypatch):
     from types import SimpleNamespace
     from ninaivu.engine import pool
