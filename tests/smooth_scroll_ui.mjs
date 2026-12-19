@@ -162,9 +162,21 @@ for (let i = 0; i < 4; i++) {
 }
 ok('no flash of hover between the notches of a wheel', flashes === 0, `${flashes} of 4`);
 
-await page.mouse.move(602, 422);
-await page.waitForTimeout(450);
-const after = await hoverLook();
+// The hover look comes back on a pointer move that lands while the grid is
+// at rest: hoverBack takes no move mid-scroll, and on a loaded runner the
+// wheel notches above can still be generating scroll events when the test
+// moves — the move is taken for nothing, no-hover stays, and the look never
+// comes (CI, 19 Dec: {"noHover":true,"zoom":"none"}). So wait for the rest
+// by state, move, and read the look; if the move landed mid-scroll after
+// all, move again. The state, not the clock.
+let after = null;
+for (let i = 0; i < 5; i++) {
+  await page.waitForFunction(() => !document.querySelector('#grid').classList.contains('scrolling'),
+    null, { timeout: 15000, polling: 50 }).catch(() => {});
+  await page.mouse.move(602, 422 + i * 2);   // each move 2 px or more clear of the last
+  after = await hoverLook();
+  if (!after.noHover) break;
+}
 ok('the hover comes back once the scroll stops',
   !after.scrolling && after.hovered && after.zoom !== 'none',
   JSON.stringify(after));
