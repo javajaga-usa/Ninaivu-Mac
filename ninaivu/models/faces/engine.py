@@ -27,6 +27,15 @@ quality gate, the crops and everything downstream are shared. ArcFace's
 embeddings are 512 values to SFace's 128, and each row in the index carries
 the model that made it.
 
+A third way needs no download at all: ``face_model = "vision"`` (and a
+fallback whenever the chosen pair cannot run here) lets Apple's own Vision
+do the work (``ninaivu/runtime/apple_helper.swift``). It finds the faces,
+gives the five points they are aligned by, and fingerprints each face's own
+crop with Vision's image feature print — 768 values, on the Neural Engine,
+with no model files and no ONNX Runtime. Its embeddings are not comparable
+with SFace's or ArcFace's, so each row in the index still carries the model
+that made it, and :mod:`ninaivu.facematch` holds Vision's own thresholds.
+
 Nothing here decides *who* a face is. Detection produces embeddings;
 :mod:`ninaivu.facematch` holds the policy that turns them into people, and it
 is deliberately kept in a separate module with no OpenCV import so the
@@ -109,9 +118,17 @@ EMBED_DIM = 128
 #: ``face_model`` setting once downloaded from the AI models page. Its
 #: embeddings are 512 values, so a row's model says how to read its BLOB.
 ARCFACE_MODEL_ID = "scrfd-10g/arcface-w600k-r50"
-EMBED_DIMS: dict[str, int] = {MODEL_ID: EMBED_DIM, ARCFACE_MODEL_ID: 512}
+#: The way that needs no download: Apple's Vision finds the faces and
+#: fingerprints them (runtime/apple_helper.swift). Its embeddings are
+#: Vision's own image feature prints — 768 values, not comparable with the
+#: two ONNX pairs' — so each row in the index carries the model that made it.
+VISION_MODEL_ID = "vision/faceprint"
+VISION_EMBED_DIM = 768
+EMBED_DIMS: dict[str, int] = {MODEL_ID: EMBED_DIM, ARCFACE_MODEL_ID: 512,
+                               VISION_MODEL_ID: VISION_EMBED_DIM}
 #: The ``face_model`` setting's values, and the model each stands for.
-CHOICES: dict[str, str] = {"sface": MODEL_ID, "arcface": ARCFACE_MODEL_ID}
+CHOICES: dict[str, str] = {"sface": MODEL_ID, "arcface": ARCFACE_MODEL_ID,
+                           "vision": VISION_MODEL_ID}
 #: The AI models page's entry for each choice (``model_catalog.MODELS``).
 CATALOG_ENTRY: dict[str, str] = {"sface": "faces", "arcface": "faces-arcface"}
 
@@ -319,9 +336,16 @@ class FaceEngine:
         #: The household's ``ai_image_device`` (runtime.image_device): where
         #: ArcFace's pair runs. OpenCV's pair is always on the processor.
         self.device = device
-        #: Which pair: ``"sface"`` (OpenCV's, the default) or ``"arcface"``
-        #: (InsightFace's, the ``face_model`` setting once downloaded).
-        self.model = "arcface" if model_id_for(model) == ARCFACE_MODEL_ID else "sface"
+        #: Which pair: ``"sface"`` (OpenCV's, the default), ``"arcface"``
+        #: (InsightFace's, the ``face_model`` setting once downloaded) or
+        #: ``"vision"`` (Apple's own, nothing to download).
+        wanted = str(model or "sface").lower()
+        if wanted == "vision":
+            self.model = "vision"
+        elif wanted == "arcface":
+            self.model = "arcface"
+        else:
+            self.model = "sface"
         self.model_id = model_id_for(self.model)
         self.embed_dim = embed_dim_of(self.model_id)
         self.min_det_score = MIN_DET_SCORE
@@ -335,19 +359,40 @@ class FaceEngine:
         #: ran was not used until a restart, while the console said "ready".
         self._waiting_for_files = False
         self._load_lock = threading.Lock()
+        #: True while Apple's Vision does the work instead of the ONNX pair
+        #: (``face_model = "vision"``, or a fallback when the chosen pair
+        #: cannot run here). See :meth:`_try_apple`.
+        self._apple = False
+        #: True when the engine fell back to Vision because the pair the
+        #: setting names cannot run on this machine. The face index treats
+        #: that as current, not stale (:meth:`ninaivu.media.faceindex.
+        #: FaceIndexer.is_current`).
+        self.fell_back = False
         self._load()
 
     # -- lifecycle --------------------------------------------------------
     def _load(self) -> None:
-        support = _opencv_support()
-        if not support["available"]:
-            self.unavailable_reason = support["reason"]
-            return
         if np is None:
             self.unavailable_reason = said("numpy is not installed")
             return
+        if self.model == "vision":
+            if self._try_apple():
+                return
+            # Vision is not here (no compiler, or switched off): the OpenCV
+            # pair takes its place, as it always has.
+            self.model = "sface"
+            self.model_id = MODEL_ID
+            self.embed_dim = EMBED_DIM
+        support = _opencv_support()
+        if not support["available"]:
+            self.unavailable_reason = support["reason"]
+            if self._try_apple():
+                return
+            return
         if self.model == "arcface":
             self._load_arcface()
+            if self._detector is None:
+                self._try_apple()
             return
         directory = models_dir(self.state_dir)
         detector_path = directory / MODELS["detector"]["file"]
@@ -358,6 +403,8 @@ class FaceEngine:
             self.unavailable_reason = Said("The face model files are not downloaded yet: {files}",
                                            files=", ".join(missing))
             self._waiting_for_files = True
+            if self._try_apple():
+                return
             return
         self._waiting_for_files = False
         try:
@@ -369,6 +416,30 @@ class FaceEngine:
         except Exception as exc:  # noqa: BLE001
             self._detector = self._recognizer = None
             self.unavailable_reason = f"could not load the models: {exc}"
+            self._try_apple()
+
+    def _try_apple(self) -> bool:
+        """Let Apple's own frameworks do the work instead: Vision finds the
+        faces and fingerprints them, on the Neural Engine, with nothing to
+        download. Only when the chosen pair cannot run here; the engine then
+        says so, and every row it stores carries Vision's model id.
+
+        Returns whether Vision took over.
+        """
+        if self._apple:
+            return True
+        from ...runtime import apple                             # noqa: PLC0415
+        if not apple.wanted() or not apple.can("faces"):
+            return False
+        self._apple = True
+        self.fell_back = True
+        self._waiting_for_files = False
+        self._detector = self._recognizer = None
+        self.model_id = VISION_MODEL_ID
+        self.embed_dim = VISION_EMBED_DIM
+        self.unavailable_reason = None
+        log.info("faces are found by Apple's Vision on this machine")
+        return True
 
     def _load_arcface(self) -> None:
         """InsightFace's pair, through ONNX Runtime. One object serves as
@@ -404,6 +475,8 @@ class FaceEngine:
 
     @property
     def available(self) -> bool:
+        if self._apple:
+            return True
         if self._detector is None and self._waiting_for_files:
             self._load_if_downloaded()
         return self._detector is not None and self._recognizer is not None
@@ -439,6 +512,7 @@ class FaceEngine:
         with self._lock:
             self._waiting_for_files = False
             self._detector = self._recognizer = None
+            self._apple = False
 
     # -- detection --------------------------------------------------------
     def detect(self, image: "np.ndarray") -> list[DetectedFace]:
@@ -448,6 +522,8 @@ class FaceEngine:
         height, width = image.shape[:2]
         if height < MIN_FACE_PX or width < MIN_FACE_PX:
             return []
+        if self._apple:
+            return self._detect_apple(image)
 
         scale = 1.0
         longest = max(height, width)
@@ -587,6 +663,8 @@ class FaceEngine:
         height, width = image.shape[:2]
         if height < min_px or width < min_px:
             return []
+        if self._apple:
+            return self._locate_apple(image, min_px=min_px, min_score=min_score)
         longest = max(height, width)
         scale = min(1.0, max_dim / float(longest))
         small = cv2.resize(image, (max(1, round(width * scale)), max(1, round(height * scale))),
@@ -613,9 +691,98 @@ class FaceEngine:
         return found
 
 
+    # -- Apple's Vision ---------------------------------------------------------
+
+    def _detect_apple(self, image: "np.ndarray") -> list[DetectedFace]:
+        """The faces Vision itself found and fingerprinted
+        (``runtime/apple_helper.swift``), through the same quality gates the
+        ONNX pair's rows go through: a face too small to identify, too blurry
+        to trust, or off the edge of the frame is not stored."""
+        from ...runtime import apple                             # noqa: PLC0415
+        found = apple.faceprints(png=_jpeg_of(image)) or []
+        height, width = image.shape[:2]
+        out: list[DetectedFace] = []
+        for row in found[:MAX_FACES_PER_IMAGE]:
+            x, y, w, h = (float(value) for value in row["bbox"])
+            score = float(row.get("confidence") or 0.0)
+            if score < self.min_det_score or min(w, h) < MIN_FACE_PX:
+                continue
+            # A box the finder ran off the edge of the frame cannot be aligned.
+            if x < -w * 0.25 or y < -h * 0.25 or x > width or y > height:
+                continue
+            crop = _crop_of(row)
+            sharpness = _sharpness(crop) if crop is not None else 0.0
+            if sharpness < MIN_SHARPNESS:
+                continue
+            raw = row.get("print")
+            vector = normalise(np.frombuffer(raw, dtype="float32")) if raw else None
+            if vector is None or vector.shape[0] != self.embed_dim:
+                continue
+            landmarks = [(float(point[0]), float(point[1]))
+                         for point in row.get("landmarks") or []]
+            out.append(DetectedFace(
+                bbox=(int(round(x)), int(round(y)), int(round(w)), int(round(h))),
+                landmarks=landmarks,
+                det_score=score,
+                sharpness=sharpness,
+                quality=face_quality(min(w, h), score, sharpness,
+                                     det_min=self.min_det_score),
+                embedding=vector,
+                crop=crop,
+            ))
+        return out
+
+    def _locate_apple(self, image: "np.ndarray", *, min_px: int,
+                      min_score: float) -> list[dict[str, Any]]:
+        """Where every face is, by Vision, at the retouching's lower bar:
+        no embedding, no sharpness gate, every face Vision will stand behind."""
+        from ...runtime import apple                             # noqa: PLC0415
+        found = apple.faceprints(png=_jpeg_of(image)) or []
+        out: list[dict[str, Any]] = []
+        for row in found[:MAX_FACES_PER_IMAGE]:
+            x, y, w, h = (float(value) for value in row["bbox"])
+            score = float(row.get("confidence") or 0.0)
+            if min(w, h) < min_px or score < min_score:
+                continue
+            out.append({"box": (x, y, w, h),
+                        "landmarks": [(float(point[0]), float(point[1]))
+                                      for point in row.get("landmarks") or []],
+                        "score": score})
+        out.sort(key=lambda face: face["box"][0])
+        return out
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _jpeg_of(image: "np.ndarray") -> bytes:
+    """One BGR frame as JPEG bytes, for the helper to find faces in."""
+    import io
+    from PIL import Image                                          # noqa: PLC0415
+    rgb = np.ascontiguousarray(image[:, :, ::-1])
+    buffer = io.BytesIO()
+    Image.fromarray(rgb).save(buffer, "JPEG", quality=95)
+    return buffer.getvalue()
+
+
+def _crop_of(row: dict[str, Any]):
+    """The helper's aligned face crop as a BGR ndarray, 112 by 112 like the
+    ONNX pair's, or None when it gave none."""
+    data = row.get("crop_png")
+    if not data or np is None:
+        return None
+    try:
+        import io
+        from PIL import Image                                        # noqa: PLC0415
+        with Image.open(io.BytesIO(data)) as crop:
+            array = np.asarray(crop.convert("RGB").resize(
+                (112, 112), Image.Resampling.BILINEAR), dtype="uint8")
+        return array[:, :, ::-1].copy()
+    except Exception as exc:  # noqa: BLE001
+        log.debug("the face crop could not be read: %s", exc)
+        return None
+
 
 def normalise(vector) -> "np.ndarray | None":
     """L2-normalise so a dot product is the cosine similarity."""
@@ -629,9 +796,22 @@ def normalise(vector) -> "np.ndarray | None":
 
 
 def _sharpness(crop) -> float:
+    """Variance of the Laplacian over the aligned crop: the blur measure the
+    quality gate uses. OpenCV's when it is here, the same four-neighbour
+    Laplacian in numpy when it is not."""
+    if cv2 is not None:
+        try:
+            grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+            return float(cv2.Laplacian(grey, cv2.CV_64F).var())
+        except Exception:  # noqa: BLE001
+            pass
+    if np is None or crop is None:
+        return 0.0
     try:
-        grey = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-        return float(cv2.Laplacian(grey, cv2.CV_64F).var())
+        grey = crop[:, :, 1].astype("float64")        # BGR's green: the
+        lap = (4.0 * grey[1:-1, 1:-1] - grey[:-2, 1:-1] - grey[2:, 1:-1]
+               - grey[1:-1, :-2] - grey[1:-1, 2:])
+        return float(lap.var())
     except Exception:  # noqa: BLE001
         return 0.0
 
@@ -716,12 +896,20 @@ def load_image_for_faces(path: Path, rotation: int = 0):
 
 def write_crop(crop, path: Path) -> bool:
     """Save a 112x112 face crop as the thumbnail the console shows."""
-    if crop is None or cv2 is None:
+    if crop is None:
         return False
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        return bool(cv2.imwrite(str(path), crop,
-                                [int(cv2.IMWRITE_JPEG_QUALITY), 90]))
+        if cv2 is not None:
+            return bool(cv2.imwrite(str(path), crop,
+                                    [int(cv2.IMWRITE_JPEG_QUALITY), 90]))
+        from PIL import Image                                    # noqa: PLC0415
+        import io
+        buffer = io.BytesIO()
+        Image.fromarray(np.ascontiguousarray(crop[:, :, ::-1])).save(
+            buffer, "JPEG", quality=90)
+        path.write_bytes(buffer.getvalue())
+        return True
     except Exception as exc:  # noqa: BLE001
         log.debug("could not write crop %s: %s", path, exc)
         return False

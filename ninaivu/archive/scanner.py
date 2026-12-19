@@ -24,7 +24,6 @@ import os
 import re
 import shutil
 import struct
-import sys
 import threading
 import traceback
 import time
@@ -34,7 +33,7 @@ from pathlib import Path
 from .. import lifecycle
 from . import course_material, dates, entertainment, readahead, status_kit
 from . import database as db
-from .safety import (IS_WINDOWS, ARCHIVE_MARKER, MEDIA_KINDS, UNDATED_FOLDER,
+from .safety import (ARCHIVE_MARKER, MEDIA_KINDS, UNDATED_FOLDER,
                     check_free_space, is_within, long_path, normalise,
                     normalise_sources, resolve_destination, short_path,
                     validate_job, write_archive_marker)
@@ -407,23 +406,7 @@ def _measure_folder(folder, checkpoint=None, limit=200000):
 
 
 def _volume_identity(path):
-    """Stable storage identity, including Windows removable-drive serials."""
-    if sys.platform == 'win32':
-        try:
-            import ctypes
-            from ctypes import wintypes
-
-            volume = ctypes.create_unicode_buffer(1024)
-            if not ctypes.windll.kernel32.GetVolumePathNameW(
-                    str(path), volume, len(volume)):
-                return None
-            serial = wintypes.DWORD()
-            if not ctypes.windll.kernel32.GetVolumeInformationW(
-                    volume.value, None, 0, ctypes.byref(serial), None, None, None, 0):
-                return None
-            return ('windows-volume', int(serial.value))
-        except Exception:  # noqa: BLE001 - fallback below
-            pass
+    """Stable storage identity: the device number of the disk *path* is on."""
     try:
         return ('device', int(os.stat(long_path(path)).st_dev))
     except OSError:
@@ -877,46 +860,16 @@ def target_folder(destination, dt, source_path=None):
     return os.path.join(destination, f'{dt.year:04d}', f'{dt.month:02d}', f'{dt.day:02d}')
 
 
-# --------------------------------------------------------------------------
-# Windows creation time
-# --------------------------------------------------------------------------
-
-FILE_ATTRIBUTE_HIDDEN = 0x2
-FILE_ATTRIBUTE_SYSTEM = 0x4
-
-
-def _hidden_by_windows():
-    """Folders Windows hides itself, normcased.
-
-    The profile's AppData (which holds Temp, and what apps such as WhatsApp
-    save) and ProgramData carry the hidden attribute from the day Windows is
-    installed. Nobody hid what is in them, so they must not make every
-    photograph below them count as hidden: an import from there was archived
-    hidden, file by file, and a hidden file cannot even be overwritten.
-    """
-    folders = []
-    profile = os.environ.get('USERPROFILE')
-    if profile:
-        folders.append(os.path.join(profile, 'AppData'))
-    if os.environ.get('ProgramData'):
-        folders.append(os.environ['ProgramData'])
-    return {os.path.normcase(os.path.abspath(folder)) for folder in folders}
-
-
 def source_is_hidden(filepath, folder_cache=None):
     """Was this file, or any folder above it, deliberately put out of sight?
 
     Checked so the archive does not launder a hidden photograph into a plainly
-    named YYYY/MM/DD folder. Dot-prefixed names count everywhere; the Windows
-    hidden and system attributes count on Windows, except on the folders
-    Windows hides itself (``_hidden_by_windows``).
+    named YYYY/MM/DD folder. Dot-prefixed names are what hiding looks like on
+    this Mac-only edition: a file or folder whose name begins with a dot is
+    out of sight, and the archive keeps it that way.
 
-    ``folder_cache`` remembers the answer for each folder. Every photo used to
-    ask Windows about every folder above it, so a card of 5,000 photos in one
-    folder six levels deep made 35,000 attribute calls to learn one fact six
-    times over. The source is read-only for the length of a run -- the same
-    assumption the sidecar cache makes -- so a run passes one dict and each
-    folder is asked about once. Without it the answer is identical, only slower.
+    ``folder_cache`` is kept for the callers that pass one; the dot-name answer
+    needs no remembering.
     """
     parts = os.path.abspath(filepath).replace('\\', '/').split('/')
     if '.ninaivu_staging' in parts:
@@ -930,85 +883,7 @@ def source_is_hidden(filepath, folder_cache=None):
     for part in parts[1:]:
         if part.startswith('.'):
             return True
-    if not IS_WINDOWS:
-        return False
-    try:
-        import ctypes
-        get_attributes = ctypes.windll.kernel32.GetFileAttributesW
-        concealing = FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM
-        windows_own = _hidden_by_windows()
-
-        def marked(path):
-            if os.path.normcase(path) in windows_own:
-                return False
-            attributes = get_attributes(str(path))
-            return attributes != -1 and bool(attributes & concealing)
-
-        def at_drive_root(path):
-            return os.path.splitdrive(path)[1] in ('\\', '/', '')
-
-        def folder_hidden(folder):
-            if at_drive_root(folder):
-                return False            # a drive root is never "hidden" here
-            if folder_cache is not None and folder in folder_cache:
-                return folder_cache[folder]
-            parent = os.path.dirname(folder)
-            hidden = marked(folder) or (parent != folder and folder_hidden(parent))
-            if folder_cache is not None:
-                folder_cache[folder] = hidden
-            return hidden
-
-        current = os.path.abspath(filepath)
-        if at_drive_root(current):
-            return False
-        if marked(current):
-            return True
-        parent = os.path.dirname(current)
-        return parent != current and folder_hidden(parent)
-    except Exception:                             # noqa: BLE001 - best effort
-        return False
-
-
-def mark_hidden(filepath):
-    """Carry a source's hidden-ness onto the archived copy.
-
-    Only Windows has an attribute for this. On other platforms the alternative
-    would be renaming the file to a dot name, which changes what the archive
-    holds - so the archive records it and the library's own rules apply.
-    """
-    if not IS_WINDOWS:
-        return False
-    try:
-        import ctypes
-        return bool(ctypes.windll.kernel32.SetFileAttributesW(
-            str(filepath), FILE_ATTRIBUTE_HIDDEN))
-    except Exception:                             # noqa: BLE001
-        return False
-
-
-def set_windows_ctime(filepath, ctime):
-    """Best-effort restore of the NTFS creation timestamp. No-op off Windows."""
-    if not IS_WINDOWS:
-        return
-    try:
-        import ctypes
-        from ctypes import wintypes, byref, windll
-
-        class FILETIME(ctypes.Structure):
-            _fields_ = [('dwLowDateTime', wintypes.DWORD),
-                        ('dwHighDateTime', wintypes.DWORD)]
-
-        stamp = int((ctime + 11644473600) * 10_000_000)
-        ft = FILETIME(stamp & 0xFFFFFFFF, stamp >> 32)
-        GENERIC_WRITE, OPEN_EXISTING, FLAG_BACKUP_SEMANTICS = 0x40000000, 3, 0x02000000
-        handle = windll.kernel32.CreateFileW(
-            long_path(filepath), GENERIC_WRITE, 0, None,
-            OPEN_EXISTING, FLAG_BACKUP_SEMANTICS, None)
-        if handle not in (-1, 0xFFFFFFFF, 0xFFFFFFFFFFFFFFFF):
-            windll.kernel32.SetFileTime(handle, byref(ft), None, None)
-            windll.kernel32.CloseHandle(handle)
-    except Exception:
-        pass
+    return False
 
 
 
@@ -3026,12 +2901,11 @@ class ArchiveJob:
                          f'expected {src_hash} got {dest_hash}; the copy was discarded')
                 return 'error'
 
-            set_windows_ctime(final, plan.mtime)
             # A photo somebody hid must not become a visible one just because
-            # it was copied into a plainly named YYYY/MM/DD folder. Marking the
-            # copy is what makes the library index it as hidden in turn.
+            # it was copied into a plainly named YYYY/MM/DD folder. The copy
+            # keeps the dot names that say so, and the library indexes it as
+            # hidden in turn.
             if source_is_hidden(src_path, self._hidden_folders):
-                mark_hidden(final)
                 self.hidden_carried += 1
                 self.log(f'HIDDEN {src_path} -> {final} (source was hidden)')
             db.set_status(src_path, 'verified', dest_hash=dest_hash,

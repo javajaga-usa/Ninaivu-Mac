@@ -29,7 +29,6 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -147,12 +146,8 @@ def _os_lock(path: Path, refused: Callable[[], BaseException]):
             handle.write(b'0'); handle.flush()
         handle.seek(0)
         try:
-            if os.name == 'nt':
-                import msvcrt
-                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
             locked = True
         except OSError as exc:
             raise refused() from exc
@@ -160,13 +155,8 @@ def _os_lock(path: Path, refused: Callable[[], BaseException]):
     finally:
         if locked:
             try:
-                if os.name == 'nt':
-                    import msvcrt
-                    handle.seek(0)
-                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(handle, fcntl.LOCK_UN)
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_UN)
             except OSError:
                 pass
         handle.close()
@@ -182,7 +172,7 @@ def server_lock(state_dir):
 
 def starting_lock_path(state_dir) -> Path:
     """Beside the state folder, not in it: an import renames the state folder,
-    which Windows refuses while a file inside it is held open."""
+    and a lock file inside it would be renamed along with the old one."""
     folder = Path(state_dir).expanduser().absolute()
     return folder.parent / f'.{folder.name}.starting.lock'
 
@@ -206,8 +196,7 @@ def starting_lock(state_dir):
         path.open('a+b').close()
     except OSError:
         # The folder holding the state folder cannot be written (a container
-        # mounting it at /data): the lock goes inside, which serves everywhere
-        # but Windows, where it is never needed.
+        # mounting it at /data): the lock goes inside instead.
         path = Path(state_dir) / 'ninaivu-starting.lock'
     with _os_lock(path, lambda: AlreadyStarting(
             'Ninaivu is already starting with this state directory.')):
@@ -243,16 +232,6 @@ def is_running(pid: int) -> bool:
     """
     if pid <= 0:
         return False
-    if sys.platform == "win32":                      # pragma: no cover - Windows
-        import subprocess
-
-        try:
-            found = subprocess.run(
-                ["tasklist", "/FI", f"PID eq {int(pid)}", "/NH"],
-                capture_output=True, text=True, timeout=10, check=False)
-        except (OSError, subprocess.SubprocessError):
-            return True          # cannot tell: assume it is, and let the
-        return str(pid) in (found.stdout or "")      # caller try to reach it
     try:
         os.kill(pid, 0)
     except ProcessLookupError:

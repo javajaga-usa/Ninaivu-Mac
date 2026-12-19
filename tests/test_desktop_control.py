@@ -2,8 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 from ninaivu.utils.resources import budget, environment
-from ninaivu.desktop.control import Controller, discharge_watts
-from ninaivu.utils import power
+from ninaivu.desktop.control import Controller
 
 
 def test_the_budget_gives_every_core_to_the_work():
@@ -19,26 +18,6 @@ def test_the_budget_gives_every_core_to_the_work():
     assert env['NINAIVU_WORKERS']==str(budget()['workers'])
     assert env['OMP_NUM_THREADS']==str(budget()['compute_threads'])
     assert 'NINAIVU_RESOURCE_MODE' not in env
-
-
-def test_only_valid_battery_discharge_is_reported_in_watts():
-    assert discharge_watts({'DischargeRate':12500,'Discharging':True,'PowerOnline':False,'Relative':False})==12.5
-    for row in [{'DischargeRate':12500,'Discharging':True,'Relative':True},
-                {'DischargeRate':12500,'Discharging':True,'PowerOnline':True},
-                {'DischargeRate':4294967295,'Discharging':True},
-                {'DischargeRate':0,'Discharging':True},{}]:
-        assert discharge_watts(row) is None
-
-
-
-
-@pytest.mark.parametrize('mode,throttled',[('standard',False),('performance',False),('power-saving',True)])
-def test_modes_use_real_windows_power_hints(monkeypatch,mode,throttled):
-    calls=[];monkeypatch.setattr(power.sys,'platform','win32')
-    monkeypatch.setattr(power,'_set_windows_execution_speed_throttled',lambda value:calls.append(value) or True)
-    policy=power.PowerPolicy(profile=mode);policy.start();assert calls[-1] is throttled
-    policy.archive_started();assert calls[-1] is (mode=='power-saving')
-    policy.archive_finished();assert calls[-1] is throttled
 
 
 def control(tmp_path,monkeypatch):
@@ -231,37 +210,6 @@ def ninaivu_ca(tmp_path):
     from ninaivu.utils import tls
     tls.ensure_certificate(tmp_path)
     return tls.ca_certificate_path(tmp_path)
-
-
-def test_the_certificate_goes_straight_into_trusted_root_and_is_checked(ninaivu_ca):
-    from ninaivu.utils import tls
-    certutil = FakeCertutil()
-    trusted, message = tls.trust_ca_on_windows(ninaivu_ca, runner=certutil)
-    assert trusted and "Trusted Root" in message
-    assert ["certutil.exe", "-user", "-addstore", "Root", str(ninaivu_ca)] in certutil.calls
-    assert any("-store" in c and "Root" in c for c in certutil.calls), "it checks, not assumes"
-
-
-def test_a_copy_stranded_in_intermediate_is_pointed_out(ninaivu_ca):
-    """Exactly the state that left a real browser showing Ninaivu as offline."""
-    from ninaivu.utils import tls
-    trusted, message = tls.trust_ca_on_windows(ninaivu_ca, runner=FakeCertutil(ca=True))
-    assert trusted and "Intermediate" in message
-
-
-def test_a_declined_install_is_reported_not_claimed(ninaivu_ca):
-    from ninaivu.utils import tls
-    trusted, message = tls.trust_ca_on_windows(ninaivu_ca, runner=FakeCertutil(add_ok=False))
-    assert not trusted and "did not add" in message
-
-
-def test_a_certificate_that_cannot_be_read_is_not_installed(tmp_path):
-    from ninaivu.utils import tls
-    junk = tmp_path / "ninaivu-ca.crt"
-    junk.write_text("not a certificate")
-    certutil = FakeCertutil()
-    trusted, _ = tls.trust_ca_on_windows(junk, runner=certutil)
-    assert not trusted and certutil.calls == []
 
 
 class FakeSecurity:

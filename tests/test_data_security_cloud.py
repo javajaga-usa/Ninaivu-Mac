@@ -479,31 +479,3 @@ def windows(monkeypatch, tmp_path):
     return SimpleNamespace(calls=calls, config=config_mod)
 
 
-def test_a_state_folder_on_another_drive_is_made_private_once(windows, tmp_path):
-    folder = tmp_path / "D" / "Ninaivu"
-    folder.mkdir(parents=True)
-    windows.config.private_on_windows(folder)
-    windows.config.private_on_windows(folder)
-    assert len(windows.calls) == 1
-    command, kwargs = windows.calls[0]
-    assert command == ["icacls", str(folder), "/inheritance:r", "/grant:r",
-                       "HOMEPC\\amma:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F"]
-    assert kwargs["timeout"] and not kwargs.get("shell")
-
-
-def test_a_folder_under_the_profile_is_left_as_it_is(windows, tmp_path):
-    folder = tmp_path / "Users" / "amma" / "AppData" / "Ninaivu"
-    folder.mkdir(parents=True)
-    windows.config.private_on_windows(folder)
-    assert windows.calls == []
-
-
-def test_icacls_failing_is_only_logged(windows, tmp_path, monkeypatch, caplog):
-    def broken(command, **kwargs):
-        raise OSError("icacls is not there")
-
-    monkeypatch.setattr(subprocess, "run", broken)
-    folder = tmp_path / "E" / "Ninaivu"
-    folder.mkdir(parents=True)
-    windows.config.private_on_windows(folder)              # no exception
-    assert "could not make" in caplog.text

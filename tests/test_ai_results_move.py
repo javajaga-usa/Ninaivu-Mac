@@ -78,6 +78,7 @@ def test_an_index_of_the_older_model_or_none_still_gets_it(tmp_path, monkeypatch
 def test_the_light_engine_is_used_and_the_vectors_stay(tmp_path, monkeypatch):
     monkeypatch.setattr(model_catalog, "installed", lambda name: False)
     monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: False)
+    monkeypatch.setattr(ai, "apple_search_ready", lambda: False)
     cfg = _meta(tmp_path, SIGLIP)
     cfg.ai_enabled, cfg.ai_engine, cfg.ai_gpu = True, "clip", False
     monkeypatch.setattr(ai, "_engine", None)

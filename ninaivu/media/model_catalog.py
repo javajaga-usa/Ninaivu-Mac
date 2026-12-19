@@ -86,9 +86,6 @@ def user_models_dir(platform: str | None = None) -> Path:
     files Ninaivu keeps (ninaivu/desktop/control.py), never inside the
     program."""
     platform = platform or sys.platform
-    if platform == "win32":
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-        return base / "Ninaivu" / "ai-models"
     if platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "Ninaivu" / "ai-models"
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")

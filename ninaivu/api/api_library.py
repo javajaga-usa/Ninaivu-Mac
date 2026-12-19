@@ -29,8 +29,6 @@ log = logging.getLogger(__name__)
 #: What to do instead of reading a phone directly, in the words of the computer
 #: Ninaivu runs on: a Mac has no Explorer and no Windows Import.
 _COPY_FIRST = {
-    "win32": "Copy the photographs into a folder first — in Explorer, or with "
-             "Windows' own Import — and point Ninaivu at that.",
     "darwin": "Copy the photographs into a folder first — in Finder, or with "
               "Image Capture or the Photos app — and point Ninaivu at that.",
 }.get(sys.platform, "Copy the photographs into a folder first and point "
@@ -39,7 +37,6 @@ _COPY_FIRST = {
 
 #: A folder of media, against a system folder, as this computer writes them.
 _MEDIA_EXAMPLE = {
-    "win32": "C:\\Users\\you\\Pictures rather than C:\\",
     "darwin": "/Users/you/Pictures rather than /",
 }.get(sys.platform, "/home/you/Pictures rather than /")
 
@@ -57,17 +54,9 @@ def _browse_roots(cfg: Config) -> list[Path]:
 
 
 def _is_network_path(path: Path) -> bool:
-    """A UNC name, or a drive letter Windows has mapped to one."""
+    """A UNC name."""
     text = str(path)
-    if text.startswith("\\\\") or text.startswith("//"):
-        return True
-    try:
-        from ..server.config import network_drives                # noqa: PLC0415
-
-        root = os.path.splitdrive(os.path.abspath(text))[0]
-        return bool(root) and f"{root}\\" in network_drives()
-    except Exception:                                     # noqa: BLE001
-        return False
+    return text.startswith("\\\\") or text.startswith("//")
 
 
 def _network_aware_reason(path: Path, exc: Exception) -> str:
@@ -120,15 +109,12 @@ def _shortcuts(cfg: Config) -> list[dict[str, str]]:
     drives unlistable in the first place. They are offered, and they answer
     for themselves when somebody actually clicks one.
     """
-    from ..server.config import network_drives                      # noqa: PLC0415
-
     home = Path.home()
-    network = network_drives()
     out: list[dict[str, str]] = []
     seen: set[str] = set()
     for root in _browse_roots(cfg):
         key = str(root)
-        remote = key in network or key.startswith("\\\\")
+        remote = key.startswith("\\\\")
         if not remote:
             try:
                 if not root.is_dir():

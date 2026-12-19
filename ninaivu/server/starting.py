@@ -55,23 +55,9 @@ BEAT_SECONDS = 2.0
 FRESH_SECONDS = 30.0
 
 
-#: On Windows a file cannot be replaced while anything has it open (a
-#: waiter reading it, the antivirus or the search indexer looking at it):
-#: os.replace and the read are tried again for this long before giving up.
-SHARING_PATIENCE = 0.5
-_WINDOWS = os.name == "nt"
-
-
 def _patiently(action):
-    """*action*, tried again while Windows says the file is in use."""
-    deadline = time.monotonic() + SHARING_PATIENCE
-    while True:
-        try:
-            return action()
-        except PermissionError:
-            if not _WINDOWS or time.monotonic() >= deadline:
-                raise
-            time.sleep(0.02)
+    """*action*, run; a file that will not yield is left to say so."""
+    return action()
 
 
 def fraction(done: Any, total: Any) -> float | None:

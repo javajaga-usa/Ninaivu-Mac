@@ -30,13 +30,10 @@ rather than pretending everything is fine.
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 import re
 import sqlite3
-import subprocess
-import sys
 import threading
 import time
 from typing import Any, Callable
@@ -83,8 +80,6 @@ EVENTS: dict[tuple[str, int], tuple[str, str, str]] = {
     ("Microsoft-Windows-Ntfs", 98): ("filesystem", CRITICAL,
                                      "checks that found the file system needs repair"),
 }
-
-PROVIDERS = sorted({provider for provider, _ in EVENTS})
 
 #: What to do about each, said once per drive.
 ADVICE = {
@@ -149,80 +144,19 @@ def classify(provider: str, event_id: int, message: str = "") -> tuple[str, str,
 
 
 # ---------------------------------------------------------------------------
-# Asking Windows
-# ---------------------------------------------------------------------------
-
-_SCRIPT = r"""
-$ErrorActionPreference = 'SilentlyContinue'
-$since = [DateTime]::UtcNow.AddSeconds(-__SINCE__)
-$events = @()
-foreach ($p in @(__PROVIDERS__)) {
-  try {
-    $events += Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName=$p; StartTime=$since} -MaxEvents 5000 -ErrorAction Stop
-  } catch { }
-}
-$epoch = [DateTime]'1970-01-01'
-$ev = @($events | ForEach-Object {
-  [pscustomobject]@{
-    r = $_.RecordId; p = $_.ProviderName; id = $_.Id
-    t = [math]::Round(($_.TimeCreated.ToUniversalTime() - $epoch).TotalSeconds, 0)
-    props = @($_.Properties | Select-Object -First 16 | ForEach-Object { "$($_.Value)" })
-    msg = "$(($_.Message -split "`n")[0])"
-  }
-})
-$disks = @(Get-PhysicalDisk | ForEach-Object {
-  [pscustomobject]@{ n = [int]$_.DeviceId; name = "$($_.FriendlyName)".Trim()
-    serial = "$($_.SerialNumber)".Trim(); bus = "$($_.BusType)"
-    health = "$($_.HealthStatus)"; op = "$($_.OperationalStatus)" }
-})
-$parts = @(Get-Partition | Where-Object DriveLetter | ForEach-Object {
-  [pscustomobject]@{ n = [int]$_.DiskNumber; l = "$($_.DriveLetter)" }
-})
-$vols = @(Get-Volume | Where-Object DriveLetter | ForEach-Object {
-  [pscustomobject]@{ l = "$($_.DriveLetter)"; label = "$($_.FileSystemLabel)"
-    health = "$($_.HealthStatus)"; op = "$($_.OperationalStatus)"
-    size = [int64]$_.Size; free = [int64]$_.SizeRemaining }
-})
-[pscustomobject]@{ events = $ev; disks = $disks; parts = $parts; volumes = $vols } |
-  ConvertTo-Json -Depth 5 -Compress
-"""
-
-
-def windows_probe(since_seconds: float) -> dict[str, Any] | None:
-    """Events of the last *since_seconds*, and every disk and volume now."""
-    if sys.platform != "win32":
-        return None
-    script = (_SCRIPT.replace("__SINCE__", str(int(max(60, since_seconds))))
-              .replace("__PROVIDERS__", ",".join(f"'{p}'" for p in PROVIDERS)))
-    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
-    try:
-        done = subprocess.run(
-            ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy",
-             "Bypass", "-EncodedCommand", encoded],
-            capture_output=True, timeout=120,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise RuntimeError(f"could not ask Windows about the drives: {exc}") from exc
-    text = done.stdout.decode("utf-8", "replace").strip()
-    if not text:
-        raise RuntimeError("Windows said nothing about the drives: "
-                           + done.stderr.decode("utf-8", "replace")[:200])
-    data = json.loads(text)
-    for key in ("events", "disks", "parts", "volumes"):
-        value = data.get(key)
-        data[key] = [] if value is None else value if isinstance(value, list) else [value]
-    return data
-
-
-# ---------------------------------------------------------------------------
 # Watching
 # ---------------------------------------------------------------------------
+
+def _no_drive_log(_since_seconds: float) -> None:
+    """The default probe: this machine keeps no drive log for Ninaivu to read."""
+    return None
+
 
 class DiskWatch:
     """Looks every :data:`EVERY` seconds; files, keeps and reports."""
 
     def __init__(self, cfg, connect_db: Callable[[], sqlite3.Connection], *,
-                 probe: Callable[[float], dict[str, Any] | None] = windows_probe,
+                 probe: Callable[[float], dict[str, Any] | None] = _no_drive_log,
                  notify: Callable[[str, str, str], None] | None = None,
                  clock: Callable[[], float] = time.time) -> None:
         self.cfg = cfg
@@ -237,7 +171,7 @@ class DiskWatch:
         self._numbers: dict[int, str] = {}
         self._numbers_at = 0.0
         self._last_look = 0.0
-        self.supported = sys.platform == "win32"
+        self.supported = False
         self.checked_at = 0.0
         self.error = ""
         self._disks: list[dict[str, Any]] = []

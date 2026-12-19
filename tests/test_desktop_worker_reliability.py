@@ -38,18 +38,3 @@ def test_event_flood_yields_to_the_ui_without_losing_order():
     assert seen == list(range(250))
 
 
-def test_power_worker_recovers_after_temporary_sensor_failure(monkeypatch):
-    class Finished:
-        attempts = 0
-        def is_set(self): return self.attempts >= 2
-        def wait(self, seconds): self.attempts += 1
-    answers = iter([RuntimeError('sensor disappeared'), 12.5])
-    def reading():
-        value = next(answers)
-        if isinstance(value, Exception): raise value
-        return value
-    monkeypatch.setattr(app, 'read_power', reading)
-    dashboard = SimpleNamespace(finished=Finished(), events=queue.Queue())
-    app.Dashboard.power_loop(dashboard)
-    assert dashboard.events.get_nowait() == ('power', None)
-    assert dashboard.events.get_nowait() == ('power', 12.5)

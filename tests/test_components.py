@@ -233,37 +233,6 @@ def test_a_mac_app_finds_homebrew_where_the_shell_would(monkeypatch):
     assert media.FFMPEG == "/opt/homebrew/bin/ffmpeg"
 
 
-def test_windows_path_entries_written_with_variables_are_expanded(monkeypatch):
-    """The user's PATH in the registry is REG_EXPAND_SZ: winget's folder for
-    the ffmpeg it installs can be stored as "%LOCALAPPDATA%\\...", which
-    shutil.which cannot look in until it is expanded."""
-    import sys
-    import types
-
-    class Key:
-        def __init__(self, value):
-            self.value = value
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-    fake = types.SimpleNamespace(
-        HKEY_CURRENT_USER="user", HKEY_LOCAL_MACHINE="machine",
-        OpenKey=lambda root, key: Key(r"%LOCALAPPDATA%\Microsoft\WinGet\Links"
-                                      if root == "user" else r"C:\Windows"),
-        QueryValueEx=lambda handle, name: (handle.value, 2),
-    )
-    monkeypatch.setitem(sys.modules, "winreg", fake)
-    monkeypatch.setattr(components.sys, "platform", "win32")
-    monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\amma\AppData\Local")
-    stored = components._stored_path()
-    assert r"C:\Users\amma\AppData\Local\Microsoft\WinGet\Links" in stored
-    assert "%" not in stored
-
-
 # -- the console's own listing -----------------------------------------------------
 
 def test_the_listing_says_what_is_missing_and_how(as_admin):
@@ -538,34 +507,6 @@ def test_an_ffprobe_installed_after_ffmpeg_is_noticed(monkeypatch, tmp_path):
     assert components.ffmpeg_available() is True
     assert media.FFPROBE == "/opt/ffprobe"
     assert entertainment.FFPROBE == "/opt/ffprobe"
-
-
-def test_windows_package_manager_folders_are_looked_in(monkeypatch, tmp_path):
-    """winget's links folder, Gyan.FFmpeg's own, Scoop, Chocolatey and Program
-    Files are on no PATH a running Ninaivu has, and a folder any user can
-    create (C:/ffmpeg, or one under ProgramData) is never looked in: whoever
-    put an ffmpeg.exe there would be run by a Ninaivu running as somebody else.
-    """
-    packages = tmp_path / "Microsoft" / "WinGet" / "Packages" / "Gyan.FFmpeg_x" / "ffmpeg-7.1-full_build" / "bin"
-    packages.mkdir(parents=True)
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
-    monkeypatch.setenv("USERPROFILE", str(tmp_path / "me"))
-    monkeypatch.setenv("ChocolateyInstall", str(tmp_path / "choco"))
-    monkeypatch.setenv("ProgramFiles", str(tmp_path / "pf"))
-    monkeypatch.setenv("ProgramData", str(tmp_path / "pd"))
-
-    def same(path):
-        # The code builds Windows paths; the test runs on every platform.
-        return str(path).replace("/", "\\").lower()
-
-    folders = [same(f) for f in components._windows_tool_folders()]
-    expected = [tmp_path / "Microsoft" / "WinGet" / "Links", packages,
-                tmp_path / "me" / "scoop" / "shims", tmp_path / "choco" / "bin",
-                tmp_path / "pf" / "ffmpeg" / "bin"]
-    for folder in expected:
-        assert same(folder) in folders, folder
-    assert same("C:/ffmpeg/bin") not in folders
-    assert not any(f.startswith(same(tmp_path / "pd")) for f in folders)
 
 
 # -- ffmpeg downloaded like a model, where no package manager can be used -----------

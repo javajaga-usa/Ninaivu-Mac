@@ -374,14 +374,14 @@ def test_control_dir_is_beside_a_writable_root(tmp_path):
 
 
 def test_control_dir_moves_to_the_user_when_the_root_cannot_be_written(tmp_path, monkeypatch):
-    """An install under Program Files: making .ninaivu-control there is
-    'Access is denied' for a person without administrator rights."""
+    """An app in /Applications that this person may not write to: the
+    run-time files go to their own Application Support instead."""
     from ninaivu.desktop import control
     control._CONTROL_DIRS.clear()
-    root = tmp_path / "Program Files" / "Ninaivu"
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    root = tmp_path / "Applications" / "Ninaivu"
     monkeypatch.setattr(control, "_writable", lambda folder: folder.parent != root)
-    assert control.control_dir(root, platform="win32") == tmp_path / "local" / "Ninaivu" / "control"
+    assert control.control_dir(root, platform="darwin") == (
+        Path.home() / "Library" / "Application Support" / "Ninaivu" / "control")
     control._CONTROL_DIRS.clear()
 
 

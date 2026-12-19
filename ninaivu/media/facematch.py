@@ -104,12 +104,21 @@ class Thresholds:
 
 SFACE = Thresholds()
 ARCFACE = Thresholds(same=0.30, auto=0.52, cluster=0.48, link=0.36, margin=0.06)
+#: Apple's Vision (the Mac's own image feature prints, 768 values; nothing
+#: downloaded). Measured on the test faces: the same person, degraded by
+#: resizing, blur, greyscale, JPEG and rotation, sits at 0.67–0.99; the band
+#: is placed inside that, with the same asymmetry as always — a wrong
+#: assignment is a stranger in the family album, a missed one is a question
+#: in the review queue. Provisional until measured on the household's own
+#: library, which is what the other two profiles were.
+VISION = Thresholds(same=0.55, auto=0.72, cluster=0.62, link=0.55, margin=0.08)
 
 #: By the engine's ``model_id`` (:mod:`ninaivu.models.faces.engine`); SFace's for one
 #: unknown, as every row in a library made before the setting existed is.
 PROFILES: dict[str, Thresholds] = {
     "yunet-2023mar/sface-2021dec": SFACE,
     "scrfd-10g/arcface-w600k-r50": ARCFACE,
+    "vision/faceprint": VISION,
 }
 
 

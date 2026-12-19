@@ -1,6 +1,4 @@
-"""Threaded HTTP/TLS listener with exclusive Windows port ownership."""
-import socket
-import sys
+"""Threaded HTTP/TLS listener."""
 import threading
 
 from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler, load_ssl_context
@@ -50,7 +48,7 @@ class IdleClosingHandler(WSGIRequestHandler):
 
 
 class ExclusiveThreadedServer(ThreadedWSGIServer):
-    allow_reuse_address = sys.platform != 'win32'
+    allow_reuse_address = True
     allow_reuse_port = False
     #: Set per server by make_threaded_server.
     max_connections = DEFAULT_CONNECTIONS
@@ -66,11 +64,6 @@ class ExclusiveThreadedServer(ThreadedWSGIServer):
             self.socket = ssl_context.wrap_socket(
                 self.socket, server_side=True, do_handshake_on_connect=False)
             self.ssl_context = ssl_context
-
-    def server_bind(self):
-        if sys.platform == 'win32':
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
 
     def process_request(self, request, client_address):
         # At most max_connections threads. A connection beyond them waits in

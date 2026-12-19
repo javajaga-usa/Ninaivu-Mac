@@ -1052,11 +1052,7 @@ def permission_advice(root: Path | str, count: int) -> str:
     copied from a Mac keeps the Mac's owner and, for some files (Photos
     exports among them), a mode only that owner may read.
     """
-    if os.name == "nt":
-        fix = ("give your account Read access to the folder (Properties → Security), "
-               "with Replace all child object permission entries ticked")
-    else:
-        fix = f'run: sudo chmod -R a+rX "{root}"'
+    fix = f'run: sudo chmod -R a+rX "{root}"'
     return (f"{count:,} files in {root} could not be opened because this computer's "
             f"user is not allowed to read them (Permission denied). They are not "
             f"damaged. To have them indexed, {fix} — the next scan reads them.")

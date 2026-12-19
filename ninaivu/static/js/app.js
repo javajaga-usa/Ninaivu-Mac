@@ -497,6 +497,7 @@ async function start(user) {
   await Promise.all([reload(), refreshFacets(), loadMemories()]);
   bootStep('photographs');
   bootDone();
+  followShortcut();
   // A successor's takeover waiting: every administrator is told, here too.
   if (state.user.role === 'admin' && !document.querySelector('.handover-banner')) {
     claimBanner(document.querySelector('main.content'), { toast });
@@ -514,6 +515,25 @@ async function start(user) {
     profileSheet.open(state.user);
     toast(i18n.t('Choose your own password to finish setting up.'));
   }
+}
+
+/* What a Shortcut on a phone, a tablet or another Mac asks for by the
+ * address it opens: `?q=beach` searches, `#memories` shows this day in past
+ * years. Read once, after the gallery is up, and taken out of the address so
+ * a reload does not ask again. */
+function followShortcut() {
+  const url = new URL(window.location.href);
+  const words = (url.searchParams.get('q') || '').trim().slice(0, 200);
+  const memories = url.hash === '#memories';
+  if (!words && !memories) return;
+  url.searchParams.delete('q');
+  if (memories) url.hash = '';
+  history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  if (words) {
+    paletteSearch(words)[0].run();
+    return;
+  }
+  document.querySelector('[data-view="memories"]')?.click();
 }
 
 /* ========================================================================

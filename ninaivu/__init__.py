@@ -1565,7 +1565,7 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
         # (static/js/i18n.js samplePaths): the folders typed there are on it.
         return {"asset": asset, "map_tiles": bool(getattr(cfg, "map_tiles", False)),
                 "tamil_font": tamil_font, "about": about(), "modules": modules,
-                "host_os": "win32" if sys.platform.startswith("win") else sys.platform}
+                "host_os": sys.platform}
 
     @app.after_request
     def _every_refusal_has_a_reason(response):  # noqa: ANN001
@@ -1815,6 +1815,12 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
                 # answers 404 rather than 403 to everything else. See
                 # admin_api.shutdown.
                 or path == "/api/admin/shutdown"
+                # What Shortcuts and Siri ask, through the App Intents in the
+                # app's own executable (installers/macos/ninaivu_intents.swift):
+                # the same proof, the same 404. See intents_api.
+                or path == "/api/admin/intents/backup"
+                or path == "/api/admin/intents/day"
+                or path == "/api/admin/intents/ask"
             )
             if not g.user.is_admin and not open_paths:
                 return jsonify({

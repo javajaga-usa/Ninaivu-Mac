@@ -42,16 +42,6 @@ def test_a_mac_runs_image_models_on_core_ml_and_falls_back_to_the_processor():
     assert devices.onnx_providers(offered, platform="linux") == ["CPUExecutionProvider"]
 
 
-def test_windows_takes_directml_then_cuda_and_only_what_is_installed():
-    assert devices.onnx_providers(["DmlExecutionProvider", "CUDAExecutionProvider",
-                                   "CPUExecutionProvider"], platform="win32") == [
-        "DmlExecutionProvider", "CUDAExecutionProvider", "CPUExecutionProvider"]
-    assert devices.onnx_providers(["CPUExecutionProvider"], platform="win32") == [
-        "CPUExecutionProvider"]
-    assert devices.onnx_providers([], platform="win32") == ["CPUExecutionProvider"], \
-        "the processor is always the last resort, even when nothing was reported"
-
-
 def test_an_eight_bit_model_stays_on_the_processor():
     assert devices.onnx_providers(["CoreMLExecutionProvider"], quantised=True,
                                   platform="darwin") == ["CPUExecutionProvider"]
@@ -660,8 +650,6 @@ def test_the_unmeasured_image_models_run_on_the_processor_on_a_mac():
     assert coreml[-1] == "CPUExecutionProvider"
     assert devices.image_providers("coreml", ["CPUExecutionProvider"], platform="darwin") == [
         "CPUExecutionProvider"], "asked for, not there: the processor"
-    assert devices.image_providers("auto", ["DmlExecutionProvider", "CPUExecutionProvider"],
-                                   platform="win32")[0] == "DmlExecutionProvider"
 
 
 def test_search_runs_on_core_ml_on_apple_silicon_unless_the_household_says_otherwise():

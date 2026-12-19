@@ -291,15 +291,6 @@ def test_a_name_with_a_colon_is_restored_not_skipped():
     assert restore._clean_rel(rel) == rel
 
 
-def test_a_colon_cannot_name_a_drive_on_windows(monkeypatch):
-    from ninaivu.cloud import restore
-
-    monkeypatch.setattr(restore.os, "name", "nt")
-    assert restore._clean_rel("C:/Windows/x.jpg") == "C_/Windows/x.jpg"
-    assert restore._clean_rel("a/b:stream") == "a/b_stream"
-    assert restore._clean_rel("../x") is None
-
-
 def test_an_earlier_restore_beside_a_bracketed_name_is_found(tmp_path):
     from ninaivu.cloud import restore
 

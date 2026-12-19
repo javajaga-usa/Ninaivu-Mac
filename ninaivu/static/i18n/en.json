@@ -1519,8 +1519,6 @@
   "Charging state unknown": "Charging state unknown",
   "Connected to power": "Connected to power",
   "Running on battery": "Running on battery",
-  "Power draw": "Power draw",
-  "Whole computer, from the battery": "Whole computer, from the battery",
   "Updated {time}": "Updated {time}",
   "CPU activity · last two minutes · now {now}% · peak {peak}%": "CPU activity · last two minutes · now {now}% · peak {peak}%",
   "No server log yet. Ninaivu writes one when it is started from the Ninaivu Control Panel or restarted from this page.": "No server log yet. Ninaivu writes one when it is started from the Ninaivu Control Panel or restarted from this page.",

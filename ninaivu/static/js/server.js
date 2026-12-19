@@ -565,9 +565,6 @@ export class ServerPanel {
           : m.battery.plugged ? i18n.t('Connected to power') : i18n.t('Running on battery'),
         null, !m.battery.plugged && m.battery.percent < 25 ? 'warn' : '');
     }
-    if (m.power_watts != null) {
-      card(i18n.t('Power draw'), `${m.power_watts.toFixed(1)} W`, i18n.t('Whole computer, from the battery'));
-    }
 
     $('#sv-updated').textContent = i18n.t('Updated {time}', { time: new Date(m.at * 1000).toLocaleTimeString(i18n.locale()) });
 

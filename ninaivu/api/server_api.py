@@ -130,45 +130,6 @@ class _ProcessMeter:
 _meter = _ProcessMeter() if psutil is not None else None
 
 
-class _PowerReading:
-    """Battery discharge, read in the background.
-
-    The reading is a PowerShell WMI query that can take seconds, so a request
-    never waits on it: it gets the last value, and asks for a fresh one when
-    that is older than REFRESH.
-    """
-
-    REFRESH = 30
-
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.value = None
-        self.read_at = 0.0
-        self.reading = False
-
-    def get(self):
-        with self.lock:
-            stale = time.monotonic() - self.read_at > self.REFRESH
-            if stale and not self.reading and sys.platform == "win32":
-                self.reading = True
-                threading.Thread(target=self._read, name="ninaivu-power",
-                                 daemon=True).start()
-            return self.value
-
-    def _read(self):
-        value = None
-        try:
-            from ..desktop.control import read_power              # noqa: PLC0415
-            value = read_power()
-        except Exception:                                         # noqa: BLE001
-            value = None
-        with self.lock:
-            self.value, self.read_at, self.reading = value, time.monotonic(), False
-
-
-_power = _PowerReading()
-
-
 def _disk(path):
     if not path or psutil is None:
         return None
@@ -407,9 +368,6 @@ def server_state():
     process = capacity.reading(_meter.sample)
     library = getattr(cfg, "active_root", None)
     disks = [d for d in (_disk(library), _disk(ROOT)) if d]
-    if len(disks) == 2 and os.path.splitdrive(disks[0]["path"])[0].lower() == \
-            os.path.splitdrive(disks[1]["path"])[0].lower() and os.name == "nt":
-        disks = disks[:1]
     payload["metrics"] = {
         "at": time.time(),
         "cpu": capacity.reading(_meter.machine_cpu),
@@ -420,7 +378,6 @@ def server_state():
         "process": process,
         "battery": None if battery is None else {
             "percent": battery.percent, "plugged": battery.power_plugged},
-        "power_watts": _power.get(),
         "disks": [dict(d, role="library" if library and d["path"] == str(library)
                        else "install") for d in disks],
     }
@@ -573,16 +530,6 @@ def _spawn_relauncher(network=None, https=None):
     kwargs = dict(cwd=str(ROOT if ROOT.is_dir() else Path(python).parent), stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                   env=dict(os.environ, NINAIVU_STATE_DIR=str(_cfg().state_dir)))
     try:
-        if os.name == "nt":
-            detached = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
-            try:
-                return subprocess.Popen(
-                    command, creationflags=detached | subprocess.CREATE_BREAKAWAY_FROM_JOB,
-                    **kwargs)
-            except OSError:
-                # The job does not allow breakaway; a job that allows none also
-                # does not kill on close, as a rule, so detached alone will do.
-                return subprocess.Popen(command, creationflags=detached, **kwargs)
         return subprocess.Popen(command, start_new_session=True, **kwargs)
     finally:
         log.close()

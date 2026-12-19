@@ -1255,17 +1255,11 @@ def reveal(asset_id: int):
         return jsonify({"error": "that file is not on disk any more"}), 404
 
     try:
-        if sys.platform.startswith("win"):
-            # A string, not a list. Given a list, Python quotes the whole
-            # argument, "/select,E:\Archive\lesson 7.mp4",
-            # and Explorer does not recognise a quoted switch: it ignores it
-            # and opens Documents. It wants the quotes around the path alone.
-            subprocess.Popen(f'explorer /select,"{path}"')
-        elif sys.platform == "darwin":
+        if sys.platform == "darwin":
             subprocess.Popen(["open", "-R", str(path)])
         else:
             # No file manager verb for "select this one file" is universal
-            # across Linux desktops, so the containing folder is the honest
+            # across other desktops, so the containing folder is the honest
             # fallback.
             subprocess.Popen(["xdg-open", str(path.parent)])
     except OSError as exc:
@@ -1302,9 +1296,7 @@ def reveal_folder():
     if not inside or not path.is_dir():
         return jsonify({"error": "that folder is not on disk any more"}), 404
     try:
-        if sys.platform.startswith("win"):
-            subprocess.Popen(["explorer", str(path)])
-        elif sys.platform == "darwin":
+        if sys.platform == "darwin":
             subprocess.Popen(["open", str(path)])
         else:
             subprocess.Popen(["xdg-open", str(path)])
@@ -3346,3 +3338,7 @@ def journal_item(asset_id: int):
 
 # The TV album's console routes, on this same blueprint (console only).
 from . import tv_album_api  # noqa: E402,F401
+
+# What Siri and Shortcuts ask, through the App Intents in the app's own
+# executable (installers/macos/ninaivu_intents.swift).
+from . import intents_api  # noqa: E402,F401

@@ -53,6 +53,9 @@ admin | POST                 | /api/admin/handover | admin | writes | same origi
 admin | POST                 | /api/admin/handover/code | admin | writes | same origin | api_admin.handover_code | handover
 admin | GET                  | /api/admin/handover/sheet | admin | reads | - | api_admin.handover_sheet | handover
 admin | POST                 | /api/admin/handover/sheet | admin | writes | same origin | api_admin.handover_sheet_with_code | handover
+admin | POST                 | /api/admin/intents/ask | machine | writes | same origin | admin.intents_ask | -
+admin | POST                 | /api/admin/intents/backup | machine | writes | same origin | admin.intents_backup | -
+admin | POST                 | /api/admin/intents/day | machine | writes | same origin | admin.intents_day | -
 admin | GET                  | /api/admin/jobs | admin | reads | - | server.jobs_status | -
 admin | GET                  | /api/admin/jobs/background | admin | reads | - | server.background_jobs | -
 admin | GET                  | /api/admin/journal | admin | reads | - | admin.journal_status | -

@@ -47,7 +47,7 @@ def wait_export(admin, timeout=30):
 
 
 def test_listing_the_drives_never_fails_here():
-    found = drives._windows_drives() if sys.platform == "win32" else drives.connected()
+    found = drives.connected()
     assert isinstance(found, list)
     for d in found:
         assert d.id and d.path and d.label

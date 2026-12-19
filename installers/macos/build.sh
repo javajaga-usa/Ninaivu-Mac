@@ -9,11 +9,14 @@
 # Python (a python-build-standalone "install_only" build — a venv would not
 # do: it keeps the standard library in the Python it was made from, and links
 # that Python's framework by an absolute path, so it runs only on the build
-# machine) with Ninaivu and its wheels installed into it, and a launcher
-# (launcher.sh) that opens the Control Panel. Beside `.ninaivu-portable` the
-# launcher keeps everything in the folder (data/, logs/); dragged on its own
-# into Applications, the app keeps its files in Application Support, as an
-# installed app does. Nothing is downloaded when it runs.
+# machine) with Ninaivu and its wheels installed into it, a launcher
+# (launcher.sh) that opens the Control Panel, and — when a Swift compiler is
+# there to compile it — the App Intents (ninaivu_intents.swift) that Shortcuts
+# and Siri ask of the running app, compiled into the app's main executable.
+# Beside `.ninaivu-portable` the launcher keeps everything in the folder
+# (data/, logs/); dragged on its own into Applications, the app keeps its
+# files in Application Support, as an installed app does. Nothing is
+# downloaded when it runs.
 #
 # Signing and notarising happen when these are set (the release workflow
 # sets them from secrets); otherwise the build is unsigned and says so, and
@@ -146,6 +149,68 @@ install -m 0755 "$here/launcher.sh" "$app/Contents/MacOS/ninaivu"
 install -m 0644 "$here/original_path.py" "$app/Contents/Resources/original_path.py"
 "$py" -c "import tkinter" || { echo "the bundled Python has no Tk; the Control Panel needs it" >&2; exit 1; }
 
+# 2b. The App Intents (ninaivu_intents.swift): "Back up now", "Show this day
+#     last year" and "Ask Ninaivu" for Shortcuts and Siri, compiled into the
+#     app's main executable in place of the shell launcher, when a Swift
+#     compiler is here. The executable forwards its command line (--where,
+#     --bring, --go-back) to the launcher, kept beside it as
+#     ninaivu-launcher, so the tools that drive the launcher keep working.
+#     Without a compiler the shell script stays the executable, as it always
+#     was, and the app simply has no intents: nothing breaks either way.
+sn="$(command -v swiftc 2>/dev/null || true)"
+[ -n "$sn" ] || sn="$(xcrun --find swiftc 2>/dev/null || true)"
+[ -n "$sn" ] || sn="/Library/Developer/CommandLineTools/usr/bin/swiftc"
+if [ -x "$sn" ]; then
+    sdk=""
+    case "$sn" in
+        *CommandLineTools*)
+            tools_sdk="${sn%/usr/bin/swiftc}/SDKs/MacOSX.sdk"
+            [ -d "$tools_sdk" ] && sdk="-sdk $tools_sdk" ;;
+    esac
+    # The constant values the compiler gathers are what Apple's metadata tool
+    # reads to tell Siri and Shortcuts about the intents and their phrases;
+    # without the tool (it comes with Xcode, not the Command Line Tools) the
+    # intents still run but Siri does not know of them.
+    printf '%s' '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider","AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider"]' \
+        > "$build/intent-protocols.json"
+    # shellcheck disable=SC2086
+    if "$sn" -O -wmo -parse-as-library -target arm64-apple-macos14.0 $sdk \
+            -module-name Ninaivu \
+            -emit-const-values-path "$build/ninaivu.swiftconstvalues" \
+            -Xfrontend -const-gather-protocols-file -Xfrontend "$build/intent-protocols.json" \
+            "$here/ninaivu_intents.swift" -o "$app/Contents/MacOS/ninaivu" \
+            2>"$build/intents-compile.log"; then
+        install -m 0755 "$here/launcher.sh" "$app/Contents/MacOS/ninaivu-launcher"
+        echo "the App Intents are compiled into the app's executable"
+        meta="$(xcrun --find appintentsmetadataprocessor 2>/dev/null || true)"
+        if [ -n "$meta" ]; then
+            echo "$here/ninaivu_intents.swift" > "$build/intent-sources.txt"
+            echo "$build/ninaivu.swiftconstvalues" > "$build/intent-consts.txt"
+            toolchain="$(cd "$(dirname "$meta")/../.." && pwd)"
+            if "$meta" --output "$app/Contents/Resources" --toolchain-dir "$toolchain" \
+                    --module-name Ninaivu --sdk-root "$(xcrun --show-sdk-path)" \
+                    --xcode-version "$(xcodebuild -version 2>/dev/null | awk '/Build version/ {print $3}')" \
+                    --platform-family macOS --deployment-target 14.0 \
+                    --target-triple arm64-apple-macos14.0 \
+                    --source-file-list "$build/intent-sources.txt" \
+                    --swift-const-vals-list "$build/intent-consts.txt" \
+                    --binary-file "$app/Contents/MacOS/ninaivu" \
+                    >"$build/intents-metadata.log" 2>&1 \
+                    && [ -f "$app/Contents/Resources/Metadata.appintents/extract.actionsdata" ]; then
+                echo "Siri and Shortcuts are told of the App Intents (Metadata.appintents)"
+            else
+                echo "warning: the App Intents metadata was not made; Siri will not list them: $(tail -1 "$build/intents-metadata.log")" >&2
+            fi
+        else
+            echo "warning: no App Intents metadata tool (it comes with Xcode); Siri will not list the intents" >&2
+        fi
+    else
+        echo "warning: the App Intents did not compile; the app ships without them: $(head -1 "$build/intents-compile.log")" >&2
+    fi
+else
+    echo "warning: no Swift compiler (xcode-select --install puts one here); the app ships without its App Intents" >&2
+fi
+
 # 3. The icon and the plist.
 if ! iconutil -c icns "$here/ninaivu.iconset" -o "$app/Contents/Resources/ninaivu.icns"; then
     python3 "$root/installers/macos/pack_icon.py" "$root/installers/macos/ninaivu.iconset" "$app/Contents/Resources/ninaivu.icns"
@@ -162,7 +227,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleExecutable</key><string>ninaivu</string>
   <key>CFBundleIconFile</key><string>ninaivu</string>
-  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><false/>
   <key>NSHumanReadableCopyright</key><string>Jagadeesh Rajendran · MIT licence</string>
   <key>NSLocalNetworkUsageDescription</key><string>Ninaivu answers to phones and tablets on the home network.</string>

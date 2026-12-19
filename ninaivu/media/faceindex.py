@@ -124,7 +124,11 @@ class FaceIndexer:
         the new one never ran (audit C-02)."""
         want = faces_mod.model_id_for(face_model(self.cfg))
         have = getattr(self.engine, "model_id", None)
-        return have is None or have == want
+        if have is None or have == want:
+            return True
+        # The engine fell back to Apple's Vision because the pair the setting
+        # names cannot run here; that is current, not stale.
+        return bool(getattr(self.engine, "fell_back", False))
 
     # -- detection --------------------------------------------------------
     def detect_pass(
@@ -181,8 +185,12 @@ class FaceIndexer:
             engine = getattr(own, "engine", None)
             if engine is None:
                 # The same pair as the shared engine; the default pair asks
-                # for nothing, as it always has.
+                # for nothing, as it always has. When the shared engine is
+                # working through Apple's Vision, the spares must too: two
+                # ways of fingerprinting a face do not share an index.
                 chosen = getattr(self.engine, "model", "sface")
+                if getattr(self.engine, "_apple", False):
+                    chosen = "vision"
                 spare = {"model": chosen} if chosen != "sface" else {}
                 if getattr(self.engine, "device", None):
                     spare["device"] = self.engine.device       # where ArcFace's pair runs

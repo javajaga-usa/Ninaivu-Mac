@@ -1153,10 +1153,13 @@ def video_encoder(ffmpeg: str) -> list[str]:
                                 text=True, timeout=30, check=False).stdout
     except (OSError, subprocess.SubprocessError):
         listed = ""
-    if " libx264 " in listed:
-        return ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"]
+    # The Mac's media engine first: it encodes a film many times faster than
+    # the cores and leaves them to draw the frames, at a bitrate no living
+    # room can tell from x264's.
     if "h264_videotoolbox" in listed:
         return ["-c:v", "h264_videotoolbox", "-b:v", "10M", "-pix_fmt", "yuv420p"]
+    if " libx264 " in listed:
+        return ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p"]
     return ["-c:v", "mpeg4", "-q:v", "3", "-pix_fmt", "yuv420p"]
 
 

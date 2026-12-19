@@ -7,10 +7,8 @@ import contextlib
 import errno
 import json
 import os
-import re
 import signal
 import socket
-import subprocess
 import sys
 import threading
 import time
@@ -73,15 +71,12 @@ def port_is_free(host: str, port: int) -> bool | None:
     it, and None when this user may not bind it on *host* at all."""
     family = socket.AF_INET6 if ":" in host else socket.AF_INET
     with socket.socket(family, socket.SOCK_STREAM) as sock:
-        # Asked the way the server will bind. On Windows that is exclusive. On
-        # macOS and Linux the server sets SO_REUSEADDR, which a listener still
-        # refuses but the closed connections of a restart do not: without it
-        # here, a phone that had just been connected left 443 in TIME_WAIT,
-        # 443 read as busy, and the family app moved to 444.
-        if sys.platform == "win32":
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        else:
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Asked the way the server will bind: the server sets SO_REUSEADDR,
+        # which a listener still refuses but the closed connections of a
+        # restart do not: without it here, a phone that had just been
+        # connected left 443 in TIME_WAIT, 443 read as busy, and the family
+        # app moved to 444.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, port))
             return True
@@ -255,11 +250,14 @@ def build_parser() -> argparse.ArgumentParser:
 #: ``python -m ninaivu <command>`` for the maintenance commands, which an
 #: installed copy has no ``tools/`` folder to run them from.
 COMMANDS = ("backup", "restore", "list-backups", "reroot", "reset-password",
-            "import-lite", "offsite-restore", "space", "fit")
+            "import-lite", "offsite-restore", "space", "fit", "shortcuts")
 
 
 def run_command(argv: list[str]) -> int:
     command, rest = argv[0], argv[1:]
+    if command == "shortcuts":
+        from .cli import shortcuts                                # noqa: PLC0415
+        return shortcuts.main(rest)
     if command == "reset-password":
         from .cli import reset_password                           # noqa: PLC0415
         return reset_password.main(rest)
@@ -784,13 +782,8 @@ def _run(cfg, args) -> int:
             if others:
                 print(f"    if that one does not work, this machine is also at: "
                       f"{', '.join(others)}")
-            hint = _firewall_warning(cfg.port)
-            if hint:
-                for line in hint:
-                    print(line)
-            else:
-                print("    (if nothing loads from another device, it is almost "
-                      "always the firewall — allow Python on private networks)")
+            print("    (if nothing loads from another device, it is almost "
+                  "always the firewall — allow Python on private networks)")
         else:
             print("  on your network: listening on every interface, but this "
                   "machine has no network address yet — check it is connected.")
@@ -924,73 +917,6 @@ def _resolve_tls(cfg, args):
         print(f"error: {exc}", file=sys.stderr)
         return False
     return str(certificate), str(private_key)
-
-
-def _rule_covers(netsh_output: str, port: int) -> bool:
-    """Whether *port* is one of the ports (or inside a range) the rule lists.
-
-    Compared as whole numbers: as a piece of text, 80 was "in" a rule for
-    8080, and the warning stayed quiet for a port nothing allowed. Every
-    number in the output is looked at rather than the "LocalPort" line alone,
-    because netsh translates that label on a Windows in another language.
-    """
-    for match in re.finditer(r"(?<!\d)(\d+)(?:\s*-\s*(\d+))?(?!\d)", netsh_output):
-        low = int(match.group(1))
-        high = int(match.group(2)) if match.group(2) else low
-        if low <= port <= high:
-            return True
-    return False
-
-
-def _firewall_warning(port: int) -> list[str]:
-    """On Windows, say so *before* a phone spends 30 seconds timing out.
-
-    Windows Firewall drops blocked connections rather than refusing them, so a
-    phone gets no error — it waits, and then reports a timeout that looks like
-    Ninaivu is broken. Checking for the rule at startup turns that into one line
-    of text and a file to double-click. Returns [] when there is nothing to say
-    or when the check cannot run.
-
-    ``port`` is the family app's *actual* serving port — not assumed to be any
-    particular default. The fix is printed as the two commands themselves, to
-    run in an administrator terminal: the batch file the banner used to name
-    was never shipped.
-    """
-    if sys.platform != "win32":
-        return []
-    missing: list[str] = []
-    try:
-        result = subprocess.run(
-            ["netsh", "advfirewall", "firewall", "show", "rule", "name=Ninaivu"],
-            capture_output=True, text=True, timeout=6, check=False)
-        if not _rule_covers(result.stdout or "", port):
-            missing.append(f"port {port} (TCP)")
-    except (OSError, subprocess.SubprocessError):
-        pass
-
-    try:
-        mdns_result = subprocess.run(
-            ["netsh", "advfirewall", "firewall", "show", "rule", "name=Ninaivu mDNS"],
-            capture_output=True, text=True, timeout=6, check=False)
-        mdns_stdout = mdns_result.stdout or ""
-        if "5353" not in mdns_stdout:
-            missing.append("mDNS discovery port 5353 (UDP)")
-    except (OSError, subprocess.SubprocessError):
-        pass
-
-    if not missing:
-        return []
-
-    detail = " and ".join(missing)
-    return [
-        f"    ! Windows Firewall has no rule covering {detail}, so other",
-        "      devices will time out or cannot resolve ninaivu.local.",
-        "      Run these once in a terminal opened as administrator:",
-        f'        netsh advfirewall firewall add rule name="Ninaivu" dir=in action=allow '
-        f'protocol=TCP localport={port} profile=private',
-        '        netsh advfirewall firewall add rule name="Ninaivu mDNS" dir=in action=allow '
-        'protocol=UDP localport=5353 profile=private',
-    ]
 
 
 def waitress_server(application, host, port, cfg):

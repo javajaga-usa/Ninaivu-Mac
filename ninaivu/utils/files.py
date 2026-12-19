@@ -253,8 +253,7 @@ def sync_file(path: Path | str) -> None:
     plain ``fsync`` there does not. Raises OSError if the sync fails: the
     caller is about to say the file is safe, and must not.
     """
-    flags = (os.O_RDWR | getattr(os, "O_BINARY", 0)) if os.name == "nt" else os.O_RDONLY
-    fd = os.open(path, flags)
+    fd = os.open(path, os.O_RDONLY)
     try:
         if sys.platform == "darwin":
             import fcntl                                     # noqa: PLC0415
@@ -280,8 +279,7 @@ def sync_folder(folder: Path | str, *, strict: bool = False) -> None:
 
     Syncing a file makes its bytes durable, not its name: after ``os.replace``
     the new name lives in the folder, and until the folder is synced a power
-    cut can bring back the old one. Not on Windows, where a folder cannot be
-    opened this way and NTFS journals the rename itself.
+    cut can bring back the old one.
 
     Never raises by default: this makes a good outcome likelier, and its
     failure is not a failed copy. With *strict*, for a caller about to tell
@@ -289,8 +287,6 @@ def sync_folder(folder: Path | str, *, strict: bool = False) -> None:
     error) raises OSError; a drive that cannot sync a folder at all still
     passes (audit R5, 26 Nov).
     """
-    if os.name == "nt":
-        return
     try:
         fd = os.open(folder, os.O_RDONLY)
     except OSError:
@@ -359,17 +355,6 @@ def _rename_no_replace(src: str, dst: str) -> bool:
     (the caller then falls back). Raises FileExistsError when *dst* is taken,
     and any other OSError as it comes.
     """
-    if os.name == "nt":
-        # Windows' rename never replaces: an existing name is an error.
-        try:
-            os.rename(src, dst)
-        except FileExistsError:
-            raise
-        except OSError as error:
-            if error.errno in _UNSUPPORTED:
-                return False
-            raise
-        return True
     libc = _libc()
     if libc is None:
         return False

@@ -214,8 +214,6 @@ def _inside(path: Path, folder: Path) -> bool:
         child, parent = path.expanduser().resolve(), folder.expanduser().resolve()
     except (OSError, RuntimeError):
         return False
-    if os.name == "nt":
-        child, parent = Path(str(child).casefold()), Path(str(parent).casefold())
     return child == parent or parent in child.parents
 
 
@@ -520,12 +518,8 @@ def _snapshot(state_dir: Path | str, out_dir: Path | str,
         log.error("backup abandoned: the library index is missing")
         return None
 
-    # Owner-only where the disk keeps modes, and on Windows outside the state
-    # folder made private the same way the state folder is.
+    # Owner-only where the disk keeps modes.
     out_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    if not _inside(out_dir, state_dir):
-        from ..server.config import private_on_windows      # noqa: PLC0415
-        private_on_windows(out_dir)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     archive = out_dir / f"{EXPORT_PREFIX if full else PREFIX}{stamp}_{uuid.uuid4().hex}.tar.gz"
 

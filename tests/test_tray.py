@@ -122,18 +122,6 @@ def test_a_custom_certificate_is_not_replaced(tray):
     assert "custom certificate" in notes[0]
 
 
-def test_saying_no_to_trusting_leaves_things_as_they_were(tray, monkeypatch):
-    from ninaivu.utils import tls
-    t, notes, _ = tray
-    tls.ensure_certificate(t.controller.cfg.state_dir)
-    t.ask = lambda title, q: False
-    monkeypatch.setattr(tray_mod.sys, "platform", "win32")
-    touched = []
-    monkeypatch.setattr("ninaivu.utils.tls.trust_ca_on_windows", lambda path: touched.append(path) or (True, "x"))
-    t.trust_certificate()
-    assert notes == ["Left as it was."] and touched == []
-
-
 def test_start_at_sign_in_is_a_checked_item_where_it_exists(tmp_path, monkeypatch):
     monkeypatch.setattr("ninaivu.desktop.autostart.supported", lambda platform=None: True)
     monkeypatch.setattr("ninaivu.desktop.autostart.enabled", lambda home=None, platform=None: True)

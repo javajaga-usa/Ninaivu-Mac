@@ -30,7 +30,6 @@ from ..words import said
 ONNX_PROVIDERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("CoreMLExecutionProvider", ("darwin",),
      said("the Neural Engine and graphics processor (Core ML)")),
-    ("DmlExecutionProvider", ("win32",), said("the graphics card (DirectML)")),
     ("CUDAExecutionProvider", ("win32", "linux"), said("the graphics card (CUDA)")),
     ("CPUExecutionProvider", ("darwin", "win32", "linux"), said("the processor")),
 )

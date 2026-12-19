@@ -47,7 +47,6 @@ import email.utils
 import hmac
 import ipaddress
 import logging
-import os
 import platform
 import re
 import secrets
@@ -1360,9 +1359,7 @@ def thumbs_dir(state_dir: Path | str) -> Path:
 
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
-    # On Windows SO_REUSEADDR lets a second program take a port that is in
-    # use; elsewhere it only allows a quick restart.
-    allow_reuse_address = os.name != "nt"
+    allow_reuse_address = True
     album: TvAlbum
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

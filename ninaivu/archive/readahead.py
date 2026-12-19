@@ -16,7 +16,6 @@ turning read-ahead off changes nothing but the time taken.
 from __future__ import annotations
 
 import os
-import sys
 import threading
 
 #: Worker threads for a counting walk. Eight is where the measured gain on a
@@ -27,7 +26,6 @@ DEFAULT_THREADS = 8
 #: whole drive, and bounds the directory entries held in memory.
 DEFAULT_BUDGET = 512
 
-_REPARSE_POINT = 0x400        # FILE_ATTRIBUTE_REPARSE_POINT
 _MISSING = object()
 _QUEUED = 'queued'
 _RUNNING = 'running'
@@ -56,9 +54,6 @@ def _is_junction(entry):
     check = getattr(entry, 'is_junction', None)           # Python 3.12+
     if check is not None:
         return check()
-    if sys.platform == 'win32':
-        attributes = getattr(entry.stat(follow_symlinks=False), 'st_file_attributes', 0)
-        return bool(attributes & _REPARSE_POINT)
     return False
 
 

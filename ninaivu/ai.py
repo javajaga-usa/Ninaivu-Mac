@@ -14,6 +14,12 @@ Tiers, chosen automatically:
     Used in place of ``clip`` when the engine is switched on (``ai_runtime``)
     and its search model has been downloaded.
 
+``apple``
+    Vision labels the photographs and Natural Language reads the question
+    (:class:`AppleSearchEngine`). Nothing is downloaded and no package is
+    needed, so it is what ``clip`` resolves to on a Mac whose Python cannot
+    run the model packages; saying ``apple`` outright asks for it anywhere.
+
 ``light``
     No torch: colour/composition heuristics only. Search stays keyword based
     over filenames, folders and heuristic tags.
@@ -728,6 +734,175 @@ class OnnxEngine(Engine):
         return rows
 
 
+# ---------------------------------------------------------------------------
+# The same search without any model at all: Apple's own frameworks
+# ---------------------------------------------------------------------------
+
+class AppleSearchEngine(Engine):
+    """Vision labels the photographs; Natural Language reads the question.
+
+    SigLIP 2 needs about 2 GB of packages (or ONNX Runtime and its model
+    download); this needs none of them. Each photograph goes to Vision, which
+    labels it on the Neural Engine; every label becomes a sentence vector from
+    Natural Language's own English model, and the photograph's vector is the
+    score-weighted mean of them. A search's vector is the sentence vector of
+    the words typed. Both live in the same space, so the cosine between them
+    is the search — "beach photos with Amma last summer" finds the beach,
+    because "a photo of beach" and the question share a space.
+
+    The tags are Vision's own labels, which are plainer words than a CLIP
+    tagger's (``people``, ``adult``, ``military_uniform``) but always there:
+    they need no download, and they run on the Neural Engine whatever Python
+    this install runs on.
+    """
+
+    name = "apple"
+    #: The id its vectors are stored under, and the key the index remembers
+    #: its model by. Changing it re-indexes the library, as any model change
+    #: does (Scanner._retag_if_the_model_changed).
+    model_id = "vision/nl-v1"
+    semantic = True
+    #: Cosines are measured, not guessed: a question that means the photograph
+    #: sits around 0.45 and above on this space; one that does not, around
+    #: 0.3 and below (the templates themselves share a little). Provisional,
+    #: like the face thresholds: the search shows its best rows whatever the
+    #: floor, and the floor only decides what counts as a match at all.
+    search_floor = 0.35
+    #: Vision's own confidence, a different scale from any model's cosines:
+    #: a label it is sure of sits above 0.8, a guess below 0.25.
+    tag_threshold: float | None = 0.15
+    nsfw_threshold: float | None = None
+    sigmoid_scores = False
+    #: The tags kept per photograph, as the other engines keep them.
+    MAX_TAGS = 8
+
+    def __init__(self) -> None:
+        from .runtime import apple                                 # noqa: PLC0415
+        self._apple = apple
+
+    # -- the photograph's vector -------------------------------------------
+    def _vectors(self, labelsets: list) -> list:
+        """One unit vector per label set, in Natural Language's space: the
+        score-weighted mean of each label's sentence vector. A set with no
+        labels, or no answer at all, gets None."""
+        if np is None:
+            return [None] * len(labelsets)
+        texts: list[str] = []
+        starts: list[int] = []
+        lengths: list[int] = []
+        weights: list[list[float]] = []
+        for labels in labelsets:
+            kept = labels or []
+            starts.append(len(texts))
+            lengths.append(len(kept))
+            weights.append([score for _, score in kept])
+            texts.extend(f"a photo of {label.replace('_', ' ')}" for label, _ in kept)
+        if not texts:
+            return [None] * len(labelsets)
+        rows = self._apple.embed(texts)
+        if rows is None:
+            return [None] * len(labelsets)
+        matrix = np.asarray(rows, dtype="float32")
+        norms = np.linalg.norm(matrix, axis=-1, keepdims=True)
+        matrix = matrix / np.maximum(norms, 1e-12)
+        out: list = []
+        for start, length, weight in zip(starts, lengths, weights):
+            if not length:
+                out.append(None)
+                continue
+            block = matrix[start:start + length]
+            w = np.asarray(weight, dtype="float32")[:, None]
+            mean = (block * w).sum(axis=0)
+            norm = float(np.linalg.norm(mean))
+            out.append(mean / norm if norm > 1e-12 else None)
+        return out
+
+    @staticmethod
+    def _kept(labels: Any, floor: float) -> list:
+        """The labels Vision gave that it is sure enough of, as the helper's
+        own floor would have them: the engine keeps its word whatever the
+        helper answered."""
+        if not labels:
+            return []
+        return [(label, score) for label, score in labels if score >= floor]
+
+    @staticmethod
+    def _heuristic(path: Any) -> list[str]:
+        """The composition and colour tags, for a photograph Vision would not
+        label (the helper went mid-batch): the light engine's own tags."""
+        try:
+            with Image.open(path) as img:
+                return heuristic_tags(img)
+        except Exception:  # noqa: BLE001 - unreadable: no tags at all
+            return []
+
+    def analyse(self, paths: Sequence[Path], **_: Any) -> list[dict[str, Any]]:
+        floor = self.tag_threshold if self.tag_threshold is not None else 0.15
+        labelsets = [self._kept(self._apple.see(path, limit=self.MAX_TAGS, floor=floor),
+                                floor) for path in paths]
+        vectors = self._vectors(labelsets)
+        results: list[dict[str, Any]] = []
+        for path, labels, vector in zip(paths, labelsets, vectors):
+            tags = [label.replace("_", " ") for label, _ in (labels or [])]
+            if not tags:
+                tags = self._heuristic(path)
+            results.append({"tags": tags,
+                            "caption": ", ".join(tags[:3]) if tags else None,
+                            "nsfw_score": None,
+                            "embedding": (vector.astype(np.float32).tobytes()
+                                          if vector is not None else None)})
+        return results
+
+    # -- the question's vector --------------------------------------------
+    def embed_texts(self, texts: Sequence[str]) -> Any:
+        """Unit vectors for several phrases at once, one row each."""
+        rows = self._apple.embed([str(text) for text in texts])
+        if rows is None:
+            raise RuntimeError("this Mac gave no sentence vectors for the search")
+        if np is None:
+            return rows
+        matrix = np.asarray(rows, dtype="float32")
+        if not matrix.size:
+            return matrix
+        norms = np.linalg.norm(matrix, axis=-1, keepdims=True)
+        return matrix / np.maximum(norms, 1e-12)
+
+    def encode_text(self, query: str):
+        try:
+            rows = self.embed_texts([query])
+        except Exception:  # noqa: BLE001 - the search answers by tags meanwhile
+            return None
+        return rows[0] if len(rows) else None
+
+    def embed_images(self, images: Sequence[Any]) -> Any:
+        """Unit vectors for already-open PIL images, one row each: each is
+        labelled as a photograph is, and averaged the same way. An image
+        Vision would not label is a row of zeroes, which matches nothing."""
+        import io                                             # noqa: PLC0415
+        pngs: list[bytes] = []
+        for image in images:
+            buffer = io.BytesIO()
+            (image if image.mode == "RGB" else image.convert("RGB")).save(buffer, "PNG")
+            pngs.append(buffer.getvalue())
+        floor = self.tag_threshold if self.tag_threshold is not None else 0.15
+        vectors = self._vectors([self._kept(self._apple.see(png=png, floor=floor), floor)
+                                 for png in pngs])
+        if np is None:
+            return vectors
+        rows = np.zeros((len(vectors), 512), dtype="float32")
+        for index, vector in enumerate(vectors):
+            if vector is not None:
+                rows[index] = vector
+        return rows
+
+
+def apple_search_ready() -> bool:
+    """Whether search can run on Apple's own frameworks: Vision to label the
+    photographs, Natural Language's sentence vectors to read the question."""
+    from .runtime import apple                                   # noqa: PLC0415
+    return apple.can("see") and apple.can("embed")
+
+
 def explicit_line(cfg: Any, engine: Any) -> float:
     """Where the explicit check flags, on *engine*'s scale.
 
@@ -788,6 +963,14 @@ def build_engine(cfg: Any, force: bool = False) -> Engine:
             # used whenever it is on and ready, PyTorch installed or not.
             _engine = OnnxEngine(cfg)
             log.info("image model ready: %s in the on-device AI engine", _engine.model_id)
+            return _engine
+
+        if choice in ("clip", "apple") and apple_search_ready():
+            # Apple's own frameworks: Vision labels, Natural Language reads the
+            # question. Nothing to download, nothing that Python 3.15 cannot
+            # run, and the Neural Engine does the looking.
+            _engine = AppleSearchEngine()
+            log.info("image model ready: %s on Apple's own frameworks", _engine.model_id)
             return _engine
 
         if choice == "clip":

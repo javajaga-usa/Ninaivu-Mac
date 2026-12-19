@@ -348,25 +348,3 @@ def test_a_day_with_nothing_to_send_is_not_looked_at_again(monkeypatch):
     assert not keeper.due(later)
     assert built == [1]
 
-
-# -- SRV-17: a rule for 8080 does not cover 80 ----------------------------------
-
-def test_the_firewall_check_compares_whole_port_numbers(monkeypatch):
-    from ninaivu import __main__ as entry
-
-    assert not entry._rule_covers("Rule Name: Ninaivu\nLocalPort: 8080,3000", 80)
-    assert entry._rule_covers("Rule Name: Ninaivu\nLocalPort: 8080,80", 80)
-    assert entry._rule_covers("Nom de la règle : Ninaivu\nPort local : 5000-5010", 5005)
-
-    class Result:
-        def __init__(self, stdout):
-            self.stdout = stdout
-
-    def run(args, *_, **__):
-        if "name=Ninaivu mDNS" in args:
-            return Result("LocalPort: 5353")
-        return Result("Rule Name: Ninaivu\nLocalPort: 8080")
-
-    monkeypatch.setattr(entry.sys, "platform", "win32")
-    monkeypatch.setattr(entry.subprocess, "run", run)
-    assert entry._firewall_warning(80) != []

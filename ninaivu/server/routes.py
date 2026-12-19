@@ -145,6 +145,11 @@ OPEN: dict[str, tuple[str, str]] = {
     "api.webdav": ("phone", "a phone key on every request"),
     # A program on this computer.
     "admin.shutdown": ("machine", "the run file's token; 404 without it"),
+    # What Shortcuts and Siri ask, through the App Intents in the app's own
+    # executable (installers/macos/ninaivu_intents.swift).
+    "admin.intents_backup": ("machine", "the run file's token; 404 without it"),
+    "admin.intents_day": ("machine", "the run file's token; 404 without it"),
+    "admin.intents_ask": ("machine", "the run file's token; 404 without it"),
 }
 
 #: Blueprints whose every route is guarded by the blueprint itself.
