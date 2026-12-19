@@ -116,7 +116,7 @@ def destinations(cfg: Any, services: Any, conn: sqlite3.Connection) -> list[dict
             sent = float(row[0] or 0)
         except sqlite3.Error:
             sent = 0.0
-        found.append({"kind": "drive", "title": said("Mugil: Google Drive"),
+        found.append({"kind": "drive", "title": said("Cloud backup: Google Drive"),
                       "where": " · ".join(p for p in (account, drive_folder) if p),
                       "last_ok": sent})
     return found
@@ -183,10 +183,10 @@ RESTORE_STEPS = (
     said("If the computer still works, switch it on, open the console (the Ninaivu Control Panel, or the address on this sheet), sign in as administrator and look at the Backup & health pages."),
     said("If the computer is gone, install Ninaivu on another one. Copy the library folders back from the second copy or the off-site copy, and copy Ninaivu's own folder, or bring back the newest copy of the index with: ninaivu restore <bundle.tar.gz>"),
     said("If the library is now at a different place, point the index at it on the console's Move to another computer page (or with ninaivu reroot) rather than letting it index everything again."),
-    said("The encrypted copies (the off-site copy and Mugil on Google Drive) need the backup key: bring it back on the Mugil page from the recovery file, or from the passphrase. Without one of them nobody can read those copies, Ninaivu included."),
+    said("The encrypted copies (the off-site copy and Cloud backup on Google Drive) need the backup key: bring it back on the Cloud backup page from the recovery file, or from the passphrase. Without one of them nobody can read those copies, Ninaivu included."),
     said("A family photo archive on a drive needs nothing at all: open Open me.html on the drive in any web browser. The photographs are in its photos folder, under their own names."),
     said("The off-site copy can be read without Ninaivu running: ninaivu offsite-restore --recovery <recovery file> <copy> <output folder>"),
-    said("Then connect Google again on the Mugil page, and check that every backup runs."),
+    said("Then connect Google again on the Cloud backup page, and check that every backup runs."),
 )
 
 

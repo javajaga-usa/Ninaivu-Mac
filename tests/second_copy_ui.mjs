@@ -1,5 +1,5 @@
 /**
- * Mugil → Second copy on another disk, on the console.
+ * Cloud backup → Second copy on another disk, on the console.
  *
  *   · the block is there, off, with a folder to choose
  *   · Will it fit? says what the disk there could keep

@@ -11,7 +11,7 @@ under *More*.
 
 - [Technical administrator guide](admin-guide.md) — English only: the source code, Docker, running from a checkout, the command line, environment variables and where to report a problem. The household guides point to the installers and leave all of this here (`python tools/build_guide_pdf.py --lang admin` makes `Ninaivu-admin-guide.pdf`).
 - [Operations and production](operations/production.md) — Docker, systemd, reverse proxies, large libraries, backups.
-- [Backup and recovery](backup-recovery.md) — Mugil: what is backed up, how to restore.
+- [Backup and recovery](backup-recovery.md) — Cloud backup: what is backed up, how to restore.
 - [Encryption and the recovery file](encryption-files.md)
 - [Moving to another machine](moving-to-another-machine.md)
 - [The tray, the Control Panel and HTTPS](desktop-control.md)

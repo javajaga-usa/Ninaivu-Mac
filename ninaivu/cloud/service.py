@@ -212,7 +212,7 @@ class CloudService:
             except Exception:                                # noqa: BLE001
                 encrypted_before = 1
             if not keyring.path(self.cfg.state_dir).exists() and not encrypted_before:
-                raise RuntimeError("make the encryption key on the Mugil page first; nothing is "
+                raise RuntimeError("make the encryption key on the Cloud backup page first; nothing is "
                                    "uploaded until there is one, so nothing goes up unencrypted")
             raise RuntimeError("encryption is on but the encryption key is missing or damaged; "
                                "nothing is uploaded until it is restored")
@@ -421,7 +421,7 @@ class CloudService:
         self._tell_somebody(
             "cloud_approval", "Large files are waiting for your approval",
             "Files over the size that needs approval are held back from the cloud "
-            "backup until an administrator approves them on the Mugil page.")
+            "backup until an administrator approves them on the Cloud backup page.")
 
     def apply_rules(self) -> dict[str, int]:
         """Set aside what the rules now hold, and release what they no longer do."""

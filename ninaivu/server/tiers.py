@@ -43,7 +43,7 @@ GIVES: dict[str, list[str]] = {
         said("sideways photographs found and put right"),
         said("places named from the photograph's location"),
         said("search by words in names, dates, places and people"),
-        said("Mugil, the copy of the library in Google Drive"),
+        said("Cloud backup, the copy of the library in Google Drive"),
     ],
     "full": [
         said("everything Basic has"),

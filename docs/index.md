@@ -16,7 +16,7 @@ It has three parts, each with a name:
 | | |
 | --- | --- |
 | **Ninaivu** | The library: gallery, faces, search, places, albums, sharing, and the three roles |
-| **Mugil** (முகில், *cloud*) | Backup: an encrypted copy of the library on Google Drive, and the household's phones sending their photographs to the house |
+| **Cloud backup** (முகில், *cloud*) | Backup: an encrypted copy of the library on Google Drive, and the household's phones sending their photographs to the house |
 | **Sudar** (சுடர், *glow*) | The photo studio: light, colour, straightening, crops and suggestions, in the browser, never changing the original |
 
 ## Ninaivu Lite
@@ -29,7 +29,7 @@ English, and reads your photo folders without changing the originals.
 | Choose Ninaivu Lite for | Choose Ninaivu for |
 | --- | --- |
 | Timeline, folders, favourites, albums and search by name, folder, date or camera | Face recognition, search by description and places on a map |
-| Admin, Family and Guest roles, visibility controls and password-protected share links | The full library with Mugil cloud backup and phone backup |
+| Admin, Family and Guest roles, visibility controls and password-protected share links | The full library with Cloud backup and phone backup |
 | Importing old drives into a hash-checked archive and editing with Sudar in the browser | Model-backed AI tools and the full Sudar studio |
 | A lighter engine built on Flask, Pillow and waitress | A computer with capacity for the larger engine and optional models |
 

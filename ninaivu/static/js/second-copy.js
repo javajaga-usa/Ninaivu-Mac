@@ -1,5 +1,5 @@
 /**
- * Mugil → Second copy on another disk (storage/mirror.py).
+ * Cloud backup → Second copy on another disk (storage/mirror.py).
  *
  * The folder, whether the copy is kept and how often, and the copy itself:
  * Copy now, Check the copy, Stop, and what it has done. Before a folder is

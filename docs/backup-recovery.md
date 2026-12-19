@@ -30,7 +30,7 @@ authority's private key and every name in the index, so:
   - A restore onto the **same computer** keeps the keys, certificates,
     password and webhook it has.
   - A restore onto a **new computer** asks for them again: bring the cloud
-    key back from the recovery file (or the passphrase) on the Mugil page,
+    key back from the recovery file (or the passphrase) on the Cloud backup page,
     connect Google again, paste the Gemini key, and type the mail password
     and webhook on the Settings page. Ninaivu makes a new certificate
     authority, so each phone and computer is told to trust Ninaivu once more.
@@ -63,7 +63,7 @@ restored the same way keeps the ones the computer has. See
 Every bundle carries the thumbnail keys (`thumb-keys.json`), which the
 thumbnails are named by.
 
-The copy of the index Mugil sends to Google Drive is only sent with cloud
+The copy of the index Cloud backup sends to Google Drive is only sent with cloud
 encryption on, and never carries passwords, tokens, the sign-in record, share
 links or the sign-in counters.
 

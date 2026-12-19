@@ -22,7 +22,7 @@ It has three parts, and each has a name:
 | Name | What it is |
 | --- | --- |
 | **Ninaivu** | The library: the gallery, faces, search, places, albums, sharing, and the three roles |
-| **Mugil** (முகில், *cloud*) | Backup: an encrypted copy of the library on Google Drive, and your phone's photographs sent to the house |
+| **Cloud backup** (முகில், *cloud*) | Backup: an encrypted copy of the library on Google Drive, and your phone's photographs sent to the house |
 | **Sudar** (சுடர், *glow*) | The photo studio: adjustments, straightening, crops and suggestions, done in the browser without changing the original |
 
 > **Status: 6.0.0.** Ninaivu-Spectrum is the private edition of a server that has run one household's library for a year, built for one Apple-silicon Mac Studio. It has about 8,000 tests, and the launcher installs anything missing — Tk for Homebrew's Python, the tray's pystray — as part of its own setup; see [ROADMAP.md](docs/ROADMAP.md) for what comes next.
@@ -76,11 +76,11 @@ Python 3.15 or newer. Everything AI-related is optional: the gallery, roles, alb
 
 - **Library** — photographs, videos and RAW files from any number of folders, watched for changes, laid out by date and by folder. Duplicates found by content.
 - **Import** — sweep old drives, cards and backup folders into one archive laid out as `YYYY/MM/DD`, hash-verified on the way in and checked for bit rot afterwards. Sources are only ever read. Import Google Photos Takeout, iCloud and WhatsApp exports, preserving the metadata available in each export and skipping files already in the library.
-- **People** — faces found and grouped; name one and the rest follow. Faces are found and matched on this computer; the names go nowhere except inside Mugil's encrypted copy of the index.
+- **People** — faces found and grouped; name one and the rest follow. Faces are found and matched on this computer; the names go nowhere except inside Cloud backup's encrypted copy of the index.
 - **Search** — by description ("the beach at sunset"), by text in the picture, by place, by date, by person, by camera.
 - **Places** — every located photograph on a map, grouped; trips by year; "photos taken nearby".
 - **Albums and sharing** — ordinary albums and smart albums that fill from saved searches; a link for one photograph or an album, with an optional password and expiry, scoped to what its maker may see.
-- **Mugil** — encrypted backup to Google Drive, test-restored automatically; phone backup over the home network; state backups with verified bundles.
+- **Cloud backup** — encrypted backup to Google Drive, test-restored automatically; phone backup over the home network; state backups with verified bundles.
 - **More copies and recovery** — a scheduled, verified second copy on another disk or NAS; an encrypted off-site copy to an S3-compatible bucket or folder; repair of damaged files from a verified backup.
 - **Sudar** — exposure, colour, sharpness, noise, straightening and crops in the browser; "make it warmer" in plain words; the original is never changed.
 - **Health** — disk health, bit-rot scrubbing, and notifications by email or webhook when something needs a person.

@@ -1,5 +1,5 @@
 /**
- * Mugil → Copy out of the house (cloud/offsite.py).
+ * Cloud backup → Copy out of the house (cloud/offsite.py).
  *
  * Where the encrypted off-site copy goes (Backblaze B2 or another S3
  * service, or a folder), whether it is kept and how often, Test, Send now

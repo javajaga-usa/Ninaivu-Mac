@@ -9,9 +9,8 @@ fit together.
 
 **A note on the name.** Older Ninaivu code had a feature also called
 "Mugil": a second computer (a "Secondary") that kept the originals for the
-main one. Spectrum no longer has that feature. Separately, Spectrum's console
-still titles its cloud backup page "Mugil — cloud backup" (the Google Drive
-copy). Neither is the new project. "Mugil" below always means the new
+main one. Spectrum no longer has that feature, and the console page that was
+called "Mugil" (the Google Drive copy) is now called "Cloud backup". "Mugil" below always means the new
 private-cloud project.
 
 ## 1. What Spectrum is

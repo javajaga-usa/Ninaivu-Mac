@@ -73,7 +73,7 @@ KNOBS: dict[str, dict[str, Any]] = {
         "min": 0, "max": 5, "unit": "", "applies": NOW},
     "cloud_parallel": {
         "label": said("Backup uploads at once"),
-        "help": said("Files Mugil sends to the cloud at the same time."),
+        "help": said("Files Cloud backup sends to the cloud at the same time."),
         "min": 1, "max": 6, "unit": "", "applies": NOW},
     "db_cache_mb": {
         "label": said("Index cache"),

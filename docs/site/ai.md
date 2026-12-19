@@ -19,7 +19,7 @@ it starts (**System → Performance** says which, and why):
 | Places named from the location | yes | yes |
 | Text read from photographs (with the text reader) | yes, slowly | yes |
 | Search by words in names, dates, places and people | yes | yes |
-| Mugil, the encrypted copy | yes | yes |
+| Cloud backup, the encrypted copy | yes | yes |
 | Tags, "the beach at sunset" search and descriptions from the image model | — | yes |
 | Finding visually similar photographs (`S` in the viewer) | — | yes |
 | Videos described from several moments | — | yes |

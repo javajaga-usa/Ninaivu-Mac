@@ -172,7 +172,7 @@ def settings_all_change():
             keeper.start() if cfg.digest_enabled else keeper.stop(timeout=1.0)
         if set(changed) & {"cloud_kinds", "cloud_max_mb", "cloud_approval_mb",
                            "cloud_skip_folders", "cloud_skip_words"}:
-            # As Mugil's page does: set aside what the rules now hold, and
+            # As Cloud backup's page does: set aside what the rules now hold, and
             # release what they no longer do, now rather than file by file.
             current_app.config["MV_SERVICES"].cloud.apply_rules()
         if "backup_every_hours" in changed and (

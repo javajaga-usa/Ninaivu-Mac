@@ -101,7 +101,7 @@ the internet without a person pressing something at that moment:
 
 | What | When | How to stop it |
 | --- | --- | --- |
-| Mugil: the photographs and the daily copy of the index, encrypted, to the Google account you connected | While Mugil is on | **Mugil** |
+| Cloud backup: the photographs and the daily copy of the index, encrypted, to the Google account you connected | While Cloud backup is on | **Cloud backup** |
 | Tailscale's HTTPS certificate for this computer, through Tailscale | With HTTPS on and Tailscale installed, every few weeks. The name `<computer>.<tailnet>.ts.net` then appears in public certificate logs, as every Let's Encrypt name does. | **Advanced settings** → `tailnet_https` |
 | The image model's weights, from Hugging Face | Once, at the first start after search by description was added; nothing after that | Do not add search by description |
 | A model download that stopped half-way | At the next start, until it finishes | **AI models** |

@@ -51,7 +51,7 @@ see. Guests cannot share.
 **People & access → Faces** shows the people the face matcher found, grouped.
 Name one face and the rest of its group follow. Faces are found and matched
 on this computer. The names are part of the index, so they travel only where
-the index does: into Mugil's daily copy, encrypted with your key.
+the index does: into Cloud backup's daily copy, encrypted with your key.
 
 ## Uploads
 

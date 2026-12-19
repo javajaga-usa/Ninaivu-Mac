@@ -13,7 +13,7 @@ The groups:
 
 * **Library** — what is indexed and how.
 * **People** — who may see what, and how the household signs in.
-* **Backup** — Mugil, restore tests, copies of the index.
+* **Backup** — Cloud backup, restore tests, copies of the index.
 * **Remote access** — how Ninaivu is reached from outside, and how it tells
   the household about things.
 * **AI** — every model and every pass.
@@ -159,14 +159,14 @@ MANAGED: dict[str, str] = {
     "https": said("System → Server"),
     "extensions": said("System → Home & extensions → Extensions"),
     "first_day_done": said("the first-day walk-through"),
-    "cloud_encrypt": said("Mugil (after making the encryption key)"),
+    "cloud_encrypt": said("Cloud backup (after making the encryption key)"),
     # Renaming the Drive folder also forgets the old folder's id (CloudService.
     # set_folder); saved here, the uploads went on into the old one.
-    "cloud_folder_name": said("Mugil"),
+    "cloud_folder_name": said("Cloud backup"),
     # Checked against the library and the state folder when it is chosen
     # (cloud_api.mirror_settings); typed in here, a folder inside the library
     # would be copied into itself.
-    "mirror_dir": said("Mugil"),
+    "mirror_dir": said("Cloud backup"),
     # Each knob is checked against its bounds when the plan is made
     # (server/tuning.py). Edited in config.json only: the plan is otherwise
     # the machine's own, every start.
@@ -212,10 +212,10 @@ RANGES: dict[str, tuple[float | None, float | None]] = {
     "occasion_min_items": (1, 1000), "restore_test_files": (0, 1000),
     "backup_drill_days": (0, 90),
     "backup_policy_copies": (1, 4),
-    # The bound Mugil's own page keeps (cloud_api.py); unbounded here, 500
+    # The bound Cloud backup's own page keeps (cloud_api.py); unbounded here, 500
     # meant 500 upload threads.
     "cloud_parallel": (1, 6),
-    # The bounds Mugil's own page keeps for the backup rules (cloud_api.py).
+    # The bounds Cloud backup's own page keeps for the backup rules (cloud_api.py).
     "cloud_max_mb": (0, 1024 * 1024), "cloud_approval_mb": (0, 1024 * 1024),
     # And those the second copy, the off-site copy and the storage check keep.
     "mirror_every_hours": (0, 24 * 90), "mirror_verify_days": (0, 365),

@@ -495,7 +495,7 @@ class Config:
     #: above still apply.
     cloud_full_speed: bool = False
     #: Encrypt files before they go to Drive, with the key in
-    #: cloud-encryption.json (made once on the Mugil page). On by default, and
+    #: cloud-encryption.json (made once on the Cloud backup page). On by default, and
     #: nothing is uploaded until the key exists: the promise is that a
     #: photograph leaves the house encrypted, and a default of off meant the
     #: first backups — and the copy of the index, with everybody's names —
@@ -516,7 +516,7 @@ class Config:
     #: Nothing larger than this many megabytes goes up. 0 is no limit.
     cloud_max_mb: int = 0
     #: Files larger than this (megabytes) are not uploaded to the cloud until
-    #: an administrator approves each one on the Mugil page — cloud storage
+    #: an administrator approves each one on the Cloud backup page — cloud storage
     #: is paid for by the gigabyte (ninaivu/cloud/approvals.py). 0: none need it.
     cloud_approval_mb: int = 1024
     #: Folders of the library — paths inside a library folder — that are not

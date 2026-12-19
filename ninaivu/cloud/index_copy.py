@@ -374,7 +374,7 @@ class IndexCopy:
             # Never sent unencrypted (see _send). Said here rather than tried
             # and refused every half hour, and shown where the copy's state is.
             self.error = ("the copy of the index is only sent encrypted; switch on "
-                          "encryption on the Mugil page")
+                          "encryption on the Cloud backup page")
             return False
         if self._hold is not None and self._hold():
             return False
@@ -439,7 +439,7 @@ class IndexCopy:
             # map of the whole house handed over with them.
             raise RuntimeError(
                 "the copy of the index is only sent encrypted; switch on "
-                "encryption on the Mugil page")
+                "encryption on the Cloud backup page")
         started = self._clock()
 
         # What is in Drive already, and which slot to write, is settled before

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The console's "Mugil" page is now "Cloud backup".** The name now belongs to a separate private-cloud app on the same Mac; every page, message and guide that named the Google Drive copy "Mugil" says "Cloud backup".
+- **The release check no longer pairs two copies of the download**, and the Debian package checker (`tools/check_deb.py`) is gone: Spectrum ships for the Mac only.
 - **Spectrum is one computer: the two-computer setup is gone.** The Primary and Secondary pairing, sending originals to the Secondary, letting originals go to free space, the family's read-only copy on the Secondary, its phone inbox, its updates and its checklist are removed (`ninaivu/mugil/`, `ninaivu/replica/`, their APIs, the `ninaivu mugil` command and their settings). The second disk, the encrypted off-site copy, Google Drive, the copy ledger, copy health and the backup drill all stay. A `config.json` that still names the old settings loads as before; they are ignored. An index from an older pair that recorded originals as let go keeps those rows, and the console says they are not on this Mac.
 - **A design document for the Mugil private cloud** (`docs/SPECTRUM-DESIGN.md`): Spectrum's architecture, ports, storage, APIs, Apple AI and design tokens, and how Mugil sits beside it on the same Mac.
 

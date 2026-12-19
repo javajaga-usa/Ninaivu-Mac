@@ -354,11 +354,11 @@ export class FirstDay {
   render_backup(body) {
     $('#fd-title').textContent = i18n.t('A copy outside the house');
     body.append(el('p', 'lede',
-      i18n.t('A fire, a theft or a failing disk would take every photograph. Mugil keeps an encrypted copy on Google Drive and checks once a week that it restores. It needs a Google account, which takes a few minutes on the Mugil page — the Overview will remind you until it is done.')));
+      i18n.t('A fire, a theft or a failing disk would take every photograph. Cloud backup keeps an encrypted copy on Google Drive and checks once a week that it restores. It needs a Google account, which takes a few minutes on the Cloud backup page — the Overview will remind you until it is done.')));
     body.append(el('p', 'hint', this.state.backup.enabled
-      ? i18n.t('Mugil is on.') : i18n.t('Nothing is backed up yet.')));
+      ? i18n.t('Cloud backup is on.') : i18n.t('Nothing is backed up yet.')));
     const row = el('div', 'row');
-    const go = el('button', 'btn', i18n.t('Set up Mugil now')); go.type = 'button';
+    const go = el('button', 'btn', i18n.t('Set up Cloud backup now')); go.type = 'button';
     go.onclick = () => { this.finish(true); this.openPage('cloud'); };
     row.append(go);
     body.append(row);

@@ -41,10 +41,10 @@ part-way. [More on AI.](ai.md)
 
 ## 4. A copy outside the house
 
-A fire, a theft or a failing disk would take every photograph. **Mugil**
+A fire, a theft or a failing disk would take every photograph. **Cloud backup**
 keeps an encrypted copy on Google Drive and checks once a week that it
 restores. It needs a Google account and an encryption key — nothing is
-uploaded until the key is made — which take a few minutes on the Mugil page;
+uploaded until the key is made — which take a few minutes on the Cloud backup page;
 the Overview reminds you until it is done. [More on backup.](backup.md)
 
 ## 5. On the household's phones

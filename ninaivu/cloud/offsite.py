@@ -13,7 +13,7 @@ This keeps it, one way, like the Drive backup:
   folder: a network share, or a disk at somebody else's house that is
   mounted here.
 * **Encrypted before it leaves**, with the same key encrypted Drive backups
-  use (ninaivu/cloud/keyring.py; made once on the Mugil page). Not only the
+  use (ninaivu/cloud/keyring.py; made once on the Cloud backup page). Not only the
   bytes: the *names* too. Each file is stored under a keyed hash of where it
   lives, so the provider learns neither what the photographs are nor what
   they are called. An encrypted manifest (``manifest.ninaivu``) says which
@@ -108,7 +108,7 @@ read here. manifest.ninaivu, encrypted with the same key, says which is which; a
 that changed is kept in every version it was sent in, and the newest is restored.
 
 To get the photographs back, with the recovery file Ninaivu's console offers
-(Mugil, "Download the recovery file"), and Ninaivu installed on any computer:
+(Cloud backup, "Download the recovery file"), and Ninaivu installed on any computer:
 
     ninaivu offsite-restore --recovery ninaivu-recovery.json <this folder> <where to put them>
 
@@ -388,7 +388,7 @@ class Offsite:
     def problem(self) -> str | None:
         from . import keyring                               # noqa: PLC0415
         if keyring.load(self.cfg.state_dir) is None:
-            return said("Make the backup key first (Mugil: encrypt backups). The off-site copy is always encrypted, with that key.")
+            return said("Make the backup key first (Cloud backup: encrypt backups). The off-site copy is always encrypted, with that key.")
         target = self.target()
         if target is None:
             return said("Choose where the off-site copy goes.")
