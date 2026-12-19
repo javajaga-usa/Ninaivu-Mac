@@ -89,22 +89,44 @@ const start = await screen();
 await page.mouse.move(x, y);
 await page.mouse.down();
 const askedBefore = asked.length;
-const most = { made: 0 };
-// Down to three-quarters of the rail, a step a frame or so: years of
-// photographs go past, as they do under a hand.
+// Down to three-quarters of the rail: years of photographs go past, as they
+// do under a hand. The moves go as one burst — every one fired without
+// waiting on the last — so the browser takes them back to back, and the gap
+// between two of them is the machine's own input latency, not a CDP round
+// trip per move. A paced loop (an await and a pause between every move)
+// turns a loaded runner's latency into gaps over the grid's 140 ms settle
+// time, and the grid then rightly takes each gap for a stop and fetches for
+// it: hundreds of thumbnails for places the handle had already left.
 const target = rail.y + rail.height * 0.75;
 const steps = 40;
+const moves = [];
 for (let i = 1; i <= steps; i++) {
   y = grip.y + grip.height / 2 + ((target - (grip.y + grip.height / 2)) * i) / steps;
-  await page.mouse.move(x, y);
-  await page.waitForTimeout(20);
-  if (i % 8 === 0) {
-    const now = await screen();
-    if (now.made > most.made) Object.assign(most, now);
-  }
+  moves.push(page.mouse.move(x, y));
 }
+await Promise.all(moves);
 const duringDrag = asked.length - askedBefore;
-const moved = await screen();
+// Let go at once: the app settles the moment the handle is released (that
+// is the behaviour under test — the pictures for where it stopped are the
+// first asked for). A pause between the last move and the release would
+// let the grid's 140 ms settle timer run out while the handle is still
+// held, on a machine slow enough for the pause to outlast it; the fetches
+// for the stopped screen then begin before the release, and the check
+// below reads the first asked-for pictures as belonging to elsewhere.
+const releasedAt = Date.now();
+await page.mouse.up();
+// The release is taken in by the renderer after the burst; wait for the
+// grid to sit where the handle said, by state, not by the clock — then
+// read once: the tiles made for the drag, and where the grid went.
+await page.waitForFunction(() => {
+  const top = document.querySelector('#scroller').scrollTop;
+  if (top === window.__lastTop) window.__same = (window.__same || 0) + 1;
+  else { window.__lastTop = top; window.__same = 0; }
+  return window.__same >= 2;
+}, null, { timeout: 20000, polling: 50 });
+const dragged = await screen();
+const most = dragged;
+const moved = dragged;
 ok('the grid followed the handle', moved.top > start.top + height * 0.4,
   `from ${start.top} to ${moved.top} of ${height}`);
 ok('while the handle moves, almost nothing is fetched',
@@ -114,9 +136,6 @@ ok('while the handle moves, only the screen under it is drawn',
   most.made <= Math.max(60, most.count * 2), `${most.made} tiles made for ${most.count} on screen (${view}px)`);
 const label = await page.locator('#scrubber-thumb span').textContent();
 ok('the handle names the month it is on', /\d{4}/.test(label || ''), label);
-
-const releasedAt = Date.now();
-await page.mouse.up();
 
 // Let go: the screen it stopped on fills, and its pictures are asked for
 // before anything around it.

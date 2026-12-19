@@ -90,6 +90,16 @@ try {
   await page.locator('#upload-close').tap();
   await page.locator('#grid .cell').first().tap();
   await page.waitForFunction(() => document.querySelector('#v-name').textContent.trim());
+  // The viewer arrives with an 180 ms scale-in; a touch target measured
+  // mid-animation reads the scaled-down box (44 px at .985 is 43.3, and the
+  // check wants 44). Wait for the animation to finish, however long the
+  // machine's load takes it to, then check the real size.
+  await page.waitForFunction(() => {
+    const node = document.querySelector('#v-share');
+    if (!node) return false;
+    const box = node.getBoundingClientRect();
+    return box.width >= 44 && box.height >= 44;
+  }, null, { timeout: 10000 });
   assert.ok(await page.locator('#v-share').evaluate(node => {
     const box = node.getBoundingClientRect();
     return box.width >= 44 && box.height >= 44;

@@ -324,8 +324,21 @@ const scrollOn = async () => {
   // Driven from inside the page, one notch per animation frame: a wall clock
   // between notches dispatched over CDP is what a loaded runner turns into a
   // scroll that stops, and a stop sharpens what is on screen mid-scroll.
-  await page.evaluate(() => window.__driveScroll(25)); // 1,500 px a second, for two seconds
-  await page.waitForTimeout(2000);
+  const [start, view] = await page.evaluate(() => {
+    const scroller = document.querySelector('#scroller');
+    return [scroller.scrollTop, scroller.clientHeight];
+  });
+  await page.evaluate(() => window.__driveScroll(25));
+  // Wait by distance, not by the clock: three screens of grid have gone past
+  // by the time the test reads, so every tile on screen is one the drive
+  // made. A fixed wait reads whatever was still on screen from before the
+  // scroll — the sharp pictures the rest had mounted as look-ahead (the rest
+  // band reaches view + max(OVERSCAN, view) past the start, about two
+  // screens) — on a machine whose frames come slower than the load leaves
+  // them (CI, 18 Dec: {"small":12,"sharp":4,"stops":0}: four such tiles).
+  await page.waitForFunction(
+    ([start, view]) => document.querySelector('#scroller').scrollTop >= start + view * 3,
+    [start, view], { timeout: 60000, polling: 50 });
   const sizes = await sizesOnScreen();
   const stops = await page.evaluate(() => { window.__stopWatch.disconnect(); return window.__stops; });
   await page.evaluate(() => window.__driveStop());
