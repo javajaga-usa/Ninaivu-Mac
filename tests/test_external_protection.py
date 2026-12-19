@@ -277,3 +277,35 @@ def test_an_upload_is_refused_when_the_disk_is_nearly_full(as_family, monkeypatc
     body = as_family.post("/api/upload", data={"file": (picture, "a.png")}).get_json()
     assert not body.get("uploaded")
     assert "free space" in body["errors"][0]["error"]
+
+
+# -- Only this Mac and Tailscale ---------------------------------------------------
+
+def test_tailscale_only_turns_away_the_home_wifi_and_keeps_the_tailnet(app, people):
+    """``tailscale_only``: a phone on the home Wi-Fi that is not on Tailscale
+    is refused; this Mac and a device on the tailnet are not."""
+    cfg = app.config["MV_CONFIG"]
+    wifi = {"REMOTE_ADDR": "192.168.1.40"}
+    assert app.test_client().get("/api/auth/me", environ_base=wifi).status_code != 403
+    cfg.tailscale_only = True
+    try:
+        refused = app.test_client().get("/api/auth/me", environ_base=wifi)
+        assert refused.status_code == 403
+        assert "Tailscale" in refused.get_json()["error"]
+        for peer in ("127.0.0.1", "::1", "100.101.102.103", "fd7a:115c:a1e0::1"):
+            answer = app.test_client().get("/api/auth/me", environ_base={"REMOTE_ADDR": peer})
+            assert answer.status_code != 403, peer
+        # Funnel brings the internet in over loopback, and says so.
+        funnel = app.test_client().get("/api/auth/me", headers={"Tailscale-Funnel-Request": "?1"})
+        assert funnel.status_code == 403
+        # A health check from a monitor is still answered.
+        assert app.test_client().get("/healthz", environ_base=wifi).status_code != 403
+    finally:
+        cfg.tailscale_only = False
+
+
+def test_this_macs_own_address_counts_as_this_mac():
+    from ninaivu.server import remote
+    assert remote.this_mac_or_tailnet("192.168.1.5", own={"192.168.1.5"})
+    assert not remote.this_mac_or_tailnet("192.168.1.6", own={"192.168.1.5"})
+    assert not remote.this_mac_or_tailnet("not an address", own=set())

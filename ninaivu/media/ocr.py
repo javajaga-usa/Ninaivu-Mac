@@ -17,6 +17,13 @@ used to be called, still fine on older interpreters, and returns its results
 in a different shape. Both are accepted, and the difference is flattened
 here rather than left for the caller.
 
+On the Spectrum edition's Mac, Apple's Vision reads first (runtime/apple.py):
+it is built into macOS, runs on the Neural Engine, needs no download and reads
+more scripts than PP-OCR's default model does. PP-OCR stays as the reader for
+whatever Vision gives no answer for, and for every other computer. What the
+index holds is stamped :data:`VISION_VERSION` when Vision read it, so turning
+it on reads a library again once, with the better reader.
+
 Two judgements are made here rather than left to the caller. Low-confidence
 lines are dropped, because OCR run over photographs of trees and carpets
 produces confident-looking nonsense that would then be searchable. And the
@@ -42,6 +49,21 @@ log = logging.getLogger("ninaivu.ocr")
 
 #: Bumped when the reading changes in a way worth re-running a library for.
 OCR_VERSION = 1
+
+#: The stamp of text Apple's Vision read: above PP-OCR's, so a library read
+#: before is read again with it.
+VISION_VERSION = 2
+
+
+def _vision() -> bool:
+    """Whether Apple's Vision reads text in this process."""
+    from ..runtime import apple                         # noqa: PLC0415
+    return apple.wanted() and apple.can("text")
+
+
+def version() -> int:
+    """What text read now is stamped with."""
+    return VISION_VERSION if _vision() else OCR_VERSION
 
 #: Long edge the image is reduced to before reading. Text large enough for a
 #: person to have photographed on purpose survives this; going bigger costs
@@ -84,7 +106,7 @@ def _reader_class():
 
 def available() -> bool:
     """Whether text reading can run at all here."""
-    return np is not None and _reader_class() is not None
+    return (np is not None and _reader_class() is not None) or _vision()
 
 
 def engine() -> Any | None:
@@ -253,6 +275,26 @@ def _pairs(result: Any) -> list[tuple[str, float]]:
     return out
 
 
+def _read_with_vision(source: Image.Image | str | Path, edge: int) -> list[tuple[str, float]] | None:
+    """The lines Apple's Vision reads, or None for PP-OCR to read instead.
+
+    Vision is given the file itself; a picture already open in memory is
+    saved, reduced to *edge*, to a temporary file first."""
+    from ..runtime import apple                         # noqa: PLC0415
+    if isinstance(source, (str, Path)):
+        return apple.read_text(source)
+    import tempfile                                     # noqa: PLC0415
+    try:
+        picture = source.convert("RGB")
+        picture.thumbnail((edge, edge))
+        with tempfile.NamedTemporaryFile(suffix=".png") as held:
+            picture.save(held.name, "PNG")
+            return apple.read_text(held.name)
+    except Exception as exc:  # noqa: BLE001 - PP-OCR reads it instead
+        log.debug("Vision could not be given the picture: %s", exc)
+        return None
+
+
 def read(source: Image.Image | str | Path, *, min_score: float = MIN_SCORE,
          max_chars: int = MAX_CHARS, edge: int = READ_EDGE) -> dict[str, Any]:
     """Read the text in one image, reduced to *edge* pixels on its long side.
@@ -262,22 +304,25 @@ def read(source: Image.Image | str | Path, *, min_score: float = MIN_SCORE,
     the caller tells them apart with :func:`available` if it needs to.
     """
     empty = {"text": "", "lines": 0, "score": 0.0}
-    reader = _own_engine() or engine()
-    if reader is None:
-        return empty
-    array = _prepare(source, edge)
-    if array is None:
-        return empty
+    pairs = _read_with_vision(source, edge) if _vision() else None
+    if pairs is None:
+        reader = _own_engine() or engine()
+        if reader is None:
+            return empty
+        array = _prepare(source, edge)
+        if array is None:
+            return empty
 
-    try:
-        result = reader(array)
-    except Exception as exc:  # noqa: BLE001
-        log.debug("reading failed: %s", exc)
-        return empty
+        try:
+            result = reader(array)
+        except Exception as exc:  # noqa: BLE001
+            log.debug("reading failed: %s", exc)
+            return empty
+        pairs = _pairs(result)
 
     lines: list[str] = []
     scores: list[float] = []
-    for text, score in _pairs(result):
+    for text, score in pairs:
         text = (text or "").strip()
         if not text or score < min_score:
             continue

@@ -6,7 +6,7 @@
  * (the year, how old they were, a mother in the same photograph), "or her
  * sister?" when two fit; yes names the face, no is kept, a relative is asked
  * with a "Who is this?" link, the year somebody was born is asked for and
- * sent, and a photograph opens in the viewer. The same in Tamil, and on a
+ * sent, and a photograph opens in the viewer. The same on a
  * phone.
  *
  * The server's answer is stood in for (page.route): a real suggestion needs
@@ -179,9 +179,6 @@ await desk.page.waitForFunction(() => !document.querySelector('#young-faces .yf-
 ok('the year born is sent', desk.sent.born[0]?.year === 1954, JSON.stringify(desk.sent.born));
 ok('and each card says how old', (await desk.page.locator('#young-faces .yf-card').first().textContent()).includes('8'));
 await desk.page.locator('#young-faces .yf-close').click();
-
-const tamil = await visit('ta', { viewport: { width: 1280, height: 800 }, locale: 'ta-IN' });
-await tour(tamil, 'Tamil', { unknown: 'ஆண்டு தெரியவில்லை' });
 
 const phone = await visit('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
                                      isMobile: true, hasTouch: true });

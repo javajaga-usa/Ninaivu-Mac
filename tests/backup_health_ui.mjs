@@ -51,12 +51,5 @@ if (asked.gaps?.none) {
 }
 if (process.env.SHOT) await page.locator('#bh-block').screenshot({ path: `${process.env.SHOT}-en.png` });
 
-/* ---------- in Tamil ---------- */
-await page.evaluate(() => { localStorage.setItem('ninaivu.lang', 'ta'); });
-await page.reload();
-await open();
-const tamil = await page.$$eval('#bh-rows tr th', (nodes) => nodes.map((n) => n.firstChild.textContent.trim()));
-ok('in Tamil, the places are named in Tamil', tamil[0] === 'நூலகம் (மூலக் கோப்புகள்)', JSON.stringify(tamil));
-
 ok('no script errors', errs.length === 0, errs.join('\n'));
 await done(b);

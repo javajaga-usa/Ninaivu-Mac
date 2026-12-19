@@ -44,9 +44,9 @@ _DAYS = {
 
 
 def language(value: Any) -> str:
-    """*value* if easy view speaks it, else Tamil, the family's own."""
+    """*value* if easy view speaks it, else English, the edition's language."""
     text = str(value or "").strip().lower()[:2]
-    return text if text in LANGUAGES else "ta"
+    return text if text in LANGUAGES else "en"
 
 
 def _date(row: dict[str, Any]) -> _dt.date | None:

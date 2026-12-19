@@ -6,7 +6,7 @@
  * that follows the pointer and the arrow keys, or the two side by side; a
  * person's pair is held by the eyes; the years people were born are asked
  * for and sent; chosen pairs become a film; and the strip above the gallery
- * shows this week's pairs. The same in Tamil, and on a phone.
+ * shows this week's pairs. The same on a phone.
  *
  * The server's answer is stood in for (page.route): real pairs need the
  * picture-search model and the face model, which this machine does not have.
@@ -208,9 +208,6 @@ async function tour({ page, shot, sent }, label, words) {
 }
 
 await tour(desk, 'English', { title: 'Then and now' });
-
-const tamil = await visit('ta', { viewport: { width: 1280, height: 800 }, locale: 'ta-IN' });
-await tour(tamil, 'Tamil', { title: 'அன்றும் இன்றும்' });
 
 const phone = await visit('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
                                      isMobile: true, hasTouch: true });

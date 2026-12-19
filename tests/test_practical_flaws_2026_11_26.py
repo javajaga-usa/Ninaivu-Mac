@@ -138,7 +138,7 @@ def test_a_backup_waiting_for_approval_is_not_counted_as_safe():
 def test_the_phone_says_to_keep_what_waits_for_approval():
     script = (ROOT / "ninaivu/static/js/phone-backup.js").read_text(encoding="utf-8")
     assert "Keep them on your phone until they are in the library." in script
-    for name in ("en", "ta"):
+    for name in ("en",):
         words = json.loads((ROOT / f"ninaivu/static/i18n/{name}.json").read_text(encoding="utf-8"))
         assert "{count} wait for an administrator. Keep them on your phone until they are in the library." in words
 

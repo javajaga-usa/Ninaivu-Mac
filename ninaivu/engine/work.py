@@ -42,6 +42,10 @@ def read_text(path: str, min_score: float, max_chars: int, threads: int) -> str 
     from ..media import ocr                               # noqa: PLC0415
     if not Path(path).exists():
         return MISSING
+    if ocr._vision():                                         # noqa: SLF001
+        # Apple's Vision reads on this Mac (runtime/apple.py): no reader of
+        # our own to load, and no 500 MB of it per thread.
+        return ocr.read(path, min_score=min_score, max_chars=max_chars)["text"]
     if _kept().get("ocr_threads") != threads:
         # One reader for this process, on the share of the cores it was given.
         ocr.own_engine_per_thread(threads)

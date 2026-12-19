@@ -1114,7 +1114,7 @@ def _owed_version(kind: str) -> int | str:
         return int(places.PLACE_VERSION)
     if kind == "text":
         from . import ocr                                  # noqa: PLC0415
-        return int(ocr.OCR_VERSION)
+        return int(ocr.version())
     return int(faces_mod.FACE_VERSION)
 
 

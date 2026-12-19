@@ -58,8 +58,9 @@ def test_many_people_are_counted_and_only_a_family_caption_is_read():
     assert told.sentences(row, names=[], lang="en", today=TODAY) == ["A photograph."]
 
 
-def test_the_language_falls_back_to_tamil_and_the_key_follows_the_words():
-    assert told.language("en-GB") == "en" and told.language("fr") == "ta" and told.language(None) == "ta"
+def test_the_language_falls_back_to_english_and_the_key_follows_the_words():
+    """The edition is in English: a language easy view does not speak is English."""
+    assert told.language("en-GB") == "en" and told.language("fr") == "en" and told.language(None) == "en"
     assert told.key(["a"], "ta") != told.key(["a"], "en") != told.key(["b"], "en")
 
 

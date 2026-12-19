@@ -1189,6 +1189,13 @@ class Config:
     #: console is where the library is run, and from away it is reached over
     #: Tailscale or WireGuard, which this never blocks.
     console_from_internet: bool = False
+    #: Answer only this Mac and devices on your Tailscale network. On, a phone
+    #: or laptop on the home Wi-Fi that is not signed in to Tailscale is
+    #: refused, and so is everything else that is not this computer: the
+    #: family app and the console are for the household's own devices, and
+    #: Tailscale is how those reach it, at home and away. Off by default, so
+    #: the home network keeps working as it always has.
+    tailscale_only: bool = False
     #: Ceiling on a single request body, in megabytes. Covers /api/upload --
     #: raise it if the household shoots video larger than this.
     max_upload_mb: int = setting(512, env="NINAIVU_MAX_UPLOAD_MB", low=1, high=1048576, env_wins=True, runtime=True)

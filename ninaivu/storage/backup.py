@@ -116,7 +116,7 @@ FULL_KIND = "full"
 #: after the import's restart Ninaivu answered somewhere other than the page
 #: that was waiting for it (cli/backup_restore._keep_this_computer).
 THIS_COMPUTER = ("host", "network_access", "https", "port", "admin_port",
-                 "admin_host", "console_on_network", "console_from_internet",
+                 "admin_host", "console_on_network", "console_from_internet", "tailscale_only",
                  "allowed_hosts", "trusted_proxies", "tailnet_https",
                  "remote_access", "remote_networks", "remote_hostname",
                  "tv_port", "workers", "server_threads", "tuning",

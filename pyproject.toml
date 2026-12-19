@@ -22,7 +22,7 @@ include = ["ninaivu*"]
 exclude = ["tests*", "tools*", "docs*", "deploy*"]
 
 [tool.setuptools.package-data]
-ninaivu = ["templates/**/*", "templates/*", "static/**/*"]
+ninaivu = ["templates/**/*", "templates/*", "static/**/*", "runtime/*.swift"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements/requirements.txt"]}

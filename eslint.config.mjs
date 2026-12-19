@@ -2,10 +2,15 @@
 // more: Ninaivu's JavaScript is served as it is written, with no build step,
 // and nothing here is installed on anybody's computer.
 //
-//   npm install --no-save eslint@10.14.0 @eslint/js@10.0.1 globals@17.14.0
+//   npm install --no-save eslint@10.14.0 @eslint/js@10.0.1 globals@17.14.0 playwright@1.63.0
 //   npx eslint ninaivu/static tests
 //
-// (the versions are the ones the Lint job installs, .github/workflows/tests.yml)
+// (the versions are the ones the Lint and browser jobs install,
+// .github/workflows/tests.yml). Install them in one command: with no
+// package.json, each `npm install --no-save` removes what the one before put
+// in node_modules, so installing ESLint alone took Playwright away from the
+// browser tests, and installing Playwright alone left ESLint without
+// @eslint/js — which is how lint stopped running on the Mac Studio.
 //
 // The rules are ESLint's recommended set: mistakes, not style. Two are
 // loosened where the code is written a certain way on purpose, and the reason

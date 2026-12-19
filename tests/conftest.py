@@ -9,6 +9,13 @@ from flask import Flask
 from flask.testing import FlaskClient
 from PIL import Image
 
+# Apple's own AI (ninaivu/runtime/apple.py) stays out of the suite: on the
+# Mac Studio it would read text, judge the best shot and describe pictures
+# instead of the models these tests were written against, and would compile
+# its Swift helper on a fresh runner. tests/test_apple_ai.py turns it on
+# where it is the subject.
+os.environ.setdefault("NINAIVU_APPLE_AI", "0")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 

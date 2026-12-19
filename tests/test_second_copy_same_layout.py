@@ -139,8 +139,8 @@ def test_the_page_says_the_library_is_there_and_hides_an_empty_check():
     assert "status.verify_checked !== 0" in script
 
 
-@pytest.mark.parametrize("lang", ["en", "ta"])
-def test_the_new_words_are_in_both_languages(lang):
+@pytest.mark.parametrize("lang", ["en"])
+def test_the_new_words_are_in_the_locale(lang):
     import json
     words = json.loads((Path(__file__).resolve().parents[1]
                         / f"ninaivu/static/i18n/{lang}.json").read_text(encoding="utf-8"))

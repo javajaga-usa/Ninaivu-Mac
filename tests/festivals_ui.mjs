@@ -6,7 +6,7 @@
  * its latest photograph and its years side by side, the newest in view, a
  * row of years to jump along, a year marked when found by date alone,
  * photographs that open in the viewer and back, and a book at the end. The
- * same in Tamil, and on a phone.
+ * same on a phone.
  *
  * The server's answer is stood in for (page.route): finding Deepavali needs
  * photographs taken on it and the picture search's model, which a drawn
@@ -161,9 +161,6 @@ const title = await desk.page.evaluate(() => [...document.querySelectorAll('inpu
   .map((i) => i.value).find((v) => v.includes('Deepavali')) || '');
 ok('the book is of every Deepavali', title.includes('Deepavali'), title);
 await desk.page.keyboard.press('Escape');
-
-const tamil = await visit('ta', { viewport: { width: 1280, height: 800 }, locale: 'ta-IN' });
-await tour(tamil, 'Tamil', { pongal: 'பொங்கல்', deepavali: 'தீபாவளி' });
 
 const phone = await visit('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
                                      isMobile: true, hasTouch: true });

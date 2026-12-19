@@ -366,6 +366,31 @@ def from_the_internet(cfg, request, *, own=None, interfaces=None, container=None
     return _forwarded_into_the_container(cfg, request, peer, own, container)
 
 
+_TAILNET = _networks(TAILSCALE_NETWORKS)
+
+
+def this_mac_or_tailnet(peer: str | None, *, headers=None, own=None) -> bool:
+    """Whether *peer* is this computer or a device on the Tailscale network.
+
+    What ``tailscale_only`` lets in. This computer is loopback and its own
+    addresses (a browser on the Mac opening its Wi-Fi address). A request
+    Tailscale Funnel carried in from the public internet arrives from
+    loopback too, and is marked so: that one is not the household.
+    """
+    if headers is not None and headers.get(_FUNNEL):
+        return False
+    ip = _address(peer)
+    if ip is None:
+        return False
+    if ip.is_loopback or any(ip in net for net in _TAILNET):
+        return True
+    try:
+        mine = _own_addresses() if own is None else own
+    except Exception:                                           # noqa: BLE001
+        mine = ()
+    return str(ip) in {str(a) for a in mine}
+
+
 def plain_http_from_internet(request, *, own=None, interfaces=None) -> bool:
     """A connection straight from the internet, without HTTPS: a router
     forwarding a port to Ninaivu's plain-HTTP listener.

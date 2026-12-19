@@ -3,7 +3,7 @@
  * Moments inside videos, in a browser: no strip until the console switches
  * video_moments on; then a search shows "Moments in videos" above its
  * results, each scene with its time, and a tap opens the clip in the viewer
- * at that second. The same in Tamil, and on a phone.
+ * at that second. The same on a phone.
  *
  * The server's answer is stood in for (page.route): finding real scenes needs
  * the picture-search model, which this machine does not have. What the
@@ -107,9 +107,6 @@ async function tour({ page, shot, clip }, label, heading) {
 }
 
 await tour(desk, 'English', 'Moments in videos');
-
-const tamil = await visit('ta', { viewport: { width: 1280, height: 800 }, locale: 'ta-IN' });
-await tour(tamil, 'Tamil', 'வீடியோக்களில் தருணங்கள்');
 
 const phone = await visit('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
                                      isMobile: true, hasTouch: true });

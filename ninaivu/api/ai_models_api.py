@@ -108,7 +108,7 @@ def _payload() -> dict[str, Any]:
 
 
 def _engine_state(cfg: Any, engine_name: str, onnx_ready: bool) -> dict[str, Any]:
-    from ..runtime import florence                 # noqa: PLC0415
+    from ..runtime import describer as describer_mod, florence  # noqa: PLC0415
     from ..models.search import runner as siglip                 # noqa: PLC0415
     from ..storage import descriptions                     # noqa: PLC0415
     services = current_app.config.get("MV_SERVICES")
@@ -123,11 +123,11 @@ def _engine_state(cfg: Any, engine_name: str, onnx_ready: bool) -> dict[str, Any
             "made": descriptions.count(conn),
             # Before any model is downloaded: what the suggested one would describe.
             "owed": descriptions.count_owed(
-                conn, florence.version() or florence.version_of(florence.suggested_model())),
-            "waits_for": florence.ready() or "",
+                conn, describer_mod.version() or florence.version_of(florence.suggested_model())),
+            "waits_for": describer_mod.ready() or "",
             # Which description model is in use, and which one this
             # computer has the memory for (large from 24 GB).
-            "model": florence.chosen_model() or "",
+            "model": describer_mod.model_in_use() or "",
             "suggested": florence.suggested_model(),
             **({k: v for k, v in describer.status().items()
                 if k in ("running", "done", "failed", "message", "per_picture")}

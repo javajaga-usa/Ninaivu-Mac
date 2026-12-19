@@ -1,11 +1,11 @@
 /**
- * The shared-link page runs, and speaks the language of whoever opens it.
+ * The shared-link page runs, in English whatever the browser asks for.
  *
- * It is the one page in Ninaivu somebody outside the household ever sees, and
- * it was the one page with no translation wired in — so a link sent to a
- * relative who reads Tamil opened in English, with no control to change it.
+ * It is the one page in Ninaivu somebody outside the household ever sees.
+ * The Spectrum edition is in English only, so a browser that asks for Tamil
+ * is given the same English page.
  *
- * Wiring it in meant turning `share.js` from a plain deferred script into a
+ * Wiring the page's words through i18n.js meant turning `share.js` from a plain deferred script into a
  * module, which is not a change to make without watching the page load: a
  * module that throws leaves the page on "Loading…" for ever, and nothing else
  * here would have noticed.
@@ -83,11 +83,13 @@ ok('it names the household app the link came from',
   english.from.length > 0, english.from);
 ok('the document is marked as English', english.lang === 'en', english.lang);
 
+// The edition is in English only: a browser that asks for another
+// language is given the same English page, not a half-translated one.
 const tamil = await open('ta-IN');
-ok('a reader whose browser asks for Tamil gets Tamil',
-  tamil.lang === 'ta', tamil.lang);
-ok('and the line naming where it came from is translated',
-  tamil.from !== english.from, `both read "${english.from}"`);
+ok('a reader whose browser asks for Tamil is given English',
+  tamil.lang === 'en', tamil.lang);
+ok('the same English line naming where it came from',
+  tamil.from === english.from, `"${tamil.from}" against "${english.from}"`);
 ok('with nothing thrown on that path either',
   tamil.errors.length === 0, tamil.errors.join(' | '));
 

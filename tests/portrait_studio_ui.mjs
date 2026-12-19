@@ -183,14 +183,6 @@ try {
     await bald.close();
   });
 
-  await step('it speaks Tamil when the language is Tamil', async () => {
-    const ta = await open({ query: '?lang=ta' });
-    await ta.waitForSelector('.ap-portrait-dialog[open] .pp-face:not(.pp-everyone)');
-    const text = await ta.locator('.ap-portrait-dialog').innerText();
-    for (const word of ['சருமமும் முடியும்', 'முகங்களை மேம்படுத்து', 'முகத்தின் வெளிச்சம்']) assert.ok(text.includes(word), `${word} is missing`);
-    await ta.close();
-  });
-
   await step('it fits a phone', async () => {
     const phone = await open({ viewport: { width: 390, height: 844 } });
     await phone.waitForSelector('.ap-portrait-dialog[open] .pp-face:not(.pp-everyone)');

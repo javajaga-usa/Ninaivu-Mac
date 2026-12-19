@@ -139,7 +139,7 @@ table | assets | assets | 7 | CREATE TABLE assets (
     -- When this file was first indexed. Unlike indexed_at (the thumbnail's
     -- version, moved by an edit, a turn or a redrawn tile) it never changes
     -- on a rescan: "what is new" without the change journal reads it.
-    added_at        REAL, location_inferred INTEGER NOT NULL DEFAULT 0,
+    added_at        REAL, location_inferred INTEGER NOT NULL DEFAULT 0, looks REAL, looks_version INTEGER NOT NULL DEFAULT 0,
     UNIQUE(root, rel_path)
 )
 index | sqlite_autoindex_assets_1 | assets | 8 | None

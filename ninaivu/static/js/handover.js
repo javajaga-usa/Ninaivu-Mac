@@ -430,7 +430,9 @@ export class HandoverPanel {
     const print = el('button', 'btn', i18n.t('Print the handover sheet'));
     print.type = 'button';
     print.onclick = () => openSheet(this.language());
-    row.append(pick, print);
+    // One language, one sheet: the picker is only there when there is a choice.
+    if (i18n.LANGUAGES.length > 1) row.append(pick);
+    row.append(print);
     block.appendChild(row);
     return block;
   }

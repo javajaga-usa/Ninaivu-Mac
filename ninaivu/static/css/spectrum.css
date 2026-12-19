@@ -64,14 +64,6 @@ html[data-edition="spectrum"] {
     color-mix(in srgb, var(--accent) 45%, var(--accent-2)) 52%,
     var(--accent-2) 100%);
 
-  /* The glow a lifted, coloured element casts: blue underneath, purple
-     beyond, both mixed far into transparency so the page colour shows
-     through. Used by the primary button, the selected tile and the boot. */
-  --spec-glow: 0 2px 10px -2px color-mix(in srgb, var(--spec-blue) 40%, transparent),
-               0 8px 28px -8px color-mix(in srgb, var(--spec-purple) 38%, transparent);
-  --spec-glow-lift: 0 4px 14px -2px color-mix(in srgb, var(--spec-blue) 50%, transparent),
-                    0 14px 40px -10px color-mix(in srgb, var(--spec-purple) 46%, transparent);
-
   /* Glass: the system panel material. One place decides how translucent a
      surface is, so the sidebar, the menus and the dialogs agree. */
   --spec-glass: color-mix(in srgb, var(--bg-elev) 72%, transparent);
@@ -326,34 +318,31 @@ html[data-edition="spectrum"] .suggestions li:hover {
    The one place a full-strength gradient belongs: the action the page wants
    taken. The edition's two hues in one button — blue into purple — with a
    highlight along the top lip, the way a system button catches the light.
-   Hover lifts it a breath and deepens its glow; press puts it back down. */
+   It sits flat, as every button in Ninaivu does (tests/test_premium_finish.py
+   test_buttons_sit_flat): the family found raised, glowing buttons heavy, so
+   the colour is in the face and not in a glow around it. Hover brightens it;
+   press puts it a hair down. */
 html[data-edition="spectrum"] .btn.primary:not(.danger) {
   background: var(--spec-face);
   background-size: 100% 100%;
   color: var(--accent-fg);
   border-color: transparent;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .22);
-  box-shadow: var(--spec-glow), inset 0 1px 0 rgba(255, 255, 255, .25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25);
   transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--spec-press),
               box-shadow var(--dur-2) var(--ease), filter var(--dur-2) var(--ease);
 }
 html[data-edition="spectrum"] .btn.primary:not(.danger):hover:not(:disabled) {
   filter: brightness(1.07) saturate(1.08);
-  box-shadow: var(--spec-glow-lift), inset 0 1px 0 rgba(255, 255, 255, .25);
 }
 html[data-edition="spectrum"] .btn.primary:not(.danger):active:not(:disabled) {
   transform: translateY(1px) scale(.99);
-  box-shadow: var(--spec-glow), inset 0 1px 2px rgba(0, 0, 0, .2);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, .2);
 }
 /* The danger button keeps its red identity but joins the same family: the
-   edition's pink is the system's red's neighbour, and the press behaves the
-   same way every button on the page behaves. */
+   press behaves the same way every button on the page behaves. */
 html[data-edition="spectrum"] .btn.danger {
   transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
               box-shadow var(--dur-2) var(--ease), transform var(--dur-1) var(--spec-press);
-}
-html[data-edition="spectrum"] .btn.danger:hover:not(:disabled) {
-  box-shadow: 0 4px 18px -6px color-mix(in srgb, var(--spec-pink) 45%, transparent);
 }
 html[data-edition="spectrum"] .btn.danger:active:not(:disabled) { transform: translateY(1px) scale(.99); }
 /* The round icon buttons: a wash under the pointer, the accent's own tint
@@ -408,7 +397,8 @@ html[data-edition="spectrum"] .chip.active {
   html[data-edition="spectrum"] .admin-tabs button.active {
     background: var(--surface);
     color: var(--accent);
-    box-shadow: var(--shadow-sm), 0 0 0 .5px color-mix(in srgb, var(--accent) 18%, transparent);
+    box-shadow: 0 0 0 .5px color-mix(in srgb, var(--accent) 22%, transparent),
+                inset 0 -1px 0 color-mix(in srgb, var(--text) 8%, transparent);
   }
 }
 @media (min-width: 1100px) {
@@ -646,8 +636,6 @@ html[data-edition="spectrum"] .spectrum-sign {
   html[data-edition="spectrum"] .spectrum-sign {
     animation: none;
   }
-  html[data-edition="spectrum"] .btn.primary:hover,
-  html[data-edition="spectrum"] .btn.danger:hover,
   html[data-edition="spectrum"] .home-card:hover,
   html[data-edition="spectrum"] .moment-card:hover,
   html[data-edition="spectrum"] .book-card:hover,

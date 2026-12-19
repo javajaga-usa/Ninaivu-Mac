@@ -203,7 +203,7 @@ def test_import_refusals_are_english_that_can_also_be_translated(tmp_path):
     assert said["params"] == {"path": str(source)}
     notices = job_notices([str(source)], str(tmp_path / "archive"), libraries=[str(library)])
     assert translatable(notices)[0]["params"]["library"] == str(library)
-    tamil = json.loads((ROOT / "ninaivu/static/i18n/ta.json").read_text(encoding="utf-8"))
+    tamil = json.loads((ROOT / "ninaivu/static/i18n/en.json").read_text(encoding="utf-8"))
     assert said["key"] in tamil
 
 

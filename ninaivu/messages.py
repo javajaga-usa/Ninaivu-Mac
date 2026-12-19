@@ -239,6 +239,7 @@ MESSAGES = (
     said('Manifest must contain a files object'),
     said('Mostly: {reasons}.'),
     said('Name required'),
+    said('Ninaivu answers only this Mac and devices on Tailscale. Sign this device in to Tailscale, or turn off tailscale_only in Remote access settings.'),
     said('Ninaivu cannot read that folder on the second copy.'),
     said("Ninaivu cannot tell whether that host name is on the home network. Use the AI server's IP address, or an https:// address."),
     said('Ninaivu cannot write in that folder. Check who owns it, or choose another.'),

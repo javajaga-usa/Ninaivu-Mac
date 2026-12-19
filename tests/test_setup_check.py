@@ -341,10 +341,10 @@ def test_one_area_that_fails_does_not_hide_the_others(tmp_path, monkeypatch):
 
 def test_every_sentence_is_marked_for_translation_and_translated():
     """Each template sent is a said() literal, so the locale guard and the
-    Tamil file know it."""
+    locale file know it."""
     source = (ROOT / "ninaivu" / "server" / "setup_check.py").read_text(encoding="utf-8")
     templates = set(re.findall(r'said\("((?:[^"\\]|\\.)*)"\)', source))
-    ta = json.loads((ROOT / "ninaivu" / "static" / "i18n" / "ta.json").read_text(encoding="utf-8"))
+    ta = json.loads((ROOT / "ninaivu" / "static" / "i18n" / "en.json").read_text(encoding="utf-8"))
     assert templates and not sorted(t for t in templates if t not in ta)
 
 

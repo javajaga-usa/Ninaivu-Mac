@@ -7,7 +7,7 @@
  * writes, its words swapped in when they come, a rail of the decades that
  * follows the reading, photographs that open in the viewer, a story to play,
  * the year somebody was born asked for and sent, and a book at the end. The
- * same in Tamil, and on a phone.
+ * same on a phone.
  *
  * The server's answer is stood in for (page.route): a real life needs named
  * faces across decades, which a drawn library does not have. What the server
@@ -214,9 +214,6 @@ ok('the year born is sent', desk.sent.born[0]?.year === 1950, JSON.stringify(des
 ok('and each chapter says how old', (await desk.page.locator('#life-story .ls-meta').first().textContent()).includes('18'));
 ok('and it is not asked again', (await desk.page.locator('#life-story .ls-born').count()) === 0);
 await desk.page.locator('#life-story .ls-close').click();
-
-const tamil = await visit('ta', { viewport: { width: 1280, height: 800 }, locale: 'ta-IN' });
-await tour(tamil, 'Tamil', { sixties: '1960கள்', lang: 'ta' });
 
 const phone = await visit('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
                                      isMobile: true, hasTouch: true });

@@ -432,6 +432,11 @@ class Services(ScanPlanning):
         self.describer = Describer(cfg, lambda: db.connect(cfg.db_path),
                                    host=self.model_host,
                                    hold=self.analysis_hold)
+        # The best frame of each burst, by Apple's Vision on the Mac
+        # (media/best_shot.py); nothing elsewhere.
+        from .media.best_shot import BestShot                    # noqa: PLC0415
+        self.best_shot = BestShot(cfg, lambda: db.connect(cfg.db_path),
+                                  hold=self.analysis_hold)
         # The moments inside long videos, by the gallery's picture-search
         # model, while video_moments is on (features/video_moments/media.py).
         from .features.video_moments.media import MomentFinder             # noqa: PLC0415
@@ -469,7 +474,7 @@ class Services(ScanPlanning):
         # The schedule of the nightly storage check.
         self.repairer.supervisor = self.supervisor
         # The AI passes: descriptions, voice stories and moments in videos.
-        for keeper in (self.describer, self.transcriber, self.moment_finder):
+        for keeper in (self.describer, self.transcriber, self.moment_finder, self.best_shot):
             keeper.supervisor = self.supervisor
         self.engine = None
         self._ai_mod = ai_mod
@@ -550,6 +555,10 @@ class Services(ScanPlanning):
         if (finder is not None and payload.get("phase") == "done"
                 and (payload.get("added") or payload.get("updated"))):
             finder.wake()
+        best = getattr(self, "best_shot", None)
+        if (best is not None and payload.get("phase") == "done"
+                and (payload.get("added") or payload.get("updated"))):
+            best.wake()
         # Once the scan has settled: look for sideways photographs among what
         # it indexed, if the household has left that switch on (the default).
         # The survey holds the indexer aside while it runs, so it is started
@@ -786,6 +795,7 @@ class Services(ScanPlanning):
         self.transcriber.keep()
         self.describer.keep()
         self.moment_finder.keep()
+        self.best_shot.keep()
         self.catchup.keep()
         # Before any page can ask after them: a film or book still marked
         # "being made" with nothing making it is shown as failed.
@@ -1475,6 +1485,9 @@ class Services(ScanPlanning):
         if getattr(self, "moment_finder", None) is not None:
             attempt("finding moments in videos",
                     functools.partial(self.moment_finder.stop, join=True))
+        if getattr(self, "best_shot", None) is not None:
+            attempt("judging burst frames",
+                    functools.partial(self.best_shot.stop, join=True))
         if (getattr(self, "_model_host", None) is not None
                 or getattr(self, "_quick_host", None) is not None):
             attempt("the AI model host", self.close_model_host)
@@ -1756,6 +1769,13 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
         Shutdown answers for itself: 404 to anything not from this computer.
         """
         from .server import remote as _remote                   # noqa: PLC0415
+        if getattr(cfg, "tailscale_only", False) and request.path not in ("/healthz", "/readyz") \
+                and not _remote.this_mac_or_tailnet(request.remote_addr, headers=request.headers):
+            return jsonify({
+                "error": ("Ninaivu answers only this Mac and devices on Tailscale. "
+                          "Sign this device in to Tailscale, or turn off tailscale_only "
+                          "in Remote access settings."),
+                "status": 403}), 403
         if _remote.plain_http_from_internet(request):
             return jsonify({
                 "error": ("Ninaivu does not answer the internet over plain HTTP: "

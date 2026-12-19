@@ -64,7 +64,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "mugil_family_copy", "mugil_free_space", "mugil_copy_mode",
     ),
     said("Remote access"): (
-        "network_access", "https", "console_on_network", "console_from_internet", "tailnet_https", "remote_access", "remote_networks",
+        "network_access", "https", "console_on_network", "console_from_internet", "tailscale_only", "tailnet_https", "remote_access", "remote_networks",
         "remote_hostname", "allowed_hosts", "notify_webhook", "notify_webhook_format",
         "notify_smtp_host", "notify_smtp_port", "notify_smtp_user",
         "notify_smtp_password", "notify_smtp_to", "notify_smtp_tls", "notify_events",

@@ -126,6 +126,10 @@ def watch_parent(every: float = PARENT_CHECK_SECONDS) -> None:
 def _worker_start(level: int, setup: dict | None = None) -> None:
     """Run first in every worker process."""
     watch_parent()
+    # Background work, to macOS: every core when nobody is using the
+    # gallery, and out of the way at once when somebody is (utils/qos.py).
+    from ..utils import qos                               # noqa: PLC0415
+    qos.background_work()
     for name in _ONE_THREAD:
         os.environ[name] = "1"
     logging.basicConfig(level=level, format="%(asctime)s %(levelname)s [worker] %(message)s")

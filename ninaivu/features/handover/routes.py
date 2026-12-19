@@ -43,7 +43,8 @@ from . import storage as handover
 log = logging.getLogger(__name__)
 
 LOCALES = Path(__file__).resolve().parents[2] / "static" / "i18n"
-LANGUAGES = ("en", "ta")
+#: The Spectrum edition prints the sheet in English only; ``?lang=ta`` gets English.
+LANGUAGES = ("en",)
 
 
 def _services() -> Any:

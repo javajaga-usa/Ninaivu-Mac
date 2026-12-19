@@ -99,14 +99,14 @@ def _count(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> int:
 # ---------------------------------------------------------------------------
 
 def _descriptions(services: Any, cfg: Any, conn: sqlite3.Connection) -> dict[str, Any]:
-    from ..runtime import florence                          # noqa: PLC0415
+    from ..runtime import describer as describer_mod        # noqa: PLC0415
     from ..storage import descriptions                      # noqa: PLC0415
 
     describer = getattr(services, "describer", None)
     state = describer.status() if describer is not None else {}
     on = bool(getattr(cfg, "ai_runtime", False)) and bool(getattr(cfg, "describe_photos", True))
-    why_not = florence.ready() if on else None
-    version = florence.version()
+    why_not = describer_mod.ready() if on else None
+    version = describer_mod.version()
     left = descriptions.count_owed(conn, version) if on and not why_not else None
     # Set aside after failing twice: not owed, and not described either.
     failed = _count(conn, "SELECT COUNT(*) FROM descriptions WHERE text='' AND version>=?",

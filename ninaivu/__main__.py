@@ -1237,6 +1237,16 @@ def _serve(home, admin, cfg, args, ssl_files=None, awake=None,
             application.config["MV_SCHEME"] = scheme
             application.config["MV_HOSTNAMES"] = hostnames_map
 
+    # The Setup check asks Tailscale and the network, which can take many
+    # seconds; looked at once now, behind the start, the page has an answer
+    # the first time it is opened, and refreshes it behind itself after that.
+    if admin is not None:
+        from .server import setup_check as _setup_check  # noqa: PLC0415
+        threading.Thread(
+            target=lambda: _setup_check.cached(
+                cfg, asked=admin.config.get("MV_PORTS_ASKED") or {}, scheme=scheme),
+            name="setup-check-warm", daemon=True).start()
+
     try:
         if admin is not None:
             _, admin_server = _serve_on(cfg.admin_host, cfg.admin_port,
