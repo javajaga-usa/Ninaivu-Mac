@@ -76,17 +76,17 @@ def test_the_four_shortcuts_are_written(tmp_path, monkeypatch):
     written = shortcuts.write(tmp_path, "http://ninaivu.local", "http://ninaivu-admin.local:3000",
                               "the-key")
     names = sorted(path.stem for path, _ in written)
-    assert names == ["Ask Spectrum", "Search Spectrum", "Spectrum backup", "Spectrum memories"]
-    backup = plistlib.loads((tmp_path / "Spectrum backup.shortcut").read_bytes())
+    assert names == ["Ask Ninaivu", "Ninaivu backup", "Ninaivu memories", "Search Ninaivu"]
+    backup = plistlib.loads((tmp_path / "Ninaivu backup.shortcut").read_bytes())
     request = backup["WFWorkflowActions"][0]["WFWorkflowActionParameters"]
     assert request["WFURL"] == "http://ninaivu-admin.local:3000/api/admin/intents/backup"
     header = request["WFHTTPHeaders"]["Value"]["WFDictionaryFieldValueItems"][0]
     assert header["WFValue"]["Value"]["string"] == "the-key"
-    memories = plistlib.loads((tmp_path / "Spectrum memories.shortcut").read_bytes())
+    memories = plistlib.loads((tmp_path / "Ninaivu memories.shortcut").read_bytes())
     assert memories["WFWorkflowActions"][0]["WFWorkflowActionParameters"]["WFURLActionURL"] \
         == "http://ninaivu.local/#memories"
     # The family app's two carry no key: they only open its address.
-    assert b"the-key" not in (tmp_path / "Search Spectrum.shortcut").read_bytes()
+    assert b"the-key" not in (tmp_path / "Search Ninaivu.shortcut").read_bytes()
 
 
 def test_every_variable_points_at_an_action_that_is_there():

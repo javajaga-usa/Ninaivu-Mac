@@ -259,6 +259,48 @@ def test_the_app_intents_compile(tmp_path):
     assert out.is_file()
 
 
+@pytest.mark.skipif(sys.platform != "darwin" or not shutil.which("xcrun"),
+                    reason="Apple's App Intents tools are on a Mac")
+def test_siri_is_told_of_the_intents_and_every_phrase_says_ninaivu(tmp_path):
+    """build.sh's way: the compiler gathers the intents' constant values and
+    Xcode's metadata tool turns them into Metadata.appintents, which is what
+    Siri and Shortcuts read. Every phrase names the app, so each is said with
+    "Ninaivu" in it."""
+    import json                                                        # noqa: PLC0415
+    meta = subprocess.run(["xcrun", "--find", "appintentsmetadataprocessor"],
+                          capture_output=True, text=True, timeout=60).stdout.strip()
+    if not meta:
+        pytest.skip("Xcode's App Intents metadata tool is not here")
+    sdk = subprocess.run(["xcrun", "--show-sdk-path"], capture_output=True, text=True,
+                         timeout=60).stdout.strip()
+    protocols = tmp_path / "protocols.json"
+    protocols.write_text(json.dumps(["AppIntent", "AppShortcutsProvider", "AppEntity",
+                                     "EntityQuery", "AppEnum"]))
+    consts, binary = tmp_path / "intents.swiftconstvalues", tmp_path / "ninaivu"
+    done = subprocess.run(
+        ["xcrun", "swiftc", "-O", "-wmo", "-parse-as-library", "-target", "arm64-apple-macos14.0",
+         "-sdk", sdk, "-module-name", "Ninaivu", "-emit-const-values-path", str(consts),
+         "-Xfrontend", "-const-gather-protocols-file", "-Xfrontend", str(protocols),
+         str(_SWIFT), "-o", str(binary)], capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    (tmp_path / "sources.txt").write_text(f"{_SWIFT}\n")
+    (tmp_path / "consts.txt").write_text(f"{consts}\n")
+    done = subprocess.run(
+        [meta, "--output", str(tmp_path / "out"),
+         "--toolchain-dir", str(Path(meta).parents[2]), "--module-name", "Ninaivu",
+         "--sdk-root", sdk, "--xcode-version", "0", "--platform-family", "macOS",
+         "--deployment-target", "14.0", "--target-triple", "arm64-apple-macos14.0",
+         "--source-file-list", str(tmp_path / "sources.txt"),
+         "--swift-const-vals-list", str(tmp_path / "consts.txt"),
+         "--binary-file", str(binary)], capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    data = json.loads((tmp_path / "out" / "Metadata.appintents" / "extract.actionsdata").read_text())
+    assert set(data["actions"]) == {"BackUpNow", "ShowThisDayLastYear", "AskNinaivu"}
+    phrases = [p["key"] for shortcut in data["autoShortcuts"] for p in shortcut["phraseTemplates"]]
+    assert phrases and all("${applicationName}" in phrase for phrase in phrases)
+    assert "${applicationName} memories" in phrases
+
+
 #: The probe's entry point: the same client the intents use, pointed at a
 #: running Ninaivu in the state directory the environment names. Compiled
 #: together with the intents file whose own entry point ("@main") is taken

@@ -3,10 +3,10 @@
 ``ninaivu shortcuts`` writes four Shortcuts into a folder, ready to AirDrop
 or open on the device that should have them:
 
-* **Spectrum memories** opens the family app on this day in past years.
-* **Search Spectrum** asks what to look for and opens the family app on it.
-* **Spectrum backup** makes one backup now.
-* **Ask Spectrum** asks a question about the photographs and reads the
+* **Ninaivu memories** opens the family app on this day in past years.
+* **Search Ninaivu** asks what to look for and opens the family app on it.
+* **Ninaivu backup** makes one backup now.
+* **Ask Ninaivu** asks a question about the photographs and reads the
   answer out.
 
 Each is said to Siri by its name. The first two only open the family app's
@@ -109,11 +109,11 @@ def build(family_url: str, console_url: str, key: str) -> dict[str, dict[str, An
     asked, coded, made, answer = (str(uuid.uuid4()).upper() for _ in range(4))
     question, sent, value = (str(uuid.uuid4()).upper() for _ in range(3))
     return {
-        "Spectrum memories": _workflow([
+        "Ninaivu memories": _workflow([
             _action("url", WFURLActionURL=f"{family_url}/#memories"),
             _action("openurl"),
         ], colour=4282601983, glyph=59511),
-        "Search Spectrum": _workflow([
+        "Search Ninaivu": _workflow([
             _action("ask", UUID=asked, WFAskActionPrompt="What should I look for?"),
             _action("urlencode", UUID=coded,
                     WFInput=_text((asked, "Provided Input"))),
@@ -121,18 +121,18 @@ def build(family_url: str, console_url: str, key: str) -> dict[str, dict[str, An
                     WFURLActionURL=_text(f"{family_url}/?q=", (coded, "URL Encoded Text"))),
             _action("openurl", WFInput=_text((made, "URL"))),
         ], colour=4282601983, glyph=59446),
-        "Spectrum backup": _workflow([
+        "Ninaivu backup": _workflow([
             _post(f"{console_url}/api/admin/intents/backup", key, answer),
-            _action("notification", WFNotificationActionTitle="Spectrum",
-                    WFNotificationActionBody="Spectrum is making a backup now."),
+            _action("notification", WFNotificationActionTitle="Ninaivu",
+                    WFNotificationActionBody="Ninaivu is making a backup now."),
         ], colour=463140863, glyph=61440),
-        "Ask Spectrum": _workflow([
+        "Ask Ninaivu": _workflow([
             _action("ask", UUID=question, WFAskActionPrompt="What would you like to know?"),
             _post(f"{console_url}/api/admin/intents/ask", key, sent,
                   question=_text((question, "Provided Input"))),
             _action("getvalueforkey", UUID=value, WFDictionaryKey="text",
                     WFInput=_text((sent, "Contents of URL"))),
-            _action("showresult", Text=_text("Spectrum: ", (value, "Dictionary Value"))),
+            _action("showresult", Text=_text("Ninaivu: ", (value, "Dictionary Value"))),
         ], colour=4282601983, glyph=59772),
     }
 
@@ -174,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="ninaivu shortcuts",
         description="Write Siri Shortcuts for an iPhone, an iPad or another Mac. "
                     "Making them again makes a new key; the Shortcuts made before stop working.")
-    parser.add_argument("folder", nargs="?", default=str(Path.home() / "Desktop" / "Spectrum Shortcuts"),
+    parser.add_argument("folder", nargs="?", default=str(Path.home() / "Desktop" / "Ninaivu Shortcuts"),
                         help="where to write them (default: a folder on the Desktop)")
     parser.add_argument("--family-url", default=FAMILY_URL,
                         help=f"the family app's address (default {FAMILY_URL})")
@@ -190,7 +190,7 @@ def main(argv: list[str] | None = None) -> int:
     for path, signed in written:
         print(f"  {'✓' if signed else '·'} {path}" + ("" if signed else "  (not signed)"))
     print("\nAirDrop them to the iPhone or iPad, or open them on another Mac, and say "
-          "\"Hey Siri\" with a Shortcut's name. Spectrum backup and Ask Spectrum carry "
+          "\"Hey Siri\" with a Shortcut's name. Ninaivu backup and Ask Ninaivu carry "
           "a key: keep them to yourself. Making them again turns the old ones away.")
     if not all(signed for _, signed in written):
         print("Some could not be signed on this Mac; the device opening them must allow "

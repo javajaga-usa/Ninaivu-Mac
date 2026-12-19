@@ -274,6 +274,33 @@ struct AskNinaivu: AppIntent {
 // Opening Ninaivu
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// What Siri hears: the phrases need no setting up, and every one says the
+// app's own name, Ninaivu.
+// ---------------------------------------------------------------------------
+
+struct NinaivuShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: BackUpNow(),
+                    phrases: ["Back up \(.applicationName)",
+                              "Make a \(.applicationName) backup",
+                              "\(.applicationName) backup"],
+                    shortTitle: "Back up now",
+                    systemImageName: "externaldrive.badge.timemachine")
+        AppShortcut(intent: ShowThisDayLastYear(),
+                    phrases: ["\(.applicationName) memories",
+                              "Show this day last year in \(.applicationName)",
+                              "What happened this day last year in \(.applicationName)"],
+                    shortTitle: "This day last year",
+                    systemImageName: "calendar")
+        AppShortcut(intent: AskNinaivu(),
+                    phrases: ["Ask \(.applicationName)",
+                              "Ask \(.applicationName) a question"],
+                    shortTitle: "Ask Ninaivu",
+                    systemImageName: "questionmark.bubble")
+    }
+}
+
 @main
 enum NinaivuMain {
     static func main() {

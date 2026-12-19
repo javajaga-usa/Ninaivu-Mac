@@ -167,12 +167,43 @@ if [ -x "$sn" ]; then
             tools_sdk="${sn%/usr/bin/swiftc}/SDKs/MacOSX.sdk"
             [ -d "$tools_sdk" ] && sdk="-sdk $tools_sdk" ;;
     esac
+    # The constant values the compiler gathers are what Apple's metadata tool
+    # reads to tell Siri and Shortcuts about the intents and their phrases;
+    # without the tool (it comes with Xcode, not the Command Line Tools) the
+    # intents still run but Siri does not know of them.
+    printf '%s' '["AppIntent","EntityQuery","AppEntity","TransientEntity","AppEnum","AppShortcutProviding","AppShortcutsProvider","AnyResolverProviding","AppIntentsPackage","DynamicOptionsProvider"]' \
+        > "$build/intent-protocols.json"
     # shellcheck disable=SC2086
-    if "$sn" -O -parse-as-library -target arm64-apple-macos14.0 $sdk \
+    if "$sn" -O -wmo -parse-as-library -target arm64-apple-macos14.0 $sdk \
+            -module-name Ninaivu \
+            -emit-const-values-path "$build/ninaivu.swiftconstvalues" \
+            -Xfrontend -const-gather-protocols-file -Xfrontend "$build/intent-protocols.json" \
             "$here/ninaivu_intents.swift" -o "$app/Contents/MacOS/ninaivu" \
             2>"$build/intents-compile.log"; then
         install -m 0755 "$here/launcher.sh" "$app/Contents/MacOS/ninaivu-launcher"
         echo "the App Intents are compiled into the app's executable"
+        meta="$(xcrun --find appintentsmetadataprocessor 2>/dev/null || true)"
+        if [ -n "$meta" ]; then
+            echo "$here/ninaivu_intents.swift" > "$build/intent-sources.txt"
+            echo "$build/ninaivu.swiftconstvalues" > "$build/intent-consts.txt"
+            toolchain="$(cd "$(dirname "$meta")/../.." && pwd)"
+            if "$meta" --output "$app/Contents/Resources" --toolchain-dir "$toolchain" \
+                    --module-name Ninaivu --sdk-root "$(xcrun --show-sdk-path)" \
+                    --xcode-version "$(xcodebuild -version 2>/dev/null | awk '/Build version/ {print $3}')" \
+                    --platform-family macOS --deployment-target 14.0 \
+                    --target-triple arm64-apple-macos14.0 \
+                    --source-file-list "$build/intent-sources.txt" \
+                    --swift-const-vals-list "$build/intent-consts.txt" \
+                    --binary-file "$app/Contents/MacOS/ninaivu" \
+                    >"$build/intents-metadata.log" 2>&1 \
+                    && [ -f "$app/Contents/Resources/Metadata.appintents/extract.actionsdata" ]; then
+                echo "Siri and Shortcuts are told of the App Intents (Metadata.appintents)"
+            else
+                echo "warning: the App Intents metadata was not made; Siri will not list them: $(tail -1 "$build/intents-metadata.log")" >&2
+            fi
+        else
+            echo "warning: no App Intents metadata tool (it comes with Xcode); Siri will not list the intents" >&2
+        fi
     else
         echo "warning: the App Intents did not compile; the app ships without them: $(head -1 "$build/intents-compile.log")" >&2
     fi
