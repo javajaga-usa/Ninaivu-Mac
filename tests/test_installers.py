@@ -172,14 +172,11 @@ def test_each_download_is_checked_by_opening_its_one_starter():
 def test_the_check_finds_each_systems_one_starter(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(ROOT / "tools"))
     check_portable = importlib.import_module("check_portable")
-    windows, mac, linux = tmp_path / "w", tmp_path / "m", tmp_path / "l"
-    (windows / "app").mkdir(parents=True)
-    (windows / "Ninaivu.exe").write_bytes(b"MZ")
+    mac, linux = tmp_path / "m", tmp_path / "l"
     (mac / "Ninaivu.app" / "Contents" / "MacOS").mkdir(parents=True)
     (mac / "Ninaivu.app" / "Contents" / "MacOS" / "ninaivu").write_text("#!/bin/sh\n")
     (linux / "app").mkdir(parents=True)
     (linux / "ninaivu").write_bytes(b"\x7fELF")
-    assert check_portable.starter(windows) == windows / "Ninaivu.exe"
     assert check_portable.starter(mac) == mac / "Ninaivu.app" / "Contents" / "MacOS" / "ninaivu"
     assert check_portable.starter(linux) == linux / "ninaivu"
     with pytest.raises(check_portable.Failed):

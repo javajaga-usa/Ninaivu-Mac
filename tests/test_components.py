@@ -79,17 +79,17 @@ def test_only_an_admin(as_family, as_guest):
 
 def test_a_tool_comes_from_the_machines_package_manager(monkeypatch):
     monkeypatch.setattr(components.shutil, "which",
-                        lambda name, path=None: "C:/winget.exe" if name == "winget" else None)
-    monkeypatch.setattr(components.sys, "platform", "win32")
-    assert components.available_manager() == "winget"
+                        lambda name, path=None: "/opt/homebrew/bin/brew" if name == "brew" else None)
+    monkeypatch.setattr(components.sys, "platform", "darwin")
+    assert components.available_manager() == "brew"
     command = components.install_command("ffmpeg")
-    assert command[:4] == ["winget", "install", "--id", "Gyan.FFmpeg"]
+    assert command == ["brew", "install", "ffmpeg"]
 
 
 def test_with_no_package_manager_it_says_so_rather_than_trying(monkeypatch):
     """On a computer there is no pinned download for."""
     monkeypatch.setattr(components.shutil, "which", lambda name, path=None: None)
-    monkeypatch.setattr(components.sys, "platform", "win32")
+    monkeypatch.setattr(components.sys, "platform", "darwin")
     monkeypatch.setattr(components, "_machine", lambda: "riscv64")
     with pytest.raises(ValueError, match="no package manager"):
         components.install_command("ffmpeg")
@@ -257,10 +257,10 @@ def test_the_listing_says_what_is_missing_and_how(as_admin):
 # do with permissions.
 
 DENIED = [
-    r"C:\Github\Ninaivu\.venv\Scripts\python.exe -m pip install rapidocr>=3,<4",
+    "/Users/jaga/Ninaivu/.venv/bin/python -m pip install rapidocr>=3,<4",
     "Installing collected packages: opencv_python, rapidocr",
-    "ERROR: Could not install packages due to an OSError: [WinError 5] Access "
-    r"is denied: 'C:\Github\Ninaivu\.venv\Lib\site-packages\cv2\cv2.pyd'",
+    "ERROR: Could not install packages due to an OSError: [Errno 13] Permission "
+    "denied: '/Users/jaga/Ninaivu/.venv/lib/python3.15/site-packages/cv2/cv2.abi3.so'",
     "Check the permissions.",
 ]
 
@@ -514,7 +514,6 @@ def test_an_ffprobe_installed_after_ffmpeg_is_noticed(monkeypatch, tmp_path):
 @pytest.mark.parametrize("platform, machine, key, manager", [
     ("darwin", "arm64", "darwin-arm64", None),           # a Mac without Homebrew
     ("linux", "x86_64", "linux-x64", "apt-get"),         # apt needs root
-    ("win32", "AMD64", "win32-x64", None),               # no winget
 ])
 def test_without_a_usable_package_manager_ffmpeg_is_downloaded(
         monkeypatch, platform, machine, key, manager):

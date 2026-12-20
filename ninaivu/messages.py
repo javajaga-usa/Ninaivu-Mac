@@ -363,7 +363,6 @@ MESSAGES = (
     said('That change has already been undone.'),
     said('That change is no longer in the history.'),
     said('That could not be made out. Try again, a little closer.'),
-    said('That device did not answer: {exc}'),
     said('That did not work: {exc}'),
     said('That does not look like a Gemini API key.'),
     said('That face is not on this page'),

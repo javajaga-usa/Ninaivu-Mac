@@ -17,8 +17,7 @@ ends (:mod:`desktop.instance`). So a shortcut never opens a page that does
 not load, and never needs to know the port.
 
 On a Mac each is a small app of its own (a ``.app`` folder holding a
-one-line script and the icon), on Windows a ``.lnk``, on Linux a trusted
-``.desktop`` file.
+one-line script and the icon), on Linux a trusted ``.desktop`` file.
 
 **Only once.** On a Mac the system asks whether Ninaivu may use the Desktop
 folder; told no, nothing is placed and it is not tried again at every start
@@ -38,11 +37,9 @@ import json
 import os
 import plistlib
 import shlex
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Callable
 
 #: In the run-time folder: what was placed, where, and what it opened.
 RECORD = "desktop-shortcuts.json"
@@ -86,7 +83,7 @@ class Program:
 
 def _system(platform: str | None = None) -> str:
     platform = platform or sys.platform
-    return "win32" if platform.startswith("win") else "darwin" if platform == "darwin" else "linux"
+    return "darwin" if platform == "darwin" else "linux"
 
 
 def _app_bundle(path: str) -> Path | None:
@@ -108,7 +105,7 @@ def program(environ=None, platform: str | None = None, root: Path | None = None)
         root = ninaivu_root()
     if system == "linux" and environ.get("NINAIVU_PACKAGE") == "deb":
         # A Debian package is Linux's alone: its folder is a POSIX path
-        # whatever computer writes the shortcut (and the tests run on Windows).
+        # whatever computer writes the shortcut.
         return Program(("/usr/bin/ninaivu",),
                        PurePosixPath(environ.get("HOME", str(Path.home()))))
     launcher = environ.get("NINAIVU_LAUNCHER", "").strip()
@@ -118,12 +115,6 @@ def program(environ=None, platform: str | None = None, root: Path | None = None)
             bundle = _app_bundle(told) if told else None
             if bundle is not None:
                 return Program((), bundle.parent, bundle)
-    elif system == "win32":
-        if launcher and Path(launcher).suffix.lower() == ".exe":
-            return Program((launcher,), Path(launcher).parent)
-        if python.lower().endswith("python.exe"):     # pythonw: no console window
-            python = python[:-len("python.exe")] + "pythonw.exe"
-        return Program((python, str(root / "launcher" / "ninaivu_control.pyw")), root)
     else:
         from .linux_menu import PANEL_SCRIPT, portable_script
         portable = environ.get("NINAIVU_PORTABLE_ROOT", "").strip()
@@ -143,33 +134,14 @@ def desktop_folder(environ=None, platform: str | None = None) -> Path | None:
     if system == "linux":
         from .linux_menu import desktop_folder as linux_desktop
         return linux_desktop(environ)
-    if system == "win32" and platform is None:
-        found = _windows_desktop()
-        if found is not None:
-            return found
-    folder = Path(environ.get("USERPROFILE" if system == "win32" else "HOME", Path.home())) / "Desktop"
+    folder = Path(environ.get("HOME", Path.home())) / "Desktop"
     return folder if folder.is_dir() else None
-
-
-def _windows_desktop() -> Path | None:
-    """The Desktop Windows shows, which OneDrive may have moved."""
-    try:
-        import ctypes
-        buffer = ctypes.create_unicode_buffer(260)
-        # CSIDL_DESKTOPDIRECTORY: the folder, not the virtual Desktop.
-        if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, buffer) == 0 and buffer.value:
-            return Path(buffer.value)
-    except (AttributeError, OSError):
-        pass
-    return None
 
 
 def shortcut_path(desktop: Path, face: Face, platform: str | None = None) -> Path:
     system = _system(platform)
     if system == "darwin":
         return desktop / f"{face.name}.app"
-    if system == "win32":
-        return desktop / f"{face.name}.lnk"
     return desktop / f"local.ninaivu.{face.key}.desktop"
 
 
@@ -235,39 +207,6 @@ def write_linux(target: Path, face: Face, prog: Program, icon: Path) -> None:
     trust(target)
 
 
-def _ps(text: str) -> str:
-    """A PowerShell string literal."""
-    return "'" + str(text).replace("'", "''") + "'"
-
-
-def windows_script(made: list[tuple[Path, Face, Program, Path]]) -> str:
-    """One PowerShell run that writes every .lnk: WScript.Shell is how a
-    shortcut is made without a library of its own."""
-    lines = ["$ErrorActionPreference = 'Stop'", "$shell = New-Object -ComObject WScript.Shell"]
-    for target, face, prog, icon in made:
-        argv = [*prog.argv, *face.args]
-        arguments = subprocess.list2cmdline(argv[1:])
-        lines += [f"$link = $shell.CreateShortcut({_ps(target)})",
-                  f"$link.TargetPath = {_ps(argv[0])}",
-                  f"$link.Arguments = {_ps(arguments)}",
-                  f"$link.WorkingDirectory = {_ps(prog.workdir)}",
-                  f"$link.IconLocation = {_ps(f'{icon},0')}",
-                  f"$link.Description = {_ps(face.comment)}",
-                  "$link.Save()"]
-    return "\n".join(lines) + "\n"
-
-
-def write_windows(made, run: Callable = subprocess.run) -> None:
-    if not made:
-        return
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    done = run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                "-Command", "-"], input=windows_script(made), capture_output=True, text=True,
-               timeout=60, creationflags=flags)
-    if done.returncode != 0:
-        raise OSError((done.stderr or done.stdout or "PowerShell could not make the shortcuts").strip())
-
-
 def make_icon(face: Face, folder: Path, platform: str | None = None) -> Path:
     """The face's icon as this system wants it, in *folder*."""
     system = _system(platform)
@@ -276,13 +215,8 @@ def make_icon(face: Face, folder: Path, platform: str | None = None) -> Path:
     from PIL import Image
     folder.mkdir(parents=True, exist_ok=True)
     image = Image.open(face.icon).convert("RGBA")
-    if system == "darwin":
-        target = folder / f"{face.key}.icns"
-        image.save(target, "ICNS")
-    else:
-        target = folder / f"{face.key}.ico"
-        image.save(target, "ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128),
-                                         (256, 256)])
+    target = folder / f"{face.key}.icns"
+    image.save(target, "ICNS")
     return target
 
 
@@ -295,12 +229,10 @@ def _ours(path: Path, face: Face, record: dict, platform: str | None = None) -> 
     system = _system(platform)
     if system == "darwin":
         return (path / "Contents" / "Resources" / MAC_MARK).is_file()
-    if system == "linux":
-        try:
-            return f"{LINUX_MARK}={face.key}" in path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            return False
-    return path.is_file()
+    try:
+        return f"{LINUX_MARK}={face.key}" in path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def read_record(control: Path) -> dict:
@@ -319,7 +251,7 @@ def _write_record(control: Path, record: dict) -> None:
 
 
 def settle(control: Path, *, environ=None, platform: str | None = None, desktop: Path | None = None,
-           prog: Program | None = None, force: bool = False, run: Callable = subprocess.run) -> list[str]:
+           prog: Program | None = None, force: bool = False) -> list[str]:
     """Put the shortcuts on the Desktop the first time, and keep the ones
     still there pointing at this Ninaivu; the names of those it wrote.
 
@@ -350,30 +282,21 @@ def settle(control: Path, *, environ=None, platform: str | None = None, desktop:
             continue
         wanted.append((target, face, opens))
     written = []
-    windows = []
     done = bool(record.get("done"))
     try:
         for target, face, opens in wanted:
             icon = make_icon(face, icons, platform)
             if system == "darwin":
                 write_mac(target, face, prog, icon)
-            elif system == "linux":
-                write_linux(target, face, prog, icon)
             else:
-                windows.append((target, face, prog, icon))
+                write_linux(target, face, prog, icon)
             placed[str(target)] = opens
             written.append(face.name)
-        write_windows(windows, run)
         done = True
     except PermissionError:
         # The Desktop may not be written to: on a Mac, the person was asked
         # and said no. That is an answer; it is not asked for at every start.
         done = True
-        raise
-    except BaseException:
-        if windows:                       # none of the .lnk files is known to be there
-            for target, _face, _prog, _icon in windows:
-                placed.pop(str(target), None)
         raise
     finally:
         # Also when a write failed part-way: what was placed is ours, and is

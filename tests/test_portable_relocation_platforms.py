@@ -15,7 +15,7 @@ def _package(path, system, label=None):
         (path / '.ninaivu-portable').touch()
         (path / 'Ninaivu.app').mkdir()
     else:
-        (path / ('Ninaivu.exe' if system == 'win32' else 'ninaivu')).touch()
+        (path / 'ninaivu').touch()
         (path / 'app/python').mkdir(parents=True)
     state = path / ('.ninaivu' if system == 'linux' else 'data')
     if label:
@@ -30,7 +30,7 @@ def _package(path, system, label=None):
     return state
 
 
-@pytest.mark.parametrize('system', ['linux', 'darwin', 'win32'])
+@pytest.mark.parametrize('system', ['linux', 'darwin'])
 @pytest.mark.parametrize('when', ['before-upgrade', 'after-upgrade'])
 def test_each_portable_layout_rolls_back_the_live_relocated_index(tmp_path, monkeypatch, system, when):
     monkeypatch.setattr(portable, '_system', lambda platform=None: system)

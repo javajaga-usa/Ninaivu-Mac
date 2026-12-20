@@ -196,8 +196,7 @@ def python_for_server(root: Path, platform: str | None = None) -> Path:
     told = os.environ.get('NINAIVU_PYTHON')
     if told:
         return Path(told)
-    platform = platform or sys.platform
-    venv = root / '.venv' / ('Scripts/python.exe' if platform == 'win32' else 'bin/python')
+    venv = root / '.venv' / 'bin/python'
     if venv.is_file() or not os.environ.get('NINAIVU_HOME'):
         # A checkout: its .venv, present or (the setup not run yet) expected.
         return venv

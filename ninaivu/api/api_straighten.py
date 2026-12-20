@@ -4,17 +4,16 @@ Split out of api.py. The routes, their paths and their blueprints are exactly
 as they were."""
 
 from __future__ import annotations
-from ..words import refusal
 
 import math
 import time
 
-from flask import abort, current_app, jsonify, request
+from flask import abort, current_app, jsonify
 from ..server import auth
 from ..media import media, straighten
 from ..storage import resume
 from ..server.auth import current_user, require_admin
-from ._body import folder_text, json_object
+from ._body import json_object
 
 # The blueprints and the shared helpers stay in api.py: these routes
 # are registered on the same two blueprints they always were, so every
@@ -250,52 +249,22 @@ def straighten_undo():
 # which is management, not something the family app offers.
 
 
+#: Why a phone or camera is not listed: a Mac does not show one as a folder.
+#: Its photographs come in through Apple Photos (the Library page's Bring in
+#: Apple Photos) or Image Capture, then the folder they land in is imported.
+PHONE_REASON = ("A Mac does not open a phone or camera as a folder. Bring its photos in "
+                "with Apple Photos or Image Capture, then import that folder.")
+
+
 @admin_only.get("/api/devices")
 @require_admin
 def devices_list():
-    """Every phone or camera Windows can see, or why it cannot see any.
-
-    Deliberately its own endpoint and the first thing the Archive tab calls:
-    a device that cannot be listed will never be copied from either, and
-    finding that out in a second beats finding it out forty minutes into a
-    transfer.
-    """
-    from ..utils import devices                                   # noqa: PLC0415
-
-    reason = devices.unavailable_reason()
-    if reason:
-        return jsonify({"available": False, "reason": reason, "devices": []})
-    try:
-        found = devices.list_devices()
-    except Exception as exc:                                # noqa: BLE001
-        return jsonify({"available": True, "error": str(exc), "devices": []}), 200
-    return jsonify({
-        "available": True,
-        "devices": found,
-        "hint": ("Nothing is listed. Unlock the phone and tap Trust — Windows "
-                 "hides the storage until you do." if not found else ""),
-    })
+    """The phones and cameras that can be read directly: none on a Mac, and why."""
+    return jsonify({"available": False, "reason": PHONE_REASON, "devices": []})
 
 
 @admin_only.get("/api/devices/browse")
 @require_admin
 def devices_browse():
-    """List one folder on a device, so the picker can walk into it."""
-    from ..utils import devices                                   # noqa: PLC0415
-
-    raw = folder_text(request.args.get("path", ""))
-    reason = devices.unavailable_reason()
-    if reason:
-        return jsonify({"error": reason}), 501
-    try:
-        entries = devices.list_folder(raw)
-    except FileNotFoundError as exc:
-        return jsonify({"error": str(exc)}), 404
-    except Exception as exc:                                # noqa: BLE001
-        return jsonify({**refusal("That device did not answer: {exc}", exc=exc)}), 502
-    return jsonify({
-        "path": raw or "This PC",
-        "entries": entries,
-        "folders": [e for e in entries if e.get("is_folder")],
-        "files": sum(1 for e in entries if not e.get("is_folder")),
-    })
+    """A folder on a phone: never one on a Mac (see :data:`PHONE_REASON`)."""
+    return jsonify({"error": PHONE_REASON}), 501

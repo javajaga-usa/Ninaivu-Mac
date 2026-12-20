@@ -19,7 +19,7 @@ What it does
    admin console), so a busy port never blocks a start.
 5. Launches both and opens your browser.
 
-Works on Windows, macOS and Linux with only the standard library.
+Works on macOS with only the standard library.
 """
 
 from __future__ import annotations
@@ -74,7 +74,6 @@ EXTRAS = [
     "opencv-python-headless>=4.8,<5",  # video posters; 5.0 dropped the Haar cascades
     "rawpy>=0.19",                # develop RAW files with no usable preview
     "exifread>=3.0",              # a second EXIF reader for the Archive tab
-    "comtypes>=1.4; sys_platform == 'win32'",  # read a phone over USB
     "cryptography>=42",           # --https without an openssl binary
     "psutil>=5.9,<8",             # the Server page's readings and process monitoring
     "blake3>=1.0,<2",             # content fingerprints, the fast way
@@ -82,8 +81,7 @@ EXTRAS = [
 ]
 AI = ["torch", "open_clip_torch"]
 
-IS_WINDOWS = os.name == "nt"
-ANSI = sys.stdout.isatty() and not IS_WINDOWS or os.environ.get("WT_SESSION")
+ANSI = sys.stdout.isatty()
 
 
 def paint(text: str, code: str) -> str:
@@ -133,7 +131,7 @@ def use_utf8_output() -> None:
 # ---------------------------------------------------------------------------
 
 def venv_python(root: Path) -> Path:
-    return root / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
+    return root / "bin/python"
 
 
 def in_virtualenv() -> bool:
@@ -158,7 +156,7 @@ def too_old(python: Path) -> bool:
 
 def links_refused(exc: BaseException) -> bool:
     """Whether making the venv failed because the drive takes no symlinks."""
-    return (not IS_WINDOWS and isinstance(exc, OSError)
+    return (isinstance(exc, OSError)
             and exc.errno in (errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP))
 
 
@@ -459,12 +457,9 @@ def port_free(host: str, port: int) -> bool | None:
     """True if nothing holds *port*, False if something does, and None when this
     user may not bind it on *host* at all — which is not the same as taken."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        if IS_WINDOWS and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        elif not IS_WINDOWS:
-            # As the server binds (see port_is_free in ninaivu/__main__.py): a
-            # listener still refuses it, a restart's closed connections do not.
-            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # As the server binds (see port_is_free in ninaivu/__main__.py): a
+        # listener still refuses it, a restart's closed connections do not.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind((host, port))
             return True
@@ -638,18 +633,6 @@ def main() -> int:
         say(f"This account may not use port {args.port}, so the family app is on {port}.")
     elif port != args.port:
         warn(f"Port {args.port} is busy — using {port} for the family app.")
-        if args.port == 80 and IS_WINDOWS:
-            # The single most common reason 80 is taken on a Windows machine
-            # that didn't ask for a web server: IIS ships disabled but
-            # installed on many editions, and a stray "World Wide Web
-            # Publishing Service" holds the port even though nothing is
-            # actually served from it.
-            warn('(Often IIS — the "World Wide Web Publishing Service" — or '
-                 "Docker Desktop/Skype. Free up port 80 to get the no-port "
-                 "address back.)")
-        elif args.port == 443 and IS_WINDOWS:
-            warn('(Often IIS, VMware Workstation, or Docker Desktop holding port 443. '
-                 "Free up port 443 to get the standard HTTPS port back.)")
     admin_port = find_port(args.host, args.admin_port)
     if admin_port == port:
         admin_port = find_port(args.host, port + 1)

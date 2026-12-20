@@ -113,7 +113,6 @@ module = [
     "cv2.*",
     "rawpy.*",
     "exifread.*",
-    "comtypes.*",
 ]
 ignore_missing_imports = true
 

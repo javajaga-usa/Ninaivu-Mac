@@ -150,7 +150,7 @@ def configure(state_dir: Path | str, debug: bool = False,
         # ourselves, and would bury it. Werkzeug serves every HTTPS start and
         # writes a line per request: a gallery of thumbnails was 13,000 lines
         # in five hours, enough to rotate the night's scan out of the file.
-        for noisy in ("PIL", "urllib3", "watchdog", "comtypes", "waitress",
+        for noisy in ("PIL", "urllib3", "watchdog", "waitress",
                       "werkzeug"):
             logging.getLogger(noisy).setLevel(logging.WARNING)
 

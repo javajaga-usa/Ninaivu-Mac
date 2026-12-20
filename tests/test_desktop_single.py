@@ -200,16 +200,6 @@ def test_on_a_mac_the_icon_joins_tks_loop_on_the_main_thread(fake_pystray):
     assert made.visible is False and ("stop", None) in made.calls
 
 
-def test_on_windows_the_icon_has_its_own_loop_on_its_own_thread(fake_pystray):
-    icon = tray.attach(Host(), platform="win32")
-    made = FakeIcon.made[0]
-    for _ in range(50):
-        if made.calls:
-            break
-        time.sleep(0.02)
-    assert made.calls == [("run", False)] and icon.shown
-
-
 def test_on_linux_it_is_the_x11_tray_and_shown_only_where_there_is_one(fake_pystray, monkeypatch):
     monkeypatch.delenv("PYSTRAY_BACKEND", raising=False)
     icon = tray.attach(Host(), platform="linux")

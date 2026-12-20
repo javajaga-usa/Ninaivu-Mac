@@ -46,32 +46,13 @@ UNDATED_FOLDER = 'Unknown-Date'
 
 
 def strip_long_prefix(path):
-    r"""
-    Remove a \\?\ prefix, on every platform.
-
-    Deliberately unguarded. This is the function comparisons go through, and
-    a comparison must never depend on which form a path happens to be
-    carrying. No real path on any platform begins with \\?\, so stripping it
-    unconditionally is safe.
-    """
-    if not isinstance(path, str):
-        return path
-    if path.startswith('\\\\?\\UNC\\'):
-        return '\\\\' + path[8:]
-    if path.startswith('\\\\?\\'):
-        return path[4:]
+    """The path itself: Windows' ``\\\\?\\`` long-path prefix never occurs on
+    the Mac this edition runs on. Kept as the seam comparisons go through."""
     return path
 
 
 def normalise(path):
-    """Absolute, symlink-resolved, case-folded on Windows. Used for comparisons only."""
-    try:
-        from ..utils import devices
-        if devices and devices.looks_like_device_path(path):
-            cleaned = str(path or '').strip().strip('"').replace('/', '\\')
-            return os.path.normcase(cleaned)
-    except Exception:
-        pass
+    """Absolute and symlink-resolved. Used for comparisons only."""
     p = os.path.realpath(os.path.abspath(os.path.expanduser(strip_long_prefix(path))))
     return os.path.normcase(strip_long_prefix(p))
 
@@ -348,17 +329,7 @@ def normalise_sources(sources, default_types=None):
             types = default
         if not path:
             continue
-        try:
-            from ..utils import devices
-            is_device = devices and devices.looks_like_device_path(path)
-        except Exception:
-            is_device = False
-        if is_device:
-            norm_p = str(path).strip().strip('"').replace('/', '\\')
-            out.append({'path': norm_p, 'types': types})
-        else:
-            out.append({'path': os.path.abspath(os.path.expanduser(path)),
-                        'types': types})
+        out.append({'path': os.path.abspath(os.path.expanduser(path)), 'types': types})
     return out
 
 
@@ -423,18 +394,12 @@ def _unplugged_drive(path):
 
 
 def _relative_paths(sources):
-    """The sources given without a full path (a phone's path aside)."""
+    """The sources given without a full path."""
     out = []
     for entry in sources or []:
         path = str((entry.get('path') if isinstance(entry, dict) else entry) or '').strip()
         if not path:
             continue
-        try:
-            from ..utils import devices                              # noqa: PLC0415
-            if devices.looks_like_device_path(path):
-                continue
-        except Exception:                                    # noqa: BLE001
-            pass
         if not os.path.isabs(os.path.expanduser(path)):
             out.append(path)
     return out
@@ -482,28 +447,7 @@ def validate_job(sources, destination, protected=()):
 
     sources = [e['path'] for e in entries]
 
-    try:
-        from ..utils import devices
-    except Exception:
-        devices = None
-
     for s in sources:
-        if devices and devices.looks_like_device_path(s):
-            reason = devices.unavailable_reason()
-            if reason:
-                problems.append(_say(said("Source “{path}” is a phone or camera: {reason}"),
-                                     path=s, reason=reason))
-                continue
-            try:
-                exists = getattr(devices, 'folder_exists', lambda p: bool(devices.list_folder(p)))(s)
-                if not exists:
-                    problems.append(_say(
-                        said("“{path}” is not on the device any more. If the phone has locked itself, unlock it and try again. Windows hides the storage until you do."),
-                        path=s))
-            except Exception as exc:
-                problems.append(_say(said("Source “{path}” on the device could not be read: {reason}"),
-                                     path=s, reason=exc))
-            continue
         if os.path.isdir(s):
             continue
         problems.append(_why_not_a_folder(s, 'Source'))

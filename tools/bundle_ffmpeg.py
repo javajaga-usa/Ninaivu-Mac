@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the pinned ffmpeg and ffprobe into a portable build's program files.
 
-    python tools/bundle_ffmpeg.py DEST [--machine win32-x64|darwin-arm64|linux-x64]
+    python tools/bundle_ffmpeg.py DEST [--machine darwin-arm64|linux-x64]
 
 The same builds the console's Extras page downloads (``FFMPEG_BUILDS`` in
 ninaivu/media/components.py: an exact release, its size and its SHA-256),

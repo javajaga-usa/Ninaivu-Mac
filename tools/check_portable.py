@@ -53,7 +53,6 @@ from contextlib import closing
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-WINDOWS = sys.platform == "win32"
 
 #: Set by :func:`main`: where every program here starts, never a checkout,
 #: whose own ninaivu/ would be imported instead of the download's.
@@ -128,14 +127,6 @@ def unpack(archive: Path, into: Path) -> Path:
     else:
         raise Failed(f"not a portable download: {archive}")
     made = [p for p in staging.iterdir() if p.name != "__MACOSX"]
-    if WINDOWS and archive.suffix == ".zip":
-        # The Windows zip holds Ninaivu.exe, app\ and logs\ at its top, as
-        # Explorer's Extract All puts them into a folder named after it.
-        names = sorted(p.name for p in made)
-        expect(names == ["Ninaivu.exe", "app", "logs"], f"the zip holds Ninaivu.exe, app and logs ({names})")
-        target = into / archive.stem
-        staging.rename(target)
-        return target
     if len(made) != 1 or not made[0].is_dir():
         raise Failed(f"{archive.name} unpacked to {[p.name for p in made]}, not one folder")
     target = into / made[0].name
@@ -151,7 +142,7 @@ def without_ffmpeg(path: str) -> str:
     for folder in path.split(os.pathsep):
         if not folder:
             continue
-        if any((Path(folder) / f"{tool}{'.exe' if WINDOWS else ''}").exists() for tool in ("ffmpeg", "ffprobe")):
+        if any((Path(folder) / tool).exists() for tool in ("ffmpeg", "ffprobe")):
             continue
         kept.append(folder)
     return os.pathsep.join(kept)
@@ -167,31 +158,17 @@ class Portable:
         base = {key: value for key, value in os.environ.items()
                 if not key.startswith(("NINAIVU_", "PYTHON"))}
         base.update(NINAIVU_NO_DIALOG="1")
-        if not WINDOWS:
-            base["HOME"] = str(home)
-        if WINDOWS:
-            # As Ninaivu.exe sets them (installers/windows/portable/Ninaivu.cs).
-            app, data = folder / "app", folder / "data"
-            (data / "control").mkdir(parents=True, exist_ok=True)
-            (folder / "logs").mkdir(exist_ok=True)
-            base.update(NINAIVU_HOME=str(data / "control"), NINAIVU_STATE_DIR=str(data),
-                        NINAIVU_AI_MODELS_DIR=str(data / "ai-models"),
-                        NINAIVU_LOG_DIR=str(folder / "logs"), NINAIVU_PORTABLE="1",
-                        NINAIVU_PORTABLE_ROOT=str(folder), NINAIVU_PROGRAM_DIR=str(app),
-                        NINAIVU_LAUNCHER=str(folder / "Ninaivu.exe"), PYTHONNOUSERSITE="1")
-            self.python = str(app / "python" / "python.exe")
-            expect((app / "python" / "pythonw.exe").is_file(), "Ninaivu.exe's pythonw.exe is there")
-        else:
-            done = subprocess.run([str(self.launcher()), "--where"], env=base, cwd=str(WORK),
-                                  capture_output=True, text=True, timeout=120)
-            if done.returncode:
-                raise Failed(f"{folder.name}: --where failed: {done.stderr.strip()}")
-            told = dict(line.split("=", 1) for line in done.stdout.splitlines() if "=" in line)
-            base.update(told)
-            base.update(NINAIVU_PORTABLE="1", NINAIVU_PORTABLE_ROOT=str(folder), PYTHONNOUSERSITE="1")
-            if (folder / "Ninaivu.app").is_dir():
-                base["PYTHONDONTWRITEBYTECODE"] = "1"
-            self.python = told["NINAIVU_PYTHON"]
+        base["HOME"] = str(home)
+        done = subprocess.run([str(self.launcher()), "--where"], env=base, cwd=str(WORK),
+                              capture_output=True, text=True, timeout=120)
+        if done.returncode:
+            raise Failed(f"{folder.name}: --where failed: {done.stderr.strip()}")
+        told = dict(line.split("=", 1) for line in done.stdout.splitlines() if "=" in line)
+        base.update(told)
+        base.update(NINAIVU_PORTABLE="1", NINAIVU_PORTABLE_ROOT=str(folder), PYTHONNOUSERSITE="1")
+        if (folder / "Ninaivu.app").is_dir():
+            base["PYTHONDONTWRITEBYTECODE"] = "1"
+        self.python = told["NINAIVU_PYTHON"]
         self.env = base
         self.state = Path(base["NINAIVU_STATE_DIR"])
         self.models = Path(base["NINAIVU_AI_MODELS_DIR"])
@@ -326,7 +303,7 @@ def check_inside(portable: Portable) -> dict:
     expect(bool(found["libheif"]), "libheif for iPhone photos")
     expect(found["raqm"], "Tamil text layout (raqm and FriBiDi)")
     expect(bool(found["pip"]), "pip, for the AI models page and Extras")
-    if WINDOWS or sys.platform == "darwin" or os.environ.get("DISPLAY"):
+    if sys.platform == "darwin" or os.environ.get("DISPLAY"):
         shown = portable.run(PANEL, timeout=120).strip().splitlines()[-1]
         expect(shown.startswith("panel"), f"the Control Panel opens and draws ({shown})")
     return found
@@ -598,14 +575,14 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
                    "the model is ready, with what it needs installed")
     finally:
         again.stop()
-    if WINDOWS or sys.platform == "darwin" or os.environ.get("DISPLAY"):
+    if sys.platform == "darwin" or os.environ.get("DISPLAY"):
         open_the_starter(portable, photos, logs)
     expect(photo_hashes(photos) == before, "not one photograph was changed")
 
 
 def starter(folder: Path) -> Path:
     """The one thing in the download to open."""
-    for candidate in (folder / "Ninaivu.exe", folder / "Ninaivu.app" / "Contents" / "MacOS" / "ninaivu",
+    for candidate in (folder / "Ninaivu.app" / "Contents" / "MacOS" / "ninaivu",
                       folder / "ninaivu"):
         if candidate.is_file():
             return candidate
@@ -683,7 +660,7 @@ def _report_the_panel_start(report: Path, port: int, opened: subprocess.Popen) -
     print(f"   {told}")
     expect(told["kind"] == "done" and told["running"], f"opening it started Ninaivu ({told['answer']})")
     expect(told["title"] == "Ninaivu Control Panel", "in the Control Panel")
-    if (WINDOWS or sys.platform == "darwin") and not (told["tray"] and told["tray_shown"]):
+    if sys.platform == "darwin" and not (told["tray"] and told["tray_shown"]):
         # Said, not failed: a CI runner may have no desktop that shows tray
         # icons, and a release should not wait on that. The panel opening and
         # starting Ninaivu is what is required.
@@ -691,7 +668,7 @@ def _report_the_panel_start(report: Path, port: int, opened: subprocess.Popen) -
               f"(tray={told['tray']}, shown={told['tray_shown']}); check it by hand")
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=10) as answer:
         expect(answer.status == 200, "and Ninaivu serves")
-    # Ninaivu.exe ends at once; the panel it opened quits after the report.
+    # The starter ends at once; the panel it opened quits after the report.
     try:
         opened.wait(timeout=60)
     except subprocess.TimeoutExpired:

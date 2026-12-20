@@ -219,7 +219,7 @@ def attach(host: Any, platform: str | None = None) -> TrayIcon | None:
             # run_detached makes one that is not, and on X11 starts two
             # setup threads, one of which waits for ever).
             threading.Thread(target=icon.run, name="ninaivu-tray", daemon=True).start()
-            shown = platform == "win32" or x_tray_present(icon)
+            shown = x_tray_present(icon)
     except Exception:                                      # noqa: BLE001 — the window still works
         log.warning("could not put Ninaivu in the tray", exc_info=True)
         return None

@@ -138,14 +138,6 @@ def _shortcuts(cfg: Config) -> list[dict[str, str]]:
             entry["network"] = "1"
         out.append(entry)
 
-    try:
-        from ..utils import devices                                   # noqa: PLC0415
-        if devices.available():
-            for dev in devices.list_devices():
-                out.append({"name": f"{dev['name']} (device)", "path": dev["path"]})
-    except Exception:
-        pass
-
     # The drives plugged in now, by name, ahead of the usual folders: the one
     # just plugged in is what the picker is most often opened for, and it was
     # reached only through /Volumes or a drive letter.
@@ -196,39 +188,6 @@ def browse():
         target = Path(cfg.roots[0])
     else:
         target = _browse_roots(cfg)[0] if _browse_roots(cfg) else Path.home()
-
-    try:
-        from ..utils import devices                                   # noqa: PLC0415
-    except Exception:
-        devices = None
-
-    # Only where devices can be read: elsewhere the hint below names the device
-    # and says what to do, where this said only that it was a Windows feature.
-    if devices and devices.available() and devices.looks_like_device_path(raw):
-        try:
-            device_entries = devices.list_folder(raw)
-        except Exception as exc:                                  # noqa: BLE001
-            # Locked, unplugged, or no shell to ask: say what to do instead,
-            # not only what went wrong.
-            abort(400, description=f"{exc} Or c{_COPY_FIRST[1:]}")
-
-        norm = raw.replace("/", "\\").rstrip("\\")
-        parts = [p for p in norm.split("\\") if p]
-        parent = "\\".join(parts[:-1]) if len(parts) > 2 else ""
-
-        dirs = [
-            {"name": e["name"], "path": e["path"]}
-            for e in device_entries
-            if e.get("is_folder")
-        ]
-        return jsonify({
-            "path": raw,
-            "parent": parent,
-            "dirs": dirs[:500],
-            "shortcuts": _shortcuts(cfg),
-            "locked": False,
-            "selectable": True,
-        })
 
     # Kernel filesystems are refused as typed, on any host: on Windows "/proc"
     # resolves to C:\proc, which the rules would no longer recognise.

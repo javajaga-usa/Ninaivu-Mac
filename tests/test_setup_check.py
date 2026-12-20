@@ -125,36 +125,6 @@ def test_mac_firewall_off_is_fine(tmp_path):
                   "firewall").state == "ok"
 
 
-def test_windows_without_a_rule_gets_the_command_to_add_one(tmp_path):
-    def run(command):
-        if command[0] == "netsh":
-            return done("No rules match the specified criteria.")
-        return done("Private")
-    firewall = by_key(sc.check_ports(config(tmp_path, port=8080), probes(platform="win32", run=run)),
-                      "firewall")
-    assert firewall.state == "fix"
-    assert "localport=8080" in firewall.command
-
-
-def test_windows_rule_for_8080_does_not_cover_80(tmp_path):
-    def run(command):
-        if command[0] == "netsh":
-            return done("Rule Name: Ninaivu\nLocalPort: 8080\n")
-        return done("Private")
-    assert by_key(sc.check_ports(config(tmp_path), probes(platform="win32", run=run)),
-                  "firewall").state == "fix"
-
-
-def test_windows_public_network_is_a_fix(tmp_path):
-    def run(command):
-        if command[0] == "netsh":
-            return done("LocalPort: 80,3000")
-        return done("Public")
-    checks = sc.check_ports(config(tmp_path), probes(platform="win32", run=run))
-    assert by_key(checks, "network-profile").state == "fix"
-    assert by_key(checks, "firewall").state == "ok"
-
-
 def test_linux_ufw_on_gives_the_allow_command(tmp_path):
     run = lambda command: done("ENABLED=yes") if command[0] == "sh" else None    # noqa: E731
     firewall = by_key(sc.check_ports(config(tmp_path), probes(run=run)), "firewall")
@@ -178,12 +148,6 @@ def test_a_folder_gone_from_a_drive_that_is_there_is_not_called_unplugged(tmp_pa
     missing = by_key(sc.check_drives(cfg, probes(platform="darwin", exists=exists)),
                      "there:/Volumes/J Red/Photos")
     assert missing.title["text"] == "A folder Ninaivu uses is not there."
-
-
-def test_windows_drive_letter_is_named(tmp_path):
-    cfg = config(tmp_path, roots=["E:\\Photos"])
-    missing = by_key(sc.check_drives(cfg, probes(platform="win32")), "there:E:\\Photos")
-    assert missing.title["params"] == {"drive": "E:"}
 
 
 def test_a_nearly_full_disk_is_one_fix_for_every_folder_on_it(tmp_path):
@@ -308,12 +272,6 @@ def test_an_open_state_folder_gets_chmod(tmp_path):
     checks = sc.check_permissions(config(tmp_path), probes(mode=lambda p: stat.S_IFDIR | 0o755))
     private = by_key(checks, "state-private")
     assert private.state == "warn" and private.command.startswith("chmod 700 ")
-
-
-def test_windows_is_not_asked_about_posix_modes(tmp_path):
-    checks = sc.check_permissions(config(tmp_path), probes(platform="win32",
-                                                           mode=lambda p: stat.S_IFDIR | 0o777))
-    assert not [c for c in checks if c.key == "state-private"]
 
 
 def test_running_as_root_is_worth_a_look(tmp_path):

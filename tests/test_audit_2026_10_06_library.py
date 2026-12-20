@@ -504,26 +504,6 @@ def test_a_twin_outside_the_senders_folder_is_not_already_here(app, people):
 # A-19: a file of a size the device cannot state is not taken as arrived
 # --------------------------------------------------------------------------
 
-def test_a_staged_file_of_unknown_size_is_fetched_again(tmp_path, monkeypatch):
-    from ninaivu.utils import devices
-    target = tmp_path / "staging"
-    target.mkdir()
-    (target / "IMG_1.JPG").write_bytes(b"cut sho")          # cut off last time
-    fetched = []
-    monkeypatch.setattr(devices, "unavailable_reason", lambda: None)
-    monkeypatch.setattr(devices, "walk", lambda *a, **k: iter([
-        {"name": "IMG_1.JPG", "path": "Phone\\DCIM\\IMG_1.JPG", "exact_size": None}]))
-
-    def copy_one(path, dest_dir, name, expected, shown=0):
-        assert not (dest_dir / name).exists(), "the old file must go first"
-        fetched.append(name)
-        (dest_dir / name).write_bytes(b"cut short no more")
-    monkeypatch.setattr(devices, "_copy_one", copy_one)
-    result = devices.copy_out("Phone\\DCIM", target)
-    assert fetched == ["IMG_1.JPG"] and result["copied"] == 1
-    assert (target / "IMG_1.JPG").read_bytes() == b"cut short no more"
-
-
 # --------------------------------------------------------------------------
 # A-37: the folder is synced before a copy is recorded
 # --------------------------------------------------------------------------

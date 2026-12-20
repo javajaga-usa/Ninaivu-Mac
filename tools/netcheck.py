@@ -40,7 +40,7 @@ for _stream in (sys.stdout, sys.stderr):
             pass
 
 GREEN, RED, AMBER, DIM, OFF = "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
-if sys.platform == "win32" and not sys.stdout.isatty():
+if not sys.stdout.isatty():
     GREEN = RED = AMBER = DIM = OFF = ""
 
 
@@ -183,8 +183,7 @@ def mdns_lookup(name: str, via: str | None, timeout: float = 2.5) -> list[str]:
 
 def hosts_file_entry(name: str) -> str | None:
     """The address this computer's hosts file gives *name*, if it names it."""
-    hosts = (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/drivers/etc/hosts"
-             if sys.platform == "win32" else Path("/etc/hosts"))
+    hosts = Path("/etc/hosts")
     try:
         for line in hosts.read_text(encoding="utf-8", errors="replace").splitlines():
             parts = line.split("#", 1)[0].split()
@@ -212,69 +211,8 @@ def mac_firewall() -> str | None:
         return None
 
 
-def firewall_rule_exists(port: int) -> bool | None:
-    """Is there an inbound rule for Ninaivu's port? None if we cannot tell."""
-    if sys.platform != "win32":
-        return None
-    try:
-        result = subprocess.run(
-            ["netsh", "advfirewall", "firewall", "show", "rule", "name=Ninaivu"],
-            capture_output=True, text=True, timeout=10, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return str(port) in (result.stdout or "")
-
-
-def mdns_firewall_rule_exists() -> bool | None:
-    """Is there an inbound rule for mDNS discovery (UDP 5353)? None if we cannot tell."""
-    if sys.platform != "win32":
-        return None
-    try:
-        result = subprocess.run(
-            ["netsh", "advfirewall", "firewall", "show", "rule", "name=Ninaivu mDNS"],
-            capture_output=True, text=True, timeout=10, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return "5353" in (result.stdout or "")
-
-
-def network_is_public() -> bool | None:
-    """Windows only. A private-profile rule does nothing on a public network."""
-    if sys.platform != "win32":
-        return None
-    try:
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-Command",
-             "(Get-NetConnectionProfile | Where-Object "
-             "{ $_.IPv4Connectivity -ne 'Disconnected' }).NetworkCategory"],
-            capture_output=True, text=True, timeout=15, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    text = (result.stdout or "").strip()
-    if not text:
-        return None
-    return "Public" in text
-
-
 def firewall_hint(port: int, admin: int) -> None:
-    if sys.platform == "win32":
-        note("Windows, in order:")
-        note("")
-        note("a) Settings → Network & Internet → Wi-Fi → your network, and set")
-        note("   it to PRIVATE. A private-profile rule does nothing on a network")
-        note("   Windows considers public, which is an easy hour to lose.")
-        note("")
-        note("b) Open PowerShell AS ADMINISTRATOR — press Win, type powershell,")
-        note("   right-click 'Windows PowerShell' → Run as administrator. The")
-        note("   title bar must say 'Administrator:'. Without that the next")
-        note("   command fails with 'Access is denied' (System Error 5).")
-        note("")
-        note("c) Paste this. You do not need to cd anywhere first:")
-        note('   New-NetFirewallRule -DisplayName "Ninaivu" -Direction Inbound '
-             f"-Protocol TCP -LocalPort {port},{admin} -Action Allow -Profile Private")
-        note('   New-NetFirewallRule -DisplayName "Ninaivu mDNS" -Direction Inbound '
-             "-Protocol UDP -LocalPort 5353 -Action Allow -Profile Private")
-    elif sys.platform == "darwin":
+    if sys.platform == "darwin":
         note("macOS: System Settings → Network → Firewall → Options, and allow")
         note("incoming connections for Python.")
     else:
@@ -389,9 +327,7 @@ def main(argv: list[str] | None = None) -> int:
     pinned = hosts_file_entry(name)
     if pinned and pinned != best:
         note(f"This computer's hosts file sends {name} to {pinned}. That changes the")
-        note("name for this computer only — but an old computer with that line,")
-        note("added by Ninaivu's Windows setup, cannot reach Ninaivu by name any more:")
-        note("delete it from that computer's hosts file.")
+        note("name for this computer only: delete the line to let the network answer.")
     own = socket.gethostname().split(".")[0] + ".local"
     if own.lower() != name.lower() and best and best in mdns_lookup(own, best, timeout=1.5):
         note(f"This computer also answers as {own}, announced by the system itself:")
@@ -403,40 +339,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 4 -- the firewall, which is what a timeout usually means
     print("\n  4. Is anything blocking the connection?")
-    rule = firewall_rule_exists(port)
-    mdns_rule = mdns_firewall_rule_exists()
-    public = network_is_public()
     mac = mac_firewall()
-
-    if rule is False:
-        bad(f"no Windows Firewall rule lets devices reach port {port}.")
-        note("This is the usual cause of 'it loads forever and times out':")
-        note("Windows DROPS blocked connections rather than refusing them, so")
-        note("the phone gets no error at all — it just waits.")
-        note("")
-        firewall_hint(port, admin)
-        return 1
-    if rule is True:
-        ok(f"a Windows Firewall rule lets devices reach port {port}")
-
-    if mdns_rule is False:
-        warn("no firewall rule for mDNS (UDP 5353) exists.")
-        note(f"Phones and other devices will NOT be able to resolve '{name}',")
-        note("even though accessing by raw IP address works. In PowerShell,")
-        note("run as administrator:")
-        note('   New-NetFirewallRule -DisplayName "Ninaivu mDNS" -Direction Inbound '
-             "-Protocol UDP -LocalPort 5353 -Action Allow -Profile Private")
-    elif mdns_rule is True:
-        ok(f"Windows Firewall allows mDNS discovery (UDP 5353 for {name})")
-
-    if public is True:
-        bad("this network is set to PUBLIC in Windows.")
-        note("A private-profile rule does nothing on a public network — this is")
-        note("an easy hour to lose. Switch it in Settings → Network & Internet")
-        note("→ your network → Private.")
-        return 1
-    if public is False:
-        ok("the network is set to Private, so the rule applies")
 
     if mac == "off":
         ok("the macOS firewall is off, so nothing here blocks the connection")
@@ -448,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
     elif mac == "on":
         warn("the macOS firewall is on: make sure it allows Python.")
         firewall_hint(port, admin)
-    elif rule is None:
+    else:
         firewall_hint(port, admin)
 
     print()

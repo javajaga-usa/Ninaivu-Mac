@@ -7,7 +7,6 @@ from __future__ import annotations
 import plistlib
 import sys
 import threading
-import types
 
 import pytest
 
@@ -46,26 +45,6 @@ def test_a_mac_shortcut_opens_a_second_ninaivu_that_hands_over(tmp_path):
     assert "exec /usr/bin/open -n -a" in script and "--args --open family" in script
     assert "'" + str(prog.bundle) + "'" in script, "a folder name with a space is quoted"
     assert "--args" not in shortcuts.mac_script(PANEL, prog)
-
-
-def test_a_windows_shortcut_is_one_powershell_run(tmp_path):
-    prog = shortcuts.Program((r"C:\Users\Jaga's\Ninaivu\Ninaivu.exe",), tmp_path)
-    made = [(tmp_path / f"{face.name}.lnk", face, prog, tmp_path / f"{face.key}.ico")
-            for face in shortcuts.FACES]
-    script = shortcuts.windows_script(made)
-    assert script.count("$link.Save()") == 3
-    assert "Jaga''s" in script, "a quote in a path is doubled for PowerShell"
-    assert "$link.Arguments = '--open console'" in script
-    seen = []
-
-    def run(argv, **kwargs):
-        seen.append((argv, kwargs["input"]))
-        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
-    shortcuts.write_windows(made, run)
-    assert seen[0][0][0] == "powershell" and seen[0][1] == script
-    with pytest.raises(OSError, match="denied"):
-        shortcuts.write_windows(made, lambda argv, **k: types.SimpleNamespace(returncode=1, stdout="",
-                                                                               stderr="denied"))
 
 
 # -- placed once, kept right, never put back ---------------------------------------------
