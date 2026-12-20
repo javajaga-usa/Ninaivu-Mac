@@ -385,18 +385,24 @@ _last_percent: tuple[float, float] | None = None
 _cpu_lock = threading.Lock()
 
 
+#: How long a reading with nothing recent to compare against watches the cores.
+_SAMPLE_SECONDS = 0.1
+
+
 def _machine_cpu() -> float:
     """How busy every core has been, in percent.
 
     Since the last report when that was between a quarter of a second and
-    two minutes ago; otherwise measured over 0.3 s, which holds the request
-    that long. Every opening and every Refresh of the Performance page waited
-    the 0.3 s before. Not ``psutil.cpu_percent(interval=None)``: psutil keeps
+    two minutes ago; otherwise measured over a tenth of a second, which holds
+    the request that long. On a Mac with many cores a tenth of a second is
+    already well over a core-second of time counted: 0.3 s told no more and
+    made the page take a third of a second to open. Every opening and every
+    Refresh of the Performance page waited before. Not ``psutil.cpu_percent(interval=None)``: psutil keeps
     its "since the last call" per thread, and each request has its own.
 
     A report asked again within a quarter of a second (the page and its
     refresh, two tabs, a busy machine answering both late) is given the
-    reading just made rather than waiting 0.3 s for a new one: the interval
+    reading just made rather than waiting for a new one: the interval
     is too short to say anything the last reading did not, and the second
     request was the one held for it.
     """
@@ -413,7 +419,7 @@ def _machine_cpu() -> float:
     if previous is not None and 0.25 <= now - previous[0] <= 120 and total > previous[1]:
         percent = max(0.0, min(100.0, (busy - previous[2]) * 100 / (total - previous[1])))
     else:
-        percent = psutil.cpu_percent(interval=0.3)
+        percent = psutil.cpu_percent(interval=_SAMPLE_SECONDS)
     with _cpu_lock:
         _last_percent = (now, percent)
     return percent
