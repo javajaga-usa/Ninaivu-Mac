@@ -39,23 +39,34 @@ export function slowLink(to, { rtt = 300, down = 250000, up = 94000 } = {}) {
     if (!reachable) { client.destroy(); return; }
     const upstream = net.connect(Number(target.port || 80), target.hostname);
     sockets.add(client); sockets.add(upstream);
-    // Writes still on their way, each side: a side closing is passed on only
-    // once everything it sent has arrived. Closing a fixed round trip later
-    // cut off what a busy link had queued, and the browser got a truncated
-    // picture or page the real link would have delivered.
-    const pending = new Map([[client, 0], [upstream, 0]]);
+    // Each side's chunks go out strictly in the order they came, from one
+    // queue, each when its time on the link is up. A timer per chunk let Node
+    // fire two of them out of order (timers of different lengths are kept
+    // apart), and a reordered response reached the browser as garbage
+    // (ERR_INVALID_HTTP_RESPONSE). A side closing is passed on only once all
+    // it sent has arrived: closing a fixed round trip later cut off what a
+    // busy link still had queued.
+    const queues = new Map([[client, []], [upstream, []]]);
+    const timers = new Map();
     const ending = new Set();
-    const settle = (sock) => {
-      if (ending.has(sock) && pending.get(sock) === 0 && !sock.destroyed) sock.end();
+    const drain = (sock) => {
+      timers.delete(sock);
+      const queue = queues.get(sock);
+      while (queue.length && queue[0].due <= Date.now()) {
+        const { chunk } = queue.shift();
+        if (!sock.destroyed) sock.write(chunk);
+      }
+      if (queue.length) {
+        timers.set(sock, setTimeout(() => drain(sock), Math.max(0, queue[0].due - Date.now())));
+      } else if (ending.has(sock) && !sock.destroyed) {
+        sock.end();
+      }
     };
     const send = (sock, chunk, pipe) => {
-      pending.set(sock, pending.get(sock) + 1);
-      setTimeout(() => {
-        pending.set(sock, pending.get(sock) - 1);
-        if (!sock.destroyed) sock.write(chunk);
-        settle(sock);
-      }, pipe.slot(chunk.length));
+      queues.get(sock).push({ chunk, due: Date.now() + pipe.slot(chunk.length) });
+      if (!timers.has(sock)) drain(sock);
     };
+    const settle = (sock) => { if (!timers.has(sock)) drain(sock); };
     let open = false;
     const held = [];
     setTimeout(() => { open = true; held.splice(0).forEach((c) => send(upstream, c, uplink)); }, rtt);
