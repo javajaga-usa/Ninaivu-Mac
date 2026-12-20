@@ -513,7 +513,14 @@ def first_start(portable: Portable, photos: Path, logs: Path, found: dict) -> Se
     return server
 
 
-def ai_models(portable: Portable, server: Server) -> None:
+class NoBuildYet(Exception):
+    """ONNX Runtime publishes no build for the download's Python yet."""
+
+
+def ai_models(portable: Portable, server: Server) -> bool:
+    """The ONNX models, end to end; False, said and not failed, when ONNX
+    Runtime has no build for this Python yet (Spectrum runs Python 3.15, and
+    its own AI is Apple's, which needs no download)."""
     step("The AI models page: ONNX Runtime from Extras, a model, and a run")
     status, body = server.console.post("/api/admin/components/onnxruntime/install")
     expect(status in (200, 202), f"ONNX Runtime install started ({status} {body!r:.300})")
@@ -521,11 +528,19 @@ def ai_models(portable: Portable, server: Server) -> None:
     def installed():
         status, body = server.console.get("/api/admin/components")
         entry = {c["id"]: c for c in body["components"]}["onnxruntime"]
+        if (entry["status"] == "failed" or entry.get("error")) and \
+                "No build of this exists" in str(entry.get("error")):
+            raise NoBuildYet(entry.get("error"))
         if entry["status"] == "failed" or entry.get("error"):
             raise Failed(f"ONNX Runtime did not install: {entry.get('error')}\n" + "\n".join(entry.get("log", [])[-30:]))
         return entry if entry["installed"] or entry["status"] == "installed" else None
 
-    wait_for("ONNX Runtime installed", installed, AI_PATIENCE, 5.0, server=server)
+    try:
+        wait_for("ONNX Runtime installed", installed, AI_PATIENCE, 5.0, server=server)
+    except NoBuildYet as exc:
+        print(f"   warning: ONNX Runtime has no build for this Python yet ({exc}); "
+              "the ONNX models are not checked")
+        return False
     print("   ok: ONNX Runtime installed into the folder's Python")
     status, body = server.console.post("/api/admin/ai-models/upscale/download")
     expect(status in (200, 202), f"the upscale model's download started ({status})")
@@ -545,6 +560,7 @@ def ai_models(portable: Portable, server: Server) -> None:
            f"the model is kept in the folder's data ({model})")
     out = portable.run(RUN_MODEL, str(model), timeout=300).strip()
     expect("[1, 3, 128, 128]" in out, f"and it runs on this computer: {out}")
+    return True
 
 
 def check(download: Path, work: Path, *, ai: bool) -> None:
@@ -560,7 +576,7 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
     server = first_start(portable, photos, logs, found)
     try:
         if ai:
-            ai_models(portable, server)
+            ai = ai_models(portable, server)
     finally:
         server.stop()
     step("A second start, on the same folder")
