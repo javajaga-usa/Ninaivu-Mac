@@ -254,6 +254,19 @@ export const tileMethods = {
       clearTimeout(node.shimmerTimer);
       node.classList.remove('loading');
       this.prefetcher.pump();
+      // A picture cut short on its way (a dropped connection on a far or
+      // patchy link) is asked for again, twice, a moment apart. Giving up at
+      // once left that one tile blank for good after a fast scroll.
+      const src = img.getAttribute('src');
+      if (src && (node.retries || 0) < 2) {
+        node.retries = (node.retries || 0) + 1;
+        setTimeout(() => {
+          if (img.getAttribute('src') !== src || img.hidden || img.naturalWidth) return;
+          img.removeAttribute('src');
+          img.src = src;
+        }, 400 * node.retries);
+        return;
+      }
       // A thumbnail that will not load shows the sign for its kind, as an item
       // with none does. An empty square reads as the page still loading, or
       // the file being broken, and neither is usually true.
@@ -410,6 +423,7 @@ export const tileMethods = {
     // of the right colours rather than a wall of grey.
     node.style.backgroundColor = hasThumb && cell.swatch ? `#${cell.swatch}` : '';
     node.deferred = false;
+    node.retries = 0;
     if (hasThumb) {
       img.hidden = false;
       // Already holding the sharp one: keep it. Made while the scroll goes
