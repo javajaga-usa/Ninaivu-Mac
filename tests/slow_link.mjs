@@ -39,8 +39,22 @@ export function slowLink(to, { rtt = 300, down = 250000, up = 94000 } = {}) {
     if (!reachable) { client.destroy(); return; }
     const upstream = net.connect(Number(target.port || 80), target.hostname);
     sockets.add(client); sockets.add(upstream);
+    // Writes still on their way, each side: a side closing is passed on only
+    // once everything it sent has arrived. Closing a fixed round trip later
+    // cut off what a busy link had queued, and the browser got a truncated
+    // picture or page the real link would have delivered.
+    const pending = new Map([[client, 0], [upstream, 0]]);
+    const ending = new Set();
+    const settle = (sock) => {
+      if (ending.has(sock) && pending.get(sock) === 0 && !sock.destroyed) sock.end();
+    };
     const send = (sock, chunk, pipe) => {
-      setTimeout(() => { if (!sock.destroyed) sock.write(chunk); }, pipe.slot(chunk.length));
+      pending.set(sock, pending.get(sock) + 1);
+      setTimeout(() => {
+        pending.set(sock, pending.get(sock) - 1);
+        if (!sock.destroyed) sock.write(chunk);
+        settle(sock);
+      }, pipe.slot(chunk.length));
     };
     let open = false;
     const held = [];
@@ -52,8 +66,15 @@ export function slowLink(to, { rtt = 300, down = 250000, up = 94000 } = {}) {
       sockets.delete(client); sockets.delete(upstream);
     };
     client.on('error', close); upstream.on('error', close);
-    client.on('close', () => setTimeout(close, rtt));
-    upstream.on('close', () => setTimeout(close, rtt));
+    // One side finished: the other is ended once what is queued for it has
+    // gone, half a round trip after the last of it (when it reaches the far end).
+    const finish = (sock) => setTimeout(() => { ending.add(sock); settle(sock); }, rtt / 2);
+    client.on('end', () => finish(upstream));
+    upstream.on('end', () => finish(client));
+    client.on('close', () => finish(upstream));
+    upstream.on('close', () => finish(client));
+    const tidy = () => { if (client.destroyed && upstream.destroyed) { sockets.delete(client); sockets.delete(upstream); } };
+    client.on('close', tidy); upstream.on('close', tidy);
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({
     url: `http://127.0.0.1:${server.address().port}`,
