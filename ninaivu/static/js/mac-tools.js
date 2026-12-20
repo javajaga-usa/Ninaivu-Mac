@@ -72,10 +72,17 @@ async function makeShortcuts() {
   }
 }
 
+/** Wires the buttons. Nothing is asked of the server here: the console
+ * wires its buttons before anybody has signed in, and asking then was
+ * refused with a 401 (see showMacTools). */
 export function initMacTools() {
   const photos = q('#apple-photos-btn');
   if (photos) photos.onclick = startPhotos;
   const shortcuts = q('#shortcuts-btn');
   if (shortcuts) shortcuts.onclick = makeShortcuts;
-  showPhotos();
+}
+
+/** What Apple Photos can do now, once an administrator is signed in. */
+export function showMacTools() {
+  return showPhotos();
 }

@@ -25,10 +25,10 @@ description: >
 inputs:
   python-version:
     description: >
-      The Python version the project asks for, "3.14" form: the machine's
+      The Python version the project asks for, "3.15" form (pyproject.toml requires 3.15): the machine's
       interpreter of that very version is used when it has one.
     required: false
-    default: "3.14"
+    default: "3.15"
 
 outputs:
   machine:
