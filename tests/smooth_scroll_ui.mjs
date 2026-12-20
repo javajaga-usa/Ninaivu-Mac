@@ -194,12 +194,15 @@ for (let i = 0; i < 3; i++) {
   await page.waitForFunction(() => document.querySelector('#grid').classList.contains('scrolling'),
     null, { timeout: 15000, polling: 50 });
   await page.mouse.click(600, 420);
-  await page.waitForTimeout(600);
-  const open = await page.evaluate(() => !document.querySelector('#viewer').hidden);
+  // Wait for the viewer by state: on a loaded runner it can take longer
+  // than a fixed pause to open, and longer to close again.
+  const open = await page.waitForFunction(() => !document.querySelector('#viewer').hidden,
+    null, { timeout: 4000, polling: 50 }).then(() => true).catch(() => false);
   if (open) opened++;
   if (open) {
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => document.querySelector('#viewer').hidden,
+      null, { timeout: 4000, polling: 50 }).catch(() => {});
   }
 }
 await page.evaluate(() => window.__driveStop());
