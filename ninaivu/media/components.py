@@ -697,7 +697,11 @@ def find_tool(name: str) -> str | None:
     found = shutil.which(name)
     if found:
         return found
-    for path in (_stored_path(), _own_tools()):
+    # Ninaivu's own first: the build a portable download carries, or the one
+    # Extras fetched, is pinned and checked; a Homebrew one is whatever
+    # version that machine happens to have, and on the runner at home it was
+    # taken for the download's own.
+    for path in (_own_tools(), _stored_path()):
         found = shutil.which(name, path=path) if path else None
         if found:
             # Put it on this process's PATH as well, so anything that shells

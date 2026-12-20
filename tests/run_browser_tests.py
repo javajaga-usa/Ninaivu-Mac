@@ -804,6 +804,10 @@ def run_group(fixture: str, tests: list[Path], node: str,
     # at all on one that does not. A test should not depend on which it is; the
     # tests that are about straightening start it themselves.
     server_env["NINAIVU_STRAIGHTEN_AUTO"] = "0"
+    # Likewise the descriptions: on a Mac with Apple Intelligence they follow
+    # the scan and write about every photograph of the fixture, for longer
+    # than any test waits, and the scan strip stays up for them.
+    server_env["NINAIVU_DESCRIBE_PHOTOS"] = "0"
 
     cmd = [
         sys.executable, "-c", SERVE_WITH_MODELS_STOOD_IN, str(lib_dir),
