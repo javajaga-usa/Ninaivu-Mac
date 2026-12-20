@@ -1673,11 +1673,6 @@ class ArchiveJob:
                 return False
             return normalise(path) == dest_norm or is_within(path, self.destination)
 
-        try:
-            from ..utils import devices
-        except Exception:
-            devices = None
-
         for entry in self.source_entries:
             source, allowed = entry['path'], entry['types']
             if is_destination(source):
@@ -1687,106 +1682,6 @@ class ArchiveJob:
                          f'or lives inside it')
                 continue
 
-            if devices and devices.looks_like_device_path(source):
-                if self._copying and self.mode != MODE_COPY:
-                    # A dry run or a verify reads each file where it lies, and
-                    # a phone's files lie nowhere a file can be opened. Staging
-                    # them would write to the destination, which neither may.
-                    self.log(f'SKIPPED SOURCE {source}: a phone or camera is only '
-                             f'read by a copy run')
-                    continue
-                if self._copying:
-                    device_slug = re.sub(r'[^\w\-_.]', '_', source).strip('_')
-                    staging_dir = Path(self.destination) / '.ninaivu_staging' / device_slug
-                    staging_dir.mkdir(parents=True, exist_ok=True)
-                    self.log(f'STAGING from device {source} to {staging_dir}…')
-                    if self.job_id:
-                        db.update_job(self.job_id, phase='staging',
-                                      message=f'staging media from {source}…')
-
-                    def _stage_progress(copied, bytes_done, current_name):
-                        self.gate.check()
-                        if self.job_id:
-                            db.update_job(self.job_id,
-                                          message=f'staging {current_name} ({copied} files, {_human(bytes_done)})')
-
-                    device_name = devices.split_device_path(source)[0] or source
-
-                    # Bound here: this runs inside copy_out below, for this device.
-                    def _stage_waiting(where, device_name=device_name):
-                        self.gate.check()
-                        self.log(f'DEVICE AWAY {device_name} stopped answering while '
-                                 f'{where} was being read - waiting for it; unlock '
-                                 f'it or plug it back in to carry on')
-                        if self.job_id:
-                            db.update_job(self.job_id,
-                                          message=f'waiting for {device_name} - unlock '
-                                                  f'it or plug it back in to carry on')
-
-                    def _already_archived(landing, exact_size, shown=0):
-                        # A staged file is removed once archived, so without
-                        # this every Start after a phone locked fetched the
-                        # whole camera roll again, only to find it done.
-                        # Never on a size nothing confirms: matching any size
-                        # took a truncated copy archived earlier for the
-                        # whole photograph, and the rest was never fetched.
-                        size = db.finished_size(short_path(str(landing)))
-                        if size is None:
-                            return False
-                        if exact_size is not None:
-                            return exact_size == size
-                        return devices._near(size, shown)
-
-                    res = devices.copy_out(
-                        source, staging_dir,
-                        progress=_stage_progress,
-                        waiting=_stage_waiting,
-                        already_have=_already_archived,
-                        should_stop=lambda: self.gate.is_cancelled,
-                        preserve_structure=True)
-                    self.gate.check()
-                    self.log(f'STAGED {res["copied"]} files ({_human(res["bytes"])}) '
-                             f'from {source} ({res["skipped"]} already staged, {res["failed"]} failed)')
-                    # A phone that locked itself part-way used to leave the run
-                    # saying "complete" with most of the camera roll still on
-                    # it. Said plainly instead, and the run is INCOMPLETE.
-                    shortfall = []
-                    if res.get('device_lost'):
-                        shortfall.append(f'{device_name} stopped answering part-way '
-                                         f'through and did not come back, so the files '
-                                         f'after that point were not copied off it')
-                    if res['failed']:
-                        shortfall.append(f'{res["failed"]} files could not be copied '
-                                         f'off it - see the run log')
-                    if shortfall:
-                        detail = '; '.join(shortfall)
-                        self.device_shortfalls.append((source, detail))
-                        self.log(f'DEVICE INCOMPLETE {source}: {detail}. Press Start '
-                                 f'again with it unlocked; what was copied is stepped over')
-                    walk_root = long_path(str(staging_dir))
-                    source = str(staging_dir)
-                else:
-                    for dev_entry in devices.walk(source, should_stop=lambda: self.gate.is_cancelled):
-                        self.gate.check()
-                        name = dev_entry['name']
-                        kind = classify_by_extension(name)
-                        if kind is None or kind not in allowed:
-                            if kind is not None:
-                                self.filtered_out += 1
-                                self.filtered_by_kind[kind] = self.filtered_by_kind.get(kind, 0) + 1
-                            else:
-                                self.non_media += 1
-                            continue
-                        size = dev_entry.get('size') or 0
-                        if size > 0 and size < MIN_MEDIA_BYTES:
-                            self.too_small += 1
-                            continue
-                        self.last_size = size
-                        self.last_kind = kind
-                        self.included_by_kind[kind] = self.included_by_kind.get(kind, 0) + 1
-                        parent_path = os.path.dirname(dev_entry['path'])
-                        yield parent_path, name
-                    continue
             # Walk through the long-path form on Windows. Without it, os.scandir
             # fails on any folder past ~260 characters, and the deepest,
             # messiest parts of a drive are the ones that silently go missing.

@@ -44,7 +44,6 @@ FOLDER_ROUTES = [
     ("DELETE", "/api/admin/libraries?path={}", None),
     ("POST", "/api/admin/libraries/active", "path"),
     ("GET", "/api/admin/fit?target={}", None),
-    ("GET", "/api/devices/browse?path={}", None),
     ("POST", "/api/import/look", "folder"),
     ("POST", "/api/import/start", "folder"),
 ]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Which of this machine's addresses is actually on the home network?
 
-A Windows PC with Hyper-V, WSL, VirtualBox, Docker or a VPN installed has
+A computer with a virtual machine, Docker or a VPN installed has
 several IPv4 addresses, and several of them start ``192.168.`` — so "looks like
 a LAN address" is not enough to pick the right one. A phone that tries the
 wrong one gets no reply at all and sits there until it times out, which is the
@@ -36,32 +36,6 @@ def _run(command: list[str]) -> str:
     except (OSError, subprocess.SubprocessError):
         return ""
     return result.stdout or ""
-
-
-def _windows_adapters() -> list[dict[str, str]]:
-    """Parse ``ipconfig`` into ``{name, address, gateway}`` per adapter."""
-    text = _run(["ipconfig"])
-    if not text:
-        return []
-    found: list[dict[str, str]] = []
-    current: dict[str, str] = {}
-    for line in text.splitlines():
-        if line.strip() and not line.startswith(" "):
-            if current.get("address"):
-                found.append(current)
-            current = {"name": line.strip().rstrip(":"), "address": "", "gateway": ""}
-            continue
-        low = line.lower()
-        match = _IPV4.search(line)
-        if not match:
-            continue
-        if "ipv4 address" in low and not current.get("address"):
-            current["address"] = match.group(1)
-        elif "default gateway" in low and not current.get("gateway"):
-            current["gateway"] = match.group(1)
-    if current.get("address"):
-        found.append(current)
-    return found
 
 
 def _proc_gateways() -> dict[str, str]:
@@ -125,7 +99,7 @@ def _darwin_adapters() -> list[dict[str, str]]:
     """macOS has neither `ip` nor /proc, so ask route and ifconfig instead.
 
     `route -n get default` names the interface that reaches the world, which is
-    the same question the Windows and Linux branches ask in their own dialects.
+    the same question the Linux branch asks in its own dialect.
     """
     gateway = interface = ""
     for line in _run(["route", "-n", "get", "default"]).splitlines():
@@ -155,8 +129,6 @@ def _darwin_adapters() -> list[dict[str, str]]:
 def adapters() -> list[dict[str, str]]:
     """Every IPv4 adapter, with the default gateway it has (or "")."""
     try:
-        if sys.platform == "win32":
-            return _windows_adapters()
         if sys.platform == "darwin":
             return _darwin_adapters()
         return _posix_adapters()

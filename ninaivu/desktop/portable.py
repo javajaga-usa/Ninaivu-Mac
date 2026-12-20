@@ -50,7 +50,6 @@ import contextlib
 import json
 import logging
 import os
-import re
 import shutil
 import sys
 import tarfile
@@ -79,7 +78,7 @@ GOING_BACK = ".ninaivu-going-back.json"
 OWNER = "portable-owner.json"
 
 #: The program files that make a folder a portable Ninaivu, per system.
-_LAUNCHERS = {"win32": "Ninaivu.exe", "linux": "ninaivu", "darwin": ".ninaivu-portable"}
+_LAUNCHERS = {"linux": "ninaivu", "darwin": ".ninaivu-portable"}
 #: Where the index has been kept in a portable folder, newest layout first.
 _STATE_PLACES = (".ninaivu", "data", "app/data")
 #: How long a running older Ninaivu is given to stop when asked.
@@ -92,12 +91,13 @@ class PortableError(RuntimeError):
 
 def _system(platform: str | None = None) -> str:
     platform = platform or sys.platform
-    return "win32" if platform.startswith("win") else "darwin" if platform == "darwin" else "linux"
+    return "darwin" if platform == "darwin" else "linux"
 
 
 def _version_key(version: str | None) -> tuple[int, ...]:
-    """'1.11.0' as (1, 11, 0); anything unreadable sorts first."""
-    return tuple(int(part) for part in re.findall(r"\d+", str(version or ""))[:4]) or (0,)
+    """What to sort a version by (:func:`ninaivu.version_key`)."""
+    from .. import version_key                             # noqa: PLC0415
+    return version_key(version)
 
 
 @dataclass(frozen=True)
@@ -837,8 +837,6 @@ def launch(path: Path, platform: str | None = None) -> bool:
     system = _system(platform)
     if system == "darwin":
         command = ["open", "-n", str(path / "Ninaivu.app")]
-    elif system == "win32":
-        command = [str(path / "Ninaivu.exe")]
     else:
         command = [str(path / "ninaivu")]
     try:

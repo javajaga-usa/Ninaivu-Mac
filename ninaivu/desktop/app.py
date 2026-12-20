@@ -100,7 +100,7 @@ def save_theme_preference(controller, choice):
 #: Systems whose interface face is known to have the hair space and the
 #: circle arrow. A Linux desktop's may not, and Tk there draws a box for a
 #: letter its font lacks: "T▯H▯I▯S", and a box for Restart's arrow.
-FULL_GLYPHS = ('darwin', 'win32')
+FULL_GLYPHS = ('darwin',)
 
 
 def small_caps(text, platform=None):

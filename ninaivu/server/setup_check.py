@@ -20,8 +20,8 @@ plain words:
 It only looks. Nothing is changed, nothing outside this computer is
 contacted (Tailscale's own command answers from this computer), and no
 secret is read. Every lookup that asks the system goes through
-:class:`Probes`, so the tests can stand in for a Mac, a Windows PC or a
-Linux box without being one.
+:class:`Probes`, so the tests can stand in for a Mac or a Linux box
+without being one.
 
 Each sentence is fixed English marked with ``said`` and sent with its values
 apart (``{"said": template, "params": {...}}``), so the console translates it
@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -242,17 +241,6 @@ def _url(scheme: str, host: str, port: int) -> str:
     return f"{scheme}://{shown}" + ("" if int(port) == default else f":{int(port)}")
 
 
-def _rule_covers(output: str, port: int) -> bool:
-    """Whether *port* is one of the numbers or ranges a netsh rule lists (as
-    numbers: as text, 80 was "in" a rule for 8080)."""
-    for match in re.finditer(r"(?<!\d)(\d+)(?:\s*-\s*(\d+))?(?!\d)", output or ""):
-        low = int(match.group(1))
-        high = int(match.group(2)) if match.group(2) else low
-        if low <= port <= high:
-            return True
-    return False
-
-
 def check_ports(cfg: Any, probes: Probes, *, asked: dict[str, int] | None = None,
                 scheme: str = "http", console_running: bool = True) -> list[Check]:
     found: list[Check] = []
@@ -318,8 +306,6 @@ def check_ports(cfg: Any, probes: Probes, *, asked: dict[str, int] | None = None
 def _firewall(probes: Probes, port: int, admin_port: int) -> list[Check]:
     if probes.platform == "darwin":
         return _mac_firewall(probes)
-    if probes.platform == "win32":
-        return _windows_firewall(probes, port)
     if probes.platform.startswith("linux"):
         return _linux_firewall(probes, port)
     return []
@@ -347,34 +333,6 @@ def _mac_firewall(probes: Probes) -> list[Check]:
         detail=_words(said("It lets Ninaivu in only if Ninaivu was allowed when the Mac asked.")),
         fix=_words(said("If phones at home cannot open Ninaivu, open System Settings, then Network, then Firewall, then Options, and set Ninaivu (or Python) to Allow incoming connections.")),  # noqa: E501
     )]
-
-
-def _windows_firewall(probes: Probes, port: int) -> list[Check]:
-    found: list[Check] = []
-    profile = probes.run(["powershell", "-NoProfile", "-Command",
-                          "(Get-NetConnectionProfile | Where-Object "
-                          "{ $_.IPv4Connectivity -ne 'Disconnected' }).NetworkCategory"])
-    if profile is not None and "Public" in (getattr(profile, "stdout", "") or ""):
-        found.append(Check(
-            "ports", "network-profile", "fix",
-            _words(said("Windows treats this network as Public, and blocks phones on it.")),
-            fix=_words(said("Open Settings, then Network & internet, then your Wi-Fi or Ethernet network, and set Network profile type to Private.")),  # noqa: E501
-        ))
-    rule = probes.run(["netsh", "advfirewall", "firewall", "show", "rule", "name=Ninaivu"])
-    if rule is None:
-        return found
-    if _rule_covers(getattr(rule, "stdout", "") or "", port):
-        found.append(Check("ports", "firewall", "ok",
-                           _words(said("Windows Firewall lets phones at home reach port {port}."), port=port)))
-    else:
-        found.append(Check(
-            "ports", "firewall", "fix",
-            _words(said("Windows Firewall has no rule for port {port}, so phones wait and then give up."), port=port),  # noqa: E501
-            fix=_words(said("Open Terminal as administrator (right-click Start, Terminal (Admin)) and run this once:")),  # noqa: E501
-            command=(f'netsh advfirewall firewall add rule name="Ninaivu" dir=in action=allow '
-                     f"protocol=TCP localport={port} profile=private"),
-        ))
-    return found
 
 
 def _linux_firewall(probes: Probes, port: int) -> list[Check]:
@@ -426,8 +384,6 @@ def _drive_of(path: str, platform: str) -> tuple[str, str]:
             return parts[3], str(PurePosixPath(*parts[:4]))
         if parts[1] == "run" and len(parts) >= 5 and parts[2] == "media":
             return parts[4], str(PurePosixPath(*parts[:5]))
-    if platform == "win32" and re.match(r"^[A-Za-z]:", path or "") and not path.upper().startswith("C:"):
-        return path[:2].upper(), path[:2].upper() + "\\"
     return "", ""
 
 
@@ -634,8 +590,6 @@ def check_tailscale(cfg: Any, probes: Probes, *, scheme: str = "http") -> list[C
 def _denied_fix(platform: str, account: str) -> dict[str, Any]:
     if platform == "darwin":
         return _words(said("Open System Settings, then Privacy & Security, then Full Disk Access. Turn on Ninaivu (or Terminal or Python, whichever starts it), then restart Ninaivu from the Server page."))  # noqa: E501
-    if platform == "win32":
-        return _words(said("Right-click the folder, choose Properties, then Security, and give {account} permission to read and write it."), account=account or "?")  # noqa: E501
     return _words(said("Give the account {account} permission to read and write the folder, for example with chown or chmod, then check again."), account=account or "?")  # noqa: E501
 
 
@@ -678,14 +632,14 @@ def check_permissions(cfg: Any, probes: Probes) -> list[Check]:
                 detail=_words(said("The index, thumbnails and settings are kept there.")),
                 fix=_words(said("Give the account {account} permission to write to it, then restart Ninaivu."), account=account or "?")))  # noqa: E501
         mode = probes.mode(state)
-        if probes.platform != "win32" and mode is not None and mode & 0o077:
+        if mode is not None and mode & 0o077:
             found.append(Check(
                 "permissions", "state-private", "warn",
                 _words(said("Other accounts on this computer can open Ninaivu's own folder.")),
                 detail=_words(said("It holds the index, the faces and the sign-in sessions.")),
                 fix=_words(said("Make it private to this account with:")),
                 command=f'chmod 700 "{state}"'))
-        elif probes.platform != "win32" and mode is not None:
+        elif mode is not None:
             found.append(Check("permissions", "state-private", "ok",
                                _words(said("Ninaivu's own folder is private to its account."))))
 

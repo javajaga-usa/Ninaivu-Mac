@@ -55,7 +55,6 @@ SERVED_BEFORE = (443, 8443)
 CANDIDATES = {
     "darwin": ["/Applications/Tailscale.app/Contents/MacOS/Tailscale",
                "/usr/local/bin/tailscale", "/opt/homebrew/bin/tailscale"],
-    "win32": [r"C:\Program Files\Tailscale\tailscale.exe"],
 }
 
 Runner = Callable[[list[str]], "subprocess.CompletedProcess[str]"]

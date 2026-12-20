@@ -1294,7 +1294,16 @@ export class ArchivePanel {
 
     this.showInTitle(data);
 
-    // A run that just finished has new files and new years to show.
+    // A run that just finished has new files and new years to show. A short
+    // run can start and finish between two looks at it, so a change in what
+    // was verified counts as a finish too.
+    const verified = data.verified || 0;
+    const grew = !running && this._seenVerified !== undefined && verified !== this._seenVerified;
+    this._seenVerified = running ? this._seenVerified : verified;
+    if (grew && !wasRunning) {
+      this.loadRecent();
+      this.loadYears();
+    }
     if (wasRunning && !running) {
       this.loadRecent();
       this.loadYears();

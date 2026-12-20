@@ -9,8 +9,8 @@ line to fix it, on every machine they ran Ninaivu on.
 So the console fetches them. Three kinds, because they arrive in three ways:
 
 * **A tool**, meaning ffmpeg. Not a Python package and not ours to
-  redistribute, so it comes from the machine's own package manager — winget,
-  Homebrew — which is also what keeps it updated afterwards. Where there is
+  redistribute, so it comes from the machine's own package manager — Homebrew,
+  apt — which is also what keeps it updated afterwards. Where there is
   none Ninaivu can use (a Mac without Homebrew, Linux where apt needs root)
   it is downloaded from its publisher the way the AI models are: one pinned
   build per computer Ninaivu ships for, checked against its size and SHA-256,
@@ -65,15 +65,6 @@ INSTALL_TIMEOUT = 30 * 60
 #: How to ask each package manager for something, and what it is called. In
 #: preference order per platform: the first one present is used.
 MANAGERS: dict[str, dict[str, Any]] = {
-    "winget": {
-        "label": "Windows Package Manager",
-        "platforms": ("win32",),
-        "command": lambda package: [
-            "winget", "install", "--id", package, "-e", "--source", "winget",
-            "--accept-package-agreements", "--accept-source-agreements",
-            "--disable-interactivity",
-        ],
-    },
     "brew": {
         "label": "Homebrew",
         "platforms": ("darwin",),
@@ -148,7 +139,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
         "used_for": said("Video poster frames, durations, and converting clips a browser will not play. Also lets the Archive listen to a sound file before it decides it is music."),
         "present": _ffmpeg_present,
         # Package names per manager, and where to get it by hand.
-        "packages": {"winget": "Gyan.FFmpeg", "brew": "ffmpeg",
+        "packages": {"brew": "ffmpeg",
                      "apt-get": "ffmpeg", "dnf": "ffmpeg"},
         # Where there is no package manager to use, downloaded: the build
         # for this computer in FFMPEG_BUILDS, below.
@@ -185,10 +176,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
         "label": said("Background removal and the other ONNX models"),
         "used_for": said("Running the models on the AI models page — background removal, tidying up, upscaling and restoring. Without it they download and then cannot be used."),
         "present": _package_present("onnxruntime"),
-        # The plain build, which runs on the processor everywhere. The
-        # DirectML build is faster on a Windows graphics card and answers to
-        # the same import name, so a household that has installed that one
-        # already shows as having this.
+        # The plain build, which on a Mac carries Core ML as well.
         "requirement": "onnxruntime>=1.24,<2",
         "restart": True,
     },
@@ -295,26 +283,15 @@ CATALOGUE: dict[str, dict[str, Any]] = {
 # A tool fetched straight from its publisher
 # ---------------------------------------------------------------------------
 
-_GYAN = "https://github.com/GyanD/codexffmpeg/releases/download/9.0.2/ffmpeg-9.0.2-essentials_build.zip"
 _RIEDL = "https://ffmpeg.martin-riedl.de/download/{build}/{name}.zip"
 
 #: ffmpeg and ffprobe for the computers Ninaivu ships for, pinned like the AI
 #: models: an exact release, its size and its SHA-256, so a file that changed
-#: upstream is discarded rather than run. Windows from gyan.dev's builds (the
-#: ones winget installs), the Mac and Linux from Martin Riedl's, which are
+#: upstream is discarded rather than run. Martin Riedl's builds, which are
 #: signed for macOS and built static for Linux. `take` names what is unpacked
 #: from each archive and what it is called once it is in place; nothing else
 #: in an archive is written anywhere.
 FFMPEG_BUILDS: dict[str, dict[str, Any]] = {
-    "win32-x64": {
-        "version": "9.0.2", "source": "gyan.dev",
-        "files": [
-            {"url": _GYAN, "bytes": 114768076,
-             "sha256": "60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba",
-             "take": {"ffmpeg.exe": "ffmpeg-9.0.2-essentials_build/bin/ffmpeg.exe",
-                      "ffprobe.exe": "ffmpeg-9.0.2-essentials_build/bin/ffprobe.exe"}},
-        ],
-    },
     "darwin-arm64": {
         "version": "9.0.2", "source": "ffmpeg.martin-riedl.de",
         "files": [
@@ -345,12 +322,11 @@ FFMPEG_BUILDS: dict[str, dict[str, Any]] = {
 
 
 def machine_key(platform: str | None = None, machine: str | None = None) -> str:
-    """This computer as FFMPEG_BUILDS names it: ``win32-x64``, ``darwin-arm64``."""
+    """This computer as FFMPEG_BUILDS names it: ``darwin-arm64``, ``linux-x64``."""
     platform = platform or sys.platform
     machine = (machine or _machine() or "").lower()
     arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}.get(machine, machine)
-    system = ("win32" if platform.startswith("win") else
-              "linux" if platform.startswith("linux") else platform)
+    system = "linux" if platform.startswith("linux") else platform
     return f"{system}-{arch}"
 
 
@@ -415,8 +391,7 @@ def _starts(path: Path, note: Callable[[str], None]) -> None:
     def version() -> subprocess.CompletedProcess:
         return subprocess.run([str(path), "-version"], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", timeout=60,
-                              check=False,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                              check=False)
     try:
         result = version()
         if result.returncode != 0 and sys.platform == "darwin":
@@ -485,22 +460,21 @@ def _why_it_failed(state: dict[str, Any]) -> str:
 
     "the installer stopped with code 1" above forty lines of pip output is
     true and useless. The failure worth naming is the one that cannot be fixed
-    by trying again: Windows will not replace a file that a running program
+    by trying again: the install cannot replace a file that a running program
     has open, and the program holding it is Ninaivu. Installing the text reader
     pulls in a second build of OpenCV, which writes over the ``cv2`` the face
     and orientation models already have loaded, and the install dies on a
     permission error that has nothing to do with permissions.
     """
     tail = " ".join(state.get("log") or [])[-4000:]
-    denied = ("WinError 5" in tail or "Access is denied" in tail
-              or "Permission denied" in tail)
+    denied = "Permission denied" in tail
     if denied and "site-packages" in tail:
         # Not "install it again": this page is part of Ninaivu, so it is gone
         # the moment Ninaivu is stopped. The command it prints as "Runs:" is
         # the thing to run instead, by hand, while Ninaivu is not holding the
         # file open.
         return ("Ninaivu is using one of the files this would replace, and "
-                "Windows will not overwrite a file that is open. Stop Ninaivu "
+                "it cannot be replaced while it is open. Stop Ninaivu "
                 "from the control panel, run the command shown above in a "
                 "terminal, then start Ninaivu again.")
     if "No matching distribution" in tail or "Could not find a version" in tail:
@@ -723,7 +697,11 @@ def find_tool(name: str) -> str | None:
     found = shutil.which(name)
     if found:
         return found
-    for path in (_stored_path(), _own_tools()):
+    # Ninaivu's own first: the build a portable download carries, or the one
+    # Extras fetched, is pinned and checked; a Homebrew one is whatever
+    # version that machine happens to have, and on the runner at home it was
+    # taken for the download's own.
+    for path in (_own_tools(), _stored_path()):
         found = shutil.which(name, path=path) if path else None
         if found:
             # Put it on this process's PATH as well, so anything that shells

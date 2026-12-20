@@ -14,7 +14,7 @@ import {
   SCAN_COUNTS, timeLeft,
 } from './api.js';
 import { onUnreachable } from './http.js';
-import { initMacTools } from './mac-tools.js';
+import { initMacTools, showMacTools } from './mac-tools.js';
 import { renderActivity, subscribeActivity } from './activity.js';
 import { ArchivePanel } from './archive.js';
 import { enterPressesTheButton } from './enter-key.js';
@@ -306,6 +306,7 @@ async function start(user) {
   // here, once, so a console that is still at its sign-in form asks nothing.
   if (!document.querySelector('.handover-banner')) claimBanner($('#main'), { toast });
   await refresh();
+  showMacTools();
   await loadPendingUploads();
   loadAttention();
   // The first day: once, right after the administrator is made.

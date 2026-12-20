@@ -93,7 +93,6 @@ def test_a_linux_desktop_scaled_up_says_so_in_xft_dpi():
     assert app.desktop_dpi("linux", run=_xrdb("")) is None
     assert app.desktop_dpi("linux", run=_xrdb("Xft.dpi: lots\n")) is None
     assert app.desktop_dpi("darwin", run=_xrdb("Xft.dpi:\t192\n")) is None
-    assert app.desktop_dpi("win32", run=_xrdb("Xft.dpi:\t192\n")) is None
 
     def missing(*a, **k):
         raise FileNotFoundError("xrdb")

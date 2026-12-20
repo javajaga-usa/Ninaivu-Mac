@@ -7,12 +7,7 @@ in now, and copying the library onto a drive. From Ninaivu Lite 1.5.
     Watcher          which of them nobody has been asked about yet
     Exporter         the library's photos and videos onto one, in a thread
 
-Standard library only, apart from a phone on Windows, which is found through
-the shell as the Import page already finds it (``utils.devices``). On Windows
-the drive letters come from kernel32 and each fixed drive is asked which bus
-it hangs off, so a USB hard drive (which Windows calls "fixed", like the disk
-inside) is still known as one that was carried in. Windows' "insert a disk"
-box is turned off while asking, because an empty card reader would raise it.
+Standard library only.
 On macOS a drive is a folder in /Volumes, and diskutil says which of them
 are disk images or the Mac's own disks (those are never asked about); a phone
 or camera on a Mac is not a folder at all, so it is found in the USB tree

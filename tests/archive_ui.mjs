@@ -238,6 +238,10 @@ const rows = await page.evaluate(() =>
   document.querySelectorAll('#ar-tbody tr').length);
 ok('the files table filled in', rows > 1, `rows=${rows}`);
 
+await page.waitForFunction(() => {
+  const box = document.querySelector('#ar-years');
+  return box && !box.hidden && document.querySelectorAll('.ar-year').length > 0;
+}, null, { timeout: 15000 }).catch(() => {});
 const yearsShown = await page.evaluate(() => ({
   hidden: document.querySelector('#ar-years').hidden,
   columns: document.querySelectorAll('.ar-year').length,

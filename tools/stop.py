@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -112,11 +111,6 @@ def port_is_free(port: int, host: str = "127.0.0.1") -> bool:
     import socket
 
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        if sys.platform == "win32" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            try:
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            except OSError:
-                pass
         try:
             sock.bind((host, port))
             return True
@@ -164,12 +158,6 @@ def gone(pid: int, deadline: float) -> bool:
 
 
 def end_it(pid: int, force: bool = False) -> None:
-    if sys.platform == "win32":
-        command = ["taskkill", "/PID", str(pid)]
-        if force:
-            command.append("/F")
-        subprocess.run(command, capture_output=True, check=False)
-        return
     import signal
 
     try:

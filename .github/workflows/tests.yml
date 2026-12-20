@@ -216,7 +216,10 @@ jobs:
             echo "no release tag exists yet — the upgrade check begins with the first release." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "NINAIVU_NO_RELEASE=1" >> "$GITHUB_ENV"
           else
-            git worktree add "$RUNNER_TEMP/older" "$tag"
+            # The runner at home keeps its checkout between jobs, and the last
+            # job's worktree is registered there though its folder in _temp is gone.
+            git worktree prune
+            git worktree add -f "$RUNNER_TEMP/older" "$tag"
           fi
       - name: Upgrade from it, recover, and roll back to it
         if: env.NINAIVU_NO_RELEASE != '1'
@@ -252,7 +255,10 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          git worktree add "$RUNNER_TEMP/base" "$BASE_SHA"
+          # The runner at home keeps its checkout between jobs, and the last
+          # job's worktree is registered there though its folder in _temp is gone.
+          git worktree prune
+          git worktree add -f "$RUNNER_TEMP/base" "$BASE_SHA"
           run() {
             python "$1/tools/bench_large.py" --size 50000 --loads idle,copy --samples 10 \
               --copy-files 300 --json "$2"

@@ -360,7 +360,7 @@ def test_linux_headings_have_no_letters_its_font_may_lack():
     assert app.small_caps('This computer', 'linux') == 'THIS COMPUTER'
     assert app.small_caps('This computer', 'darwin') == '\u200a'.join('THIS COMPUTER')
     assert app.restart_label('linux') == 'Restart'
-    assert '↻' in app.restart_label('win32')
+    assert '↻' in app.restart_label('darwin')
 
 
 def test_content_height_does_not_include_unused_pane_space():

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 — 20 December 2026
+
+The first release of Ninaivu Mac Spectrum, the Mac-only edition. It counts its own versions from 1.0.0; a state folder, export or backup made by the original Ninaivu (6.x) is taken as older, and is copied before this version first starts on it.
+
+- **Analysis about 7 times faster.** Vision looks at several photographs at once, one per helper process (sized from the Mac's cores), and each label's sentence vector is kept once asked: 279 photographs a second instead of 40 on the real library, with pages and searches staying quick.
+- **Mac only.** The Windows-only code is gone: phone reading through the Windows shell, `.lnk` shortcuts, the Windows firewall checks, drive letters, winget and the Windows ffmpeg build.
 
 - **"More like this" and duplicates by Vision's picture fingerprint.** Each photograph's Vision feature print is kept (`picture_prints`); "Find similar photos" ranks by it, and two shots of the same day that sit close on it (cosine 0.97 or more) join the duplicate groups the picture hash made. The hash's groups are never split.
 - **Each person's clearest face.** A face's quality folds in Apple's face capture quality (lighting, expression, eyes, pose), so the portrait on People and in the sidebar is their best face; a person with only soft photographs says so.

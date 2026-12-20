@@ -16,93 +16,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import netinfo
 
 
-# Real `ipconfig` output from a Windows 11 machine running Hyper-V, WSL2 and
-# Tailscale — the exact shape that defeats a naive "starts with 192.168." test.
-IPCONFIG = """
-Windows IP Configuration
-
-
-Ethernet adapter vEthernet (Default Switch):
-
-   Connection-specific DNS Suffix  . :
-   Link-local IPv6 Address . . . . . : fe80::a1b2:c3d4:e5f6:1234%21
-   IPv4 Address. . . . . . . . . . . : 192.168.176.1
-   Subnet Mask . . . . . . . . . . . : 255.255.240.0
-   Default Gateway . . . . . . . . . :
-
-Ethernet adapter vEthernet (WSL (Hyper-V firewall)):
-
-   Connection-specific DNS Suffix  . :
-   IPv4 Address. . . . . . . . . . . : 172.29.16.1
-   Subnet Mask . . . . . . . . . . . : 255.255.240.0
-   Default Gateway . . . . . . . . . :
-
-Unknown adapter Tailscale:
-
-   Connection-specific DNS Suffix  . :
-   IPv4 Address. . . . . . . . . . . : 100.101.102.103
-   Subnet Mask . . . . . . . . . . . : 255.255.255.255
-   Default Gateway . . . . . . . . . :
-
-Wireless LAN adapter Wi-Fi:
-
-   Connection-specific DNS Suffix  . : home
-   IPv6 Address. . . . . . . . . . . : 2001:db8::1
-   IPv4 Address. . . . . . . . . . . : 192.168.1.24
-   Subnet Mask . . . . . . . . . . . : 255.255.255.0
-   Default Gateway . . . . . . . . . : 192.168.1.1
-
-Ethernet adapter Bluetooth Network Connection:
-
-   Media State . . . . . . . . . . . : Media disconnected
-   Connection-specific DNS Suffix  . :
-"""
-
-
-@pytest.fixture()
-def windows(monkeypatch):
-    monkeypatch.setattr(netinfo.sys, "platform", "win32")
-    monkeypatch.setattr(netinfo, "_run", lambda command: IPCONFIG)
-
-
-def test_every_adapter_with_an_address_is_listed(windows):
-    names = [a["name"] for a in netinfo.adapters()]
-    assert "Wireless LAN adapter Wi-Fi" in names
-    assert "Ethernet adapter vEthernet (Default Switch)" in names
-    # The disconnected one has no address, so it is not a candidate at all.
-    assert not any("Bluetooth" in n for n in names)
-
-
-def test_only_the_real_network_has_a_gateway(windows):
-    assert netinfo.gateway_addresses() == ["192.168.1.24"]
-
-
-def test_the_chosen_address_is_the_wifi_one_not_the_hyperv_one(windows):
-    assert netinfo.best_address() == "192.168.1.24", (
-        "Hyper-V's 192.168.176.1 looks just as much like a home address, and a "
-        "phone told to use it waits until it times out")
-
-
-def test_tailscale_and_wsl_are_not_offered(windows):
-    chosen = netinfo.best_address()
-    assert not chosen.startswith("100.")
-    assert not chosen.startswith("172.")
-
-
 def test_no_gateway_anywhere_returns_nothing_rather_than_guessing(monkeypatch):
-    monkeypatch.setattr(netinfo.sys, "platform", "win32")
-    monkeypatch.setattr(netinfo, "_run", lambda command: """
-Ethernet adapter vEthernet (Default Switch):
-
-   IPv4 Address. . . . . . . . . . . : 192.168.176.1
-   Default Gateway . . . . . . . . . :
-""")
+    monkeypatch.setattr(netinfo.sys, "platform", "darwin")
+    monkeypatch.setattr(netinfo, "_run", lambda command: (
+        "en0: flags=8863<UP,BROADCAST,RUNNING> mtu 1500\n"
+        "\tinet 192.168.176.1 netmask 0xfffff000 broadcast 192.168.191.255\n"
+        if command[0].endswith("ifconfig") else ""))
     assert netinfo.best_address() is None, (
         "offering an address with no route out is worse than saying nothing")
 
 
 def test_unparsable_output_is_soft(monkeypatch):
-    monkeypatch.setattr(netinfo.sys, "platform", "win32")
+    monkeypatch.setattr(netinfo.sys, "platform", "darwin")
     monkeypatch.setattr(netinfo, "_run", lambda command: "")
     assert netinfo.adapters() == []
     assert netinfo.best_address() is None

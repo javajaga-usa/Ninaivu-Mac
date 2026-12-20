@@ -30,7 +30,7 @@ def _index(folder: Path, photos: int, roots: list[str]) -> Path:
         conn.executemany("INSERT INTO assets (trashed) VALUES (0)", [()] * photos)
         conn.commit()
     (folder / "config.json").write_text(json.dumps({"roots": roots}))
-    (folder / "version.json").write_text(json.dumps({"version": "3.5.1"}))
+    (folder / "version.json").write_text(json.dumps({"version": "6.0.0"}))
     return folder.resolve()
 
 
@@ -85,7 +85,7 @@ def test_a_folder_it_cannot_read_is_refused(two_indexes, tmp_path, problem, says
     elif problem == "same":
         target = current
     elif problem == "newer":
-        (earlier / "version.json").write_text(json.dumps({"version": "99.0"}))
+        (earlier / "version.json").write_text(json.dumps({"version": "1.99.0"}))
     elif problem == "moved":
         relocate.write(earlier / relocate.REDIRECT, {"destination": str(tmp_path / "x")})
     elif problem == "relative":

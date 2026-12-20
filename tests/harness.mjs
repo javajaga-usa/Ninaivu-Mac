@@ -79,7 +79,11 @@ export async function launch(options = {}) {
   }
   const { chromium } = pw;
   const executablePath = process.env.PLAYWRIGHT_BROWSER || findBrowser();
-  return chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), ...options });
+  // Chromium's own silent sound output: a page's audio keeps its clock even
+  // when the Mac's sound output is asleep (a locked screen, headphones gone),
+  // which left the read-aloud test's sentence never lit.
+  const args = ['--disable-audio-output', ...(options.args || [])];
+  return chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}), ...options, args });
 }
 
 function findBrowser() {

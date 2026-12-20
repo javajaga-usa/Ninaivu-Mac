@@ -13,12 +13,11 @@ Exports:
 """
 
 from .power import PowerPolicy
-from . import logs, devices, discovery, netinfo, notify, proxies, tls, awake
+from . import logs, discovery, netinfo, notify, proxies, tls, awake
 
 __all__ = [
     "PowerPolicy",
     "logs",
-    "devices",
     "discovery",
     "netinfo",
     "notify",
