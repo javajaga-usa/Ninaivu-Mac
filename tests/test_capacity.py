@@ -289,9 +289,9 @@ def test_a_second_report_does_not_wait_to_measure_the_cpu(monkeypatch):
     monkeypatch.setattr(psutil, "cpu_percent", lambda interval: waited.append(interval) or 12.0)
     assert capacity._machine_cpu() == 12.0            # nothing to compare with: measured
     assert capacity._machine_cpu() == 40.0            # 40 busy of 100 since the first
-    assert waited == [0.3]
+    assert waited == [capacity._SAMPLE_SECONDS]
     assert capacity._machine_cpu() == 12.0            # too long ago: measured again
-    assert waited == [0.3, 0.3]
+    assert waited == [capacity._SAMPLE_SECONDS, capacity._SAMPLE_SECONDS]
 
 
 def test_a_report_asked_again_at_once_is_given_the_reading_just_made(monkeypatch):
@@ -312,7 +312,7 @@ def test_a_report_asked_again_at_once_is_given_the_reading_just_made(monkeypatch
     assert capacity._machine_cpu() == 12.0
     assert capacity._machine_cpu() == 12.0
     assert capacity._machine_cpu() == 12.0
-    assert waited == [0.3]
+    assert waited == [capacity._SAMPLE_SECONDS]
 
 
 def test_diskutil_is_asked_once_per_volume(monkeypatch, tmp_path):
