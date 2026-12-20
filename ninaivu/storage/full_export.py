@@ -24,7 +24,6 @@ import io
 import json
 import logging
 import os
-import re
 import shutil
 import sys
 import tarfile
@@ -79,8 +78,9 @@ class Refused(ValueError):
 
 
 def _version_key(version: str | None) -> tuple[int, ...]:
-    """'3.1.0' as (3, 1, 0); anything unreadable sorts first."""
-    return tuple(int(part) for part in re.findall(r"\d+", str(version or ""))[:4]) or (0,)
+    """What to sort a version by (:func:`ninaivu.version_key`)."""
+    from .. import version_key                             # noqa: PLC0415
+    return version_key(version)
 
 
 def _read_json(path: Path) -> dict[str, Any] | None:

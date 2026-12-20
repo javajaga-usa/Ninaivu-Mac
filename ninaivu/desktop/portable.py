@@ -50,7 +50,6 @@ import contextlib
 import json
 import logging
 import os
-import re
 import shutil
 import sys
 import tarfile
@@ -96,8 +95,9 @@ def _system(platform: str | None = None) -> str:
 
 
 def _version_key(version: str | None) -> tuple[int, ...]:
-    """'1.11.0' as (1, 11, 0); anything unreadable sorts first."""
-    return tuple(int(part) for part in re.findall(r"\d+", str(version or ""))[:4]) or (0,)
+    """What to sort a version by (:func:`ninaivu.version_key`)."""
+    from .. import version_key                             # noqa: PLC0415
+    return version_key(version)
 
 
 @dataclass(frozen=True)

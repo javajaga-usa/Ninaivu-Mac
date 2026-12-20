@@ -238,7 +238,7 @@ def test_an_export_cut_short_or_empty_is_said_to_be(machines):
 
 
 def test_an_export_from_a_newer_ninaivu_is_refused(machines, monkeypatch):
-    monkeypatch.setattr(backup, "__version__", "999.0.0")
+    monkeypatch.setattr(backup, "__version__", "1.999.0")
     bundle = backup.snapshot(machines.here, machines.base / "out", full=True)
     with pytest.raises(ValueError, match="newer than this"):
         full_export.look(bundle)
