@@ -300,8 +300,53 @@ def test_the_apple_engine_tags_and_vectors_a_photograph(monkeypatch):
     vector = np.frombuffer(results[0]["embedding"], dtype="float32")
     assert len(vector) == 2
     assert abs(float(np.linalg.norm(vector)) - 1.0) < 1e-5
+    # A label already asked about is not asked again...
+    monkeypatch.setattr(apple_mod, "embed", lambda texts: pytest.fail(f"asked again: {texts}"))
+    again = engine.analyse([Path("/nowhere.jpg")])[0]["embedding"]
+    assert again == results[0]["embedding"]
+    # ...and with no sentence vectors at all, a new engine gives no vector.
     monkeypatch.setattr(apple_mod, "embed", lambda texts: None)
-    assert engine.analyse([Path("/nowhere.jpg")])[0]["embedding"] is None
+    assert ai.AppleSearchEngine().analyse([Path("/nowhere.jpg")])[0]["embedding"] is None
+
+
+def test_the_apple_engine_looks_at_photographs_side_by_side(monkeypatch):
+    """A batch goes to Vision several photographs at once, one per helper
+    process, and the answers come back in the batch's own order."""
+    import threading
+    import time
+    from ninaivu import ai
+    from ninaivu.runtime import apple as apple_mod
+    monkeypatch.setenv(apple_mod.SWITCH, "1")
+    apple_mod.reset()
+    _stand_in(monkeypatch, see=True, embed=True)
+    monkeypatch.setattr(apple_mod, "POOL", 4)
+    lock, busy, most = threading.Lock(), [0], [0]
+
+    def see(path, **_):
+        with lock:
+            busy[0] += 1
+            most[0] = max(most[0], busy[0])
+        time.sleep(0.05)
+        with lock:
+            busy[0] -= 1
+        return [(Path(path).stem, 0.9)]
+
+    monkeypatch.setattr(apple_mod, "see", see)
+    monkeypatch.setattr(apple_mod, "fingerprint", lambda *_a, **_k: None)
+    monkeypatch.setattr(apple_mod, "embed",
+                        lambda texts: [[float(len(t)), 1.0] for t in texts])
+    paths = [Path(f"/nowhere/p{i}.jpg") for i in range(12)]
+    results = ai.AppleSearchEngine().analyse(paths)
+    assert [r["tags"] for r in results] == [[f"p{i}"] for i in range(12)]
+    assert most[0] == 4
+
+
+def test_the_vision_helpers_are_sized_from_the_machine():
+    """Two helpers at least, eight at most, one per three cores between: the
+    M5 Max's 18 cores get six, where the Neural Engine was measured to be full."""
+    from ninaivu.runtime import apple as apple_mod
+    assert 2 <= apple_mod.POOL <= 8
+    assert apple_mod.parallel() == apple_mod.POOL
 
 
 _REAL_SEARCH = _REAL and (Path(__file__).resolve().parents[1] / "tests/data/face.jpg").is_file()
