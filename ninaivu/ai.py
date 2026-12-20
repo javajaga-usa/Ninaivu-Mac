@@ -779,6 +779,35 @@ class AppleSearchEngine(Engine):
     def __init__(self) -> None:
         from .runtime import apple                                 # noqa: PLC0415
         self._apple = apple
+        #: Each label's sentence vector, of unit length, once asked for.
+        #: Vision labels from a fixed list of about 1,300 words, so after the
+        #: first few hundred photographs every label is here: asking Natural
+        #: Language again for the same sentences was four fifths of the time
+        #: tagging took (2.9 s of 3.7 s for 256 photographs).
+        self._label_rows: dict[str, Any] = {}
+        self._label_lock = threading.Lock()
+
+    def _sentence_rows(self, texts: list[str]) -> Any:
+        """A unit row for each of *texts*, from the cache where it can be;
+        None when Natural Language gave nothing for those not yet seen."""
+        with self._label_lock:
+            missing = list(dict.fromkeys(t for t in texts if t not in self._label_rows))
+        if missing:
+            # Several helpers at once for a long list of new sentences (the
+            # first batches of a scan), as for the photographs themselves.
+            size = 64
+            chunks = [missing[i:i + size] for i in range(0, len(missing), size)]
+            answers = self._side_by_side(self._apple.embed, chunks)
+            if any(rows is None for rows in answers):
+                return None
+            found = np.asarray([row for rows in answers for row in rows], dtype="float32")
+            norms = np.linalg.norm(found, axis=-1, keepdims=True)
+            found = found / np.maximum(norms, 1e-12)
+            with self._label_lock:
+                for text, row in zip(missing, found):
+                    self._label_rows[text] = row
+        with self._label_lock:
+            return np.stack([self._label_rows[t] for t in texts])
 
     # -- the photograph's vector -------------------------------------------
     def _vectors(self, labelsets: list) -> list:
@@ -799,12 +828,9 @@ class AppleSearchEngine(Engine):
             texts.extend(f"a photo of {label.replace('_', ' ')}" for label, _ in kept)
         if not texts:
             return [None] * len(labelsets)
-        rows = self._apple.embed(texts)
-        if rows is None:
+        matrix = self._sentence_rows(texts)
+        if matrix is None:
             return [None] * len(labelsets)
-        matrix = np.asarray(rows, dtype="float32")
-        norms = np.linalg.norm(matrix, axis=-1, keepdims=True)
-        matrix = matrix / np.maximum(norms, 1e-12)
         out: list = []
         for start, length, weight in zip(starts, lengths, weights):
             if not length:
@@ -836,13 +862,40 @@ class AppleSearchEngine(Engine):
         except Exception:  # noqa: BLE001 - unreadable: no tags at all
             return []
 
+    def _side_by_side(self, work: Any, items: Sequence[Any], *,
+                      background: bool = False) -> list:
+        """*work* done on every one of *items*, several at once: one per
+        Vision helper process (runtime/apple.parallel), in the order given.
+
+        Each question goes to a helper not busy with another, so a batch asked
+        one after another kept one helper busy and the rest of the Mac idle:
+        tagging the library ran at 40 photographs a second where the same
+        helpers side by side do over 300 (the Neural Engine is then the limit)."""
+        count = min(len(items), int(getattr(self._apple, "parallel", lambda: 1)()))
+        if count <= 1:
+            return [work(item) for item in items]
+        start = None
+        if background:
+            # The scan's tagging: utility work to macOS, as the job engine's
+            # workers are (utils/qos.py), so a page somebody opens comes first.
+            from .utils import qos                                # noqa: PLC0415
+            start = qos.background_work
+        with ThreadPoolExecutor(max_workers=count, thread_name_prefix="ninaivu-vision",
+                                initializer=start) as pool:
+            return list(pool.map(work, items))
+
     def analyse(self, paths: Sequence[Path], **_: Any) -> list[dict[str, Any]]:
         floor = self.tag_threshold if self.tag_threshold is not None else 0.15
-        labelsets = [self._kept(self._apple.see(path, limit=self.MAX_TAGS, floor=floor),
-                                floor) for path in paths]
+
+        def look(path: Path) -> tuple[list, bytes | None]:
+            labels = self._kept(self._apple.see(path, limit=self.MAX_TAGS, floor=floor), floor)
+            return labels, picture_print(self._apple, path)
+
+        looked = self._side_by_side(look, list(paths), background=True)
+        labelsets = [labels for labels, _ in looked]
         vectors = self._vectors(labelsets)
         results: list[dict[str, Any]] = []
-        for path, labels, vector in zip(paths, labelsets, vectors):
+        for path, (labels, print_), vector in zip(paths, looked, vectors):
             tags = [label.replace("_", " ") for label, _ in (labels or [])]
             if not tags:
                 tags = self._heuristic(path)
@@ -851,7 +904,7 @@ class AppleSearchEngine(Engine):
                             "nsfw_score": None,
                             "embedding": (vector.astype(np.float32).tobytes()
                                           if vector is not None else None),
-                            "print": picture_print(self._apple, path)})
+                            "print": print_})
         return results
 
     # -- the question's vector --------------------------------------------
@@ -886,8 +939,8 @@ class AppleSearchEngine(Engine):
             (image if image.mode == "RGB" else image.convert("RGB")).save(buffer, "PNG")
             pngs.append(buffer.getvalue())
         floor = self.tag_threshold if self.tag_threshold is not None else 0.15
-        vectors = self._vectors([self._kept(self._apple.see(png=png, floor=floor), floor)
-                                 for png in pngs])
+        vectors = self._vectors(self._side_by_side(
+            lambda png: self._kept(self._apple.see(png=png, floor=floor), floor), pngs))
         if np is None:
             return vectors
         rows = np.zeros((len(vectors), 512), dtype="float32")

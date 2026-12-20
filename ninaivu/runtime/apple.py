@@ -61,9 +61,18 @@ _helper: "_Helper | None" = None
 #: another for Vision: each process answers one question at a time, and the
 #: Neural Engine and GPU have room for several. Measured on the Mac Studio.
 _extra: list["_Helper"] = []
-#: How many helper processes at most: one per four performance cores, from
-#: one to four.
-POOL = max(1, min(4, (os.cpu_count() or 4) // 4))
+#: How many helper processes at most, and so how many photographs Vision
+#: looks at side by side: one per three cores, from two to eight. Measured on
+#: the Mac Studio (M5 Max, 18 cores) with the library's own 640 px previews:
+#: one helper labelled and fingerprinted 64 a second, four 304, six 337, and
+#: any more the same 337, because the Neural Engine is then the limit and not
+#: the processor. Each helper is a small process (about 60 MB).
+POOL = max(2, min(8, (os.cpu_count() or 4) // 3))
+
+
+def parallel() -> int:
+    """How many questions to Vision are worth asking at once: one per helper."""
+    return max(1, POOL)
 _hello: dict[str, Any] | None = None
 _broken: str | None = None
 
