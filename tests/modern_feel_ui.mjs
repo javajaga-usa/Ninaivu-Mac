@@ -78,7 +78,11 @@ async function gallery(motion) {
     }
     const resting = color();
     scroller.scrollTop += 300;
-    await new Promise((r) => setTimeout(r, 120));
+    // By state, not a fixed pause: on a loaded runner the scroll event can
+    // come later than 120 ms, and the bar was read before it had shown.
+    for (let i = 0; i < 40 && !scroller.classList.contains('bars-on'); i += 1) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
     const moving = color();
     await new Promise((r) => setTimeout(r, 1300));
     scroller.scrollTop = 0;
