@@ -15,11 +15,17 @@ import { StackPanel } from './stacks.js';
 import * as i18n from './i18n.js';
 import { keepInApp } from './save-file.js';
 import { LIVE_ICON, liveVideo, mayAutoplay, releaseVideo } from './live.js';
+import { copyQuery, handOver, playStream } from './video-copy.js';
 import { calm, contentBox, fitInside, growFrom, shrinkTo } from './motion.js';
 
 const MAX_ZOOM = 8;
 /** How long a photograph is held before its Live Photo plays. */
 const LIVE_HOLD_MS = 260;
+/** How long a copy may take before the conversion itself is played. A video
+ *  that is only repackaged is ready sooner. */
+const COPY_WAIT_MS = 1200;
+/** How long a video is watched before the one after it is got ready. */
+const NEXT_VIDEO_MS = 1200;
 
 // Only ever given to textContent, which needs no escaping — so the name
 // says what it does and no more. It used to be called escapeText, and a
@@ -562,6 +568,9 @@ export class Viewer extends EventTarget {
     // screen, on the few connections a browser allows.
     const near = new Set([id, ...ahead.map((offset) => this.ids[index + offset])]);
     this.coolDown(near);
+    clearTimeout(this.nextVideoTimer);
+    this.nextVideoTimer = setTimeout(() => this.warmVideo(this.ids[index + ahead[0]], id),
+      NEXT_VIDEO_MS);
     for (const offset of ahead) {
       const neighbour = this.ids[index + offset];
       // Already looked up is not the same as its picture being ready: one
@@ -602,7 +611,12 @@ export class Viewer extends EventTarget {
   clearStage() {
     this.staged?.abort();
     this.staged = null;
-    for (const clip of this.stage.querySelectorAll('.live-clip')) releaseVideo(clip);
+    // Every video, not only live clips: one taken off the page without this
+    // kept its download and its decoder, in front of the video after it.
+    for (const clip of this.stage.querySelectorAll('video')) {
+      clip.onerror = null;
+      releaseVideo(clip);
+    }
     // A photograph paged past before it arrived: its download stops too.
     for (const img of this.stage.querySelectorAll('img')) {
       if (!img.complete) img.removeAttribute('src');
@@ -632,8 +646,50 @@ export class Viewer extends EventTarget {
     for (const [id, image] of this.warming || []) {
       if (keep.has(id)) continue;
       this.warming.delete(id);
-      image.removeAttribute('src');
+      if (image instanceof HTMLVideoElement) releaseVideo(image);
+      else image.removeAttribute('src');
     }
+    if (!keep.size) clearTimeout(this.nextVideoTimer);
+  }
+
+  /**
+   * Get the video after this one ready: its index and first pictures loaded,
+   * or its copy made when that is only a repackaging (the server answers 204
+   * to `warm` when it would have to encode it). One video, and only once
+   * somebody has stayed on this one, so paging past does not start any.
+   */
+  async warmVideo(id, from) {
+    const here = () => this.isOpen && this.ids[this.index] === from;
+    if (id == null || this.warming.has(id) || !here()) return;
+    let item;
+    try { item = await this.fetchItem(id); } catch { return; }
+    if (item?.kind !== 'video' || !here() || this.warming.has(id)) return;
+    if (item.playable) {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.playsInline = true;
+      video.src = item.src;
+      this.warming.set(id, video);
+    } else if (item.needs_proxy) {
+      const query = copyQuery(item);
+      fetch(`/api/proxy/${id}${query}${query ? '&' : '?'}warm=1`, {
+        // A copy already made would be sent whole.
+        headers: { Range: 'bytes=0-0' },
+      }).catch(() => {});
+    }
+  }
+
+  /** A video for the stage. *src* may be left out for one set up already. */
+  stageVideo(item, src, video = document.createElement('video')) {
+    if (src) video.src = src;
+    video.controls = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    // The grid's picture of it until the first frame is here, rather than
+    // black. A turned video's picture is turned already and the video is not.
+    if (item.has_thumb && !item.rotation) video.poster = thumbUrl(item.id, 640, item.thumb_v);
+    video.onended = () => this.slideshow && this.advanceSlideshow();
+    return video;
   }
 
   renderStage(item) {
@@ -679,16 +735,31 @@ export class Viewer extends EventTarget {
         this.renderUnsupported(item);
         return;
       }
-      const video = document.createElement('video');
-      video.src = item.src;
-      video.controls = true;
-      video.autoplay = true;
-      video.playsInline = true;
-      video.preload = 'metadata';
+      const warm = this.warming.get(item.id);
+      this.warming.delete(item.id);
+      // One that failed while it waited is asked for again, and says so here.
+      const kept = warm instanceof HTMLVideoElement && !warm.error ? warm : undefined;
+      const video = this.stageVideo(item, kept ? '' : item.src, kept);
+      video.preload = 'auto';
       this.startVideoAt(video, item);
-      video.onended = () => this.slideshow && this.advanceSlideshow();
+      // An MP4 or MOV is only a container: what is inside (an old camera's
+      // MPEG-4, DV, motion JPEG) may be nothing this browser plays. It says
+      // so with an error, or plays the sound under a black picture.
+      const useCopy = () => {
+        if (this.media !== video || !video.isConnected) return;
+        video.onerror = null;
+        releaseVideo(video);
+        this.media = null;
+        this.playViaProxy(item);
+      };
+      const looked = () => { if (!video.videoWidth && item.width) useCopy(); };
+      video.onerror = () => { if (video.getAttribute('src')) useCopy(); };
+      if (video.readyState >= 1) queueMicrotask(looked);
+      else video.addEventListener('loadedmetadata', looked, { once: true });
       this.media = video;
       this.stage.appendChild(video);
+      // `autoplay` alone does not start one that loaded off the page.
+      if (kept) video.play().catch(() => {});
       return;
     }
 
@@ -907,21 +978,25 @@ export class Viewer extends EventTarget {
    * /api/proxy/<id> answers 202 with a percentage while it is working and the
    * file itself once it is done, so this polls one address rather than
    * juggling a build endpoint and a fetch endpoint.
+   *
+   * A video that only needs repackaging is there in a moment. One that has to
+   * be encoded is watched from /api/stream/<id> as it is made; that cannot be
+   * skipped through, so the finished copy takes over, at the same moment of
+   * the video, once there is one. Where the stream will not play, the
+   * progress bar stays.
    */
   async playViaProxy(item) {
-    // HEVC where this browser plays it (Safari, and Chrome or Edge on a Mac
-    // or a recent phone): half the size of H.264 for the same picture.
-    const hevc = item.kind === 'video'
-      && document.createElement('video').canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"') !== '';
-    const url = `/api/proxy/${item.id}${hevc ? '?codec=hevc' : ''}`;
+    const query = copyQuery(item);
+    const url = `/api/proxy/${item.id}${query}`;
     const panel = document.createElement('div');
     panel.className = 'unsupported';
     const heading = document.createElement('h3');
     heading.textContent = i18n.t('Preparing this video');
     const detail = document.createElement('p');
-    detail.textContent =
-      `${(item.ext || '').toUpperCase()} is not a format browsers can play, `
-      + i18n.t('so Ninaivu is making a copy it can. This happens once.');
+    detail.textContent = item.playable
+      ? i18n.t('This browser cannot play what is inside this file, so Ninaivu is making a copy it can. This happens once.')
+      : `${(item.ext || '').toUpperCase()} is not a format browsers can play, `
+        + i18n.t('so Ninaivu is making a copy it can. This happens once.');
     const bar = document.createElement('div');
     bar.className = 'proxy-bar';
     const fill = document.createElement('i');
@@ -929,37 +1004,64 @@ export class Viewer extends EventTarget {
     panel.append(heading, detail, bar);
     this.stage.appendChild(panel);
 
-    const stop = () => !this.isOpen || this.item?.id !== item.id || !panel.isConnected;
+    const { signal } = this.staged;
+    const stop = () => signal.aborted || !this.isOpen || this.item?.id !== item.id;
     this.currentProxyId = item.id;
+    const began = Date.now();
+    let live = null;
+    // A moment inside the video was asked for: the stream cannot go there.
+    let mayStream = item.kind === 'video' && this.startAt?.id !== item.id;
 
-    for (let attempt = 0; attempt < 900; attempt += 1) {
+    const dropLive = () => {
+      if (!live) return;
+      live.onerror = null;
+      releaseVideo(live);
+      if (this.media === live) this.media = null;
+      live = null;
+      panel.hidden = false;
+    };
+    const playLive = () => {
+      mayStream = false;
+      live = this.stageVideo(item);
+      playStream(live, `/api/stream/${item.id}${query}`, signal);
+      live.classList.add('converting');
+      live.onerror = dropLive;
+      live.addEventListener('playing', () => { panel.hidden = true; }, { once: true });
+      this.media = live;
+      this.stage.appendChild(live);
+    };
+
+    for (let attempt = 0; attempt < 7200; attempt += 1) {
       if (stop()) return;                     // the viewer moved on
       let response;
       try {
-        response = await fetch(url, { headers: { Accept: 'application/json' } });
+        // One byte: a finished copy asked for whole was sent whole, and then
+        // again to the player.
+        response = await fetch(url, {
+          headers: { Accept: 'application/json', Range: 'bytes=0-0' }, signal,
+        });
       } catch {
+        if (stop()) return;
+        if (live) break;                      // what is playing plays on
         heading.textContent = i18n.t('Could not reach the server');
         bar.remove();
         return;
       }
       if (stop()) return;
-      if (response.ok) {
-        if (stop()) return;
-        panel.remove();
-        const video = document.createElement('video');
-        video.src = url;
-        video.controls = true;
-        video.autoplay = true;
-        video.playsInline = true;
-        this.startVideoAt(video, item);
-        video.onended = () => this.slideshow && this.advanceSlideshow();
-        this.media = video;
-        this.stage.appendChild(video);
+      // Not `response.ok`: "still being made" (202) counts as ok too, and the
+      // player was given an address with no video at it yet.
+      if (response.status === 200 || response.status === 206) {
+        // One that has not shown anything yet has no moment to go on from.
+        if (live && !panel.hidden) dropLive();
+        await this.playCopy(item, url, live, stop);
+        if (!stop()) panel.remove();
         return;
       }
       let payload = {};
       try { payload = await response.json(); } catch { /* not JSON */ }
+      if (stop()) return;
       if (response.status !== 202) {
+        if (live) break;
         heading.textContent = payload.state === 'unavailable'
           ? i18n.t('This video cannot be converted here')
           : i18n.t('Could not prepare this video');
@@ -969,10 +1071,38 @@ export class Viewer extends EventTarget {
         return;
       }
       fill.style.width = `${Math.max(2, payload.percent || 0)}%`;
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const waited = Date.now() - began;
+      if (mayStream && waited > COPY_WAIT_MS) playLive();
+      await new Promise((resolve) => { setTimeout(resolve, waited < 3000 ? 200 : 1000); });
     }
+    if (live) return;
     bar.remove();
     heading.textContent = i18n.t('Video preparation timed out');
+  }
+
+  /** Play the finished copy: at once, or in the place of the conversion
+   *  being watched (*live*) once that reaches the same moment. */
+  async playCopy(item, url, live, stop) {
+    const video = this.stageVideo(item, url);
+    if (!live?.isConnected) {
+      this.startVideoAt(video, item);
+      this.media = video;
+      this.stage.appendChild(video);
+      return;
+    }
+    video.autoplay = false;
+    video.preload = 'auto';
+    video.removeAttribute('poster');
+    video.style.visibility = 'hidden';
+    video.style.transform = live.style.transform;
+    this.stage.appendChild(video);
+    const done = await handOver(live, video, { wanted: () => !stop() });
+    if (stop()) return;                       // the stage let both go
+    if (!done) { releaseVideo(video); return; }
+    video.style.visibility = '';
+    this.media = video;
+    live.onerror = null;
+    releaseVideo(live);
   }
 
   /** Start *video* where a search found the moment in it, once. */

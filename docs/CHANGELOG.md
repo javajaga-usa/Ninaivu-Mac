@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **A video that needs a copy plays the first time it is opened.** The viewer took the server's "still being made" for the finished copy and gave the player an address with no video at it yet, so an MKV, AVI, FLV or WMV opened to a dead player until it was opened again later. The same slip is fixed in the console's folder viewer and for Live Photos that need converting.
+- **Repackaged, not encoded, where only the container is in the way.** An MKV or FLV holding H.264, or HEVC, VP9 or AV1 where the browser plays it, is moved into an MP4 as it is: a fraction of a second instead of half a minute for a twenty-minute video, at the original's full size.
+- **The rest play while they are converted**, in Safari too, and the finished copy takes over at the same moment of the video.
+- **An MP4 or MOV the browser cannot play gets a copy** instead of a black picture.
+- **Quicker from one video to the next.** The grid's picture shows until the first frame, the next video is got ready while this one plays, and a video paged past stops downloading.
+- **Better copies.** Interlaced camcorder video (AVCHD) is unwoven, old phone clips are no longer given a camcorder's bitrate, and a copy larger than the cache is kept long enough to be watched.
+
 ## 1.0.0 — 20 December 2026
 
 The first release of Ninaivu Mac Spectrum, the Mac-only edition. It counts its own versions from 1.0.0; a state folder, export or backup made by the original Ninaivu (6.x) is taken as older, and is copied before this version first starts on it.

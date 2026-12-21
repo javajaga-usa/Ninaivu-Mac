@@ -2379,7 +2379,7 @@ body:has(.modal:not([hidden]), .sheet:not([hidden]), .viewer:not([hidden]),
 /* In the viewer: the clip sits in the photograph's own cell of the stage and
    fades in over it, so the photograph seems to move rather than a video
    opening on top of it. */
-.viewer-stage > img:not(.placeholder), .viewer-stage > .live-clip { grid-area: 1 / 1; }
+.viewer-stage > img:not(.placeholder), .viewer-stage > video { grid-area: 1 / 1; }
 .viewer-stage > .live-clip {
   pointer-events: none; opacity: 0; z-index: 1;
   transition: opacity .28s var(--ease);
@@ -2878,6 +2878,13 @@ body[data-role="guest"] #map-btn { display: none; }
 }
 
 /* Progress while a video is converted for the browser. */
+/* What the viewer says while a copy is made: on its dark stage whatever the
+   page's theme, and in the cell the video then takes. */
+.viewer-stage .unsupported {
+  grid-area: 1 / 1; max-width: 460px; padding: 0 20px;
+  text-align: center; color: rgba(255, 255, 255, .92);
+}
+.viewer-stage .unsupported[hidden] { display: none; }
 .proxy-bar {
   width: min(320px, 60vw); height: 4px; margin: 14px auto 0;
   background: var(--border); border-radius: 999px; overflow: hidden;

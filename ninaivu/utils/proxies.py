@@ -107,15 +107,71 @@ def proxies_dir(state_dir: Path | str) -> Path:
 CODECS = ("h264", "hevc")
 HEVC_BITRATE = "3M"
 
+#: What a copy may hold without being encoded again. An MKV or FLV is often
+#: only a container a browser will not open around a picture it plays: H.264
+#: always, the others when the browser says so. Moving that picture into an
+#: MP4 takes a fraction of a second and keeps the original's full size.
+#: (Chroma and depth matter as much as the codec: 4:2:2 H.264 plays nowhere.)
+REPACKAGED = ("h264", "hevc", "vp9", "av1")
+_REPACKAGED_PIXELS = {
+    "h264": {"yuv420p", "yuvj420p"},
+    "hevc": {"yuv420p", "yuvj420p", "yuv420p10le"},
+    "vp9": {"yuv420p"},
+    "av1": {"yuv420p", "yuv420p10le"},
+}
+
 
 def proxy_path(state_dir: Path | str, asset_id: int, codec: str = "h264") -> Path:
-    suffix = "-hevc" if codec == "hevc" else ""
+    suffix = f"-{codec}" if codec in REPACKAGED and codec != "h264" else ""
     return proxies_dir(state_dir) / f"{int(asset_id)}-v{PROXY_VERSION}{suffix}.mp4"
 
 
 def _key(asset_id: int, codec: str) -> Any:
     """The build table's key: the id alone for H.264, as it always was."""
     return int(asset_id) if codec != "hevc" else (int(asset_id), "hevc")
+
+
+def accepted(codec: str, plays: "tuple[str, ...]" = ()) -> tuple[str, ...]:
+    """Every codec a copy for this browser may be in, the asked-for one first."""
+    return tuple(dict.fromkeys(
+        [codec, "h264", *(name for name in plays if name in REPACKAGED)]))
+
+
+@dataclass(frozen=True)
+class Source:
+    """What a video holds, as far as making a copy of it goes."""
+
+    codec: str = ""
+    pixels: str = ""
+    audio: str = ""
+    interlaced: bool = False
+    #: Bits a second, the whole file. 0 when it is not known.
+    rate: int = 0
+
+    def repackages_as(self, codecs: tuple[str, ...]) -> str | None:
+        """The codec this can be moved into an MP4 in, untouched, or None."""
+        if self.interlaced or self.codec not in codecs:
+            return None
+        return self.codec if self.pixels in _REPACKAGED_PIXELS.get(self.codec, ()) else None
+
+
+def look_into(source: Path | str) -> Source:
+    """What *source* holds. An empty :class:`Source` when it cannot be told,
+    which is encoded as everything used to be."""
+    from ..media import media  # noqa: PLC0415 - read at call time so tests can patch
+    try:
+        info = media.ffprobe_info(source)
+        streams = info.get("streams") or []
+        rate = int((info.get("format") or {}).get("bit_rate") or 0)
+    except Exception:  # noqa: BLE001 - not knowing only costs an encode
+        return Source()
+    picture = next((s for s in streams if s.get("codec_type") == "video"
+                    and not (s.get("disposition") or {}).get("attached_pic")), {})
+    sound = next((s for s in streams if s.get("codec_type") == "audio"), {})
+    return Source(codec=picture.get("codec_name") or "", pixels=picture.get("pix_fmt") or "",
+                  audio=sound.get("codec_name") or "",
+                  interlaced=(picture.get("field_order") or "progressive")
+                  not in ("progressive", "unknown"), rate=rate)
 
 
 def needs_proxy(ext: str, kind: str = "video") -> bool:
@@ -183,7 +239,18 @@ def _has_hardware_h264(ffmpeg: str | None) -> bool:
     return seen
 
 
-def _video_args(threads: int, preset: str, crf: str, codec: str = "h264") -> list[str]:
+def _bitrate(most: str, rate: int) -> str:
+    """*most*, or twice what the original spends where that is less.
+
+    An old 3GP phone clip was given a camcorder's bitrate: ten megabytes became
+    three hundred with nothing more to see, and as much more to send.
+    """
+    ceiling = int(most.rstrip("M")) * 1_000_000
+    return most if rate <= 0 or rate * 2 >= ceiling else str(max(800_000, rate * 2))
+
+
+def _video_args(threads: int, preset: str, crf: str, codec: str = "h264",
+                found: Source | None = None) -> list[str]:
     # Note on decode hardware acceleration: `-hwaccel videotoolbox` is
     # deliberately absent. The ffmpeg build this edition ships with has the
     # VideoToolbox *encoders* (used below) but no VideoToolbox *decoders*, so
@@ -192,18 +259,32 @@ def _video_args(threads: int, preset: str, crf: str, codec: str = "h264") -> lis
     # (0.52 s vs 0.20 s for a 1080p HEVC clip on the Mac Studio). The encode
     # side is the real win and is kept; if a future ffmpeg gains VT decoders,
     # revisit this.
-    scale = ["-vf", f"scale=-2:'min({PROXY_HEIGHT},ih)'"]
+    # A camcorder's interlaced picture (AVCHD) is two half-pictures a frame;
+    # scaled as it is, everything that moves gets a comb's teeth.
+    found = found or Source()
+    weave = "bwdif=mode=send_field," if found.interlaced else ""
+    scale = ["-vf", f"{weave}scale=-2:'min({PROXY_HEIGHT},ih)'"]
     if codec == "hevc" and _has_hardware_hevc(ffmpeg_path()):
         # hvc1, not hev1: the tag Safari and QuickTime insist on.
-        return [*scale, "-c:v", "hevc_videotoolbox", "-b:v", HEVC_BITRATE,
+        return [*scale, "-c:v", "hevc_videotoolbox",
+                "-b:v", _bitrate(HEVC_BITRATE, found.rate),
                 "-tag:v", "hvc1", "-pix_fmt", "yuv420p"]
     if _has_hardware_h264(ffmpeg_path()):
         # The chip, not the cores: faster than realtime at a quality the sofa
         # cannot tell from the original, and every core left to the scan.
-        return [*scale, "-c:v", "h264_videotoolbox", "-b:v", PROXY_BITRATE,
+        return [*scale, "-c:v", "h264_videotoolbox",
+                "-b:v", _bitrate(PROXY_BITRATE, found.rate),
                 "-pix_fmt", "yuv420p"]
     return [*scale, "-c:v", "libx264", "-preset", preset, "-crf", crf,
             "-threads", str(threads), "-pix_fmt", "yuv420p"]
+
+
+def _repackage_args(found: Source) -> list[str]:
+    """The picture moved as it is; the sound too when it is already AAC."""
+    return ["-map", "0:V:0", "-map", "0:a:0?", "-c:v", "copy",
+            *(["-tag:v", "hvc1"] if found.codec == "hevc" else []),
+            *(["-c:a", "copy"] if found.audio == "aac"
+              else ["-c:a", "aac", "-b:a", "160k", "-ac", "2"])]
 
 
 AUDIO_ARGS = ["-c:a", "aac", "-b:a", "160k", "-ac", "2"]
@@ -268,6 +349,12 @@ class ProxyStore:
             return [state for state in self._builds.values()
                     if state.state == "building"]
 
+    def ready_in(self, asset_id: int, source: Path,
+                 codecs: tuple[str, ...]) -> Path | None:
+        """A finished copy in any of *codecs*, the first that there is."""
+        return next((path for codec in codecs
+                     if (path := self.ready(asset_id, source, codec)) is not None), None)
+
     def status(self, asset_id: int, source: Path | None = None,
                codec: str = "h264") -> BuildState:
         if self.ready(asset_id, source, codec):
@@ -284,10 +371,13 @@ class ProxyStore:
 
     # -- building ---------------------------------------------------------
     def start(self, asset_id: int, source: Path, duration: float | None = None,
-              kind: str = "video", codec: str = "h264") -> BuildState:
+              kind: str = "video", codec: str = "h264",
+              plays: tuple[str, ...] = ()) -> BuildState:
         """Begin a conversion unless one is already running or done.
 
         *kind* ``audio`` makes a sound-only copy; anything else, a video.
+        *plays* names the other codecs this browser takes, so that a video
+        already in one of them is repackaged rather than encoded again.
         """
         asset_id = int(asset_id)
         if codec == "hevc" and (kind == "audio" or not hevc_available()):
@@ -314,13 +404,14 @@ class ProxyStore:
             self._builds[key] = state
 
         thread = threading.Thread(
-            target=self._run, args=(asset_id, Path(source), duration, kind, codec),
+            target=self._run, args=(asset_id, Path(source), duration, kind, codec, plays),
             name=f"proxy-{asset_id}", daemon=True)
         thread.start()
         return state
 
     def _run(self, asset_id: int, source: Path, duration: float | None,
-             kind: str = "video", codec: str = "h264") -> None:
+             kind: str = "video", codec: str = "h264",
+             plays: tuple[str, ...] = ()) -> None:
         state = self._builds[_key(asset_id, codec)]
         target = self.path_for(asset_id, codec)
         # A temporary name, renamed into place only once ffmpeg is happy, so a
@@ -331,13 +422,14 @@ class ProxyStore:
             self._slots.acquire()
             state.message = "Converting…"
         try:
-            self._convert(asset_id, state, source, target, tmp, duration, kind, codec)
+            self._convert(asset_id, state, source, target, tmp, duration, kind, codec, plays)
         finally:
             self._slots.release()
 
     def _convert(self, asset_id: int, state: BuildState, source: Path,
                  target: Path, tmp: Path, duration: float | None,
-                 kind: str = "video", codec: str = "h264") -> None:
+                 kind: str = "video", codec: str = "h264",
+                 plays: tuple[str, ...] = ()) -> None:
         import tempfile
 
         try:
@@ -349,48 +441,57 @@ class ProxyStore:
 
             from .resources import compute_threads
             threads = compute_threads()
-            picture = (["-vn"] if kind == "audio"
-                       else _video_args(threads, "veryfast", "23", codec))
-            command = [
-                ffmpeg_path(), "-v", "error", "-nostdin", "-y",
-                "-threads", str(threads),
-                "-filter_threads", str(threads),
-                *LOCAL_ONLY, "-i", str(source),
-                *NO_METADATA,
-                *picture,
-                *(AUDIO_ARGS if kind == "audio"
-                  else ["-c:a", "aac", "-b:a", "128k", "-ac", "2"]),
-                # Puts the index at the front so the browser can start playing
-                # before the whole file has arrived.
-                "-movflags", "+faststart",
-                "-progress", "pipe:1", "-nostats",
-                str(tmp),
-            ]
-            # Errors go to a file, not a pipe. Progress is read from stdout to
-            # the end before anything else, so a stderr pipe nobody drained
-            # filled up on a damaged clip — ffmpeg blocked writing its
-            # complaints, stdout never closed, and the conversion said
-            # "Converting…" for ever.
-            limit = MIN_CONVERSION_SECONDS + CONVERSION_SPEED_ALLOWANCE * float(duration or 0)
-            with tempfile.TemporaryFile(mode="w+", encoding="utf-8",
-                                        errors="replace") as log:
-                process = subprocess.Popen(
-                    command, stdout=subprocess.PIPE, stderr=log,
-                    universal_newlines=True)
-                watchdog = threading.Timer(limit, process.kill)
-                watchdog.daemon = True
-                watchdog.start()
-                try:
-                    self._track(process, state, duration)
-                    process.wait()
-                finally:
-                    timed_out = not watchdog.is_alive() and process.returncode != 0
-                    watchdog.cancel()
-                log.seek(0)
-                errors = log.read()[-4000:]
-
-            if process.returncode != 0 or not tmp.exists() or tmp.stat().st_size == 0:
+            found = Source() if kind == "audio" else look_into(source)
+            moved = found.repackages_as(accepted(codec, plays))
+            encode = (["-vn", *AUDIO_ARGS] if kind == "audio" else
+                      [*_video_args(threads, "veryfast", "23", codec, found),
+                       "-c:a", "aac", "-b:a", "128k", "-ac", "2"])
+            # A picture that will not go into an MP4 as it is (an AVI without
+            # proper times) is encoded after all.
+            ways = [(_repackage_args(found), moved)] if moved else []
+            ways.append((encode, codec))
+            for made_as, made_codec in ways:
+                command = [
+                    ffmpeg_path(), "-v", "error", "-nostdin", "-y",
+                    "-threads", str(threads),
+                    "-filter_threads", str(threads),
+                    *LOCAL_ONLY, "-i", str(source),
+                    *NO_METADATA,
+                    *made_as,
+                    # Puts the index at the front so the browser can start playing
+                    # before the whole file has arrived.
+                    "-movflags", "+faststart",
+                    "-progress", "pipe:1", "-nostats",
+                    str(tmp),
+                ]
+                # Errors go to a file, not a pipe. Progress is read from stdout to
+                # the end before anything else, so a stderr pipe nobody drained
+                # filled up on a damaged clip — ffmpeg blocked writing its
+                # complaints, stdout never closed, and the conversion said
+                # "Converting…" for ever.
+                limit = MIN_CONVERSION_SECONDS + CONVERSION_SPEED_ALLOWANCE * float(duration or 0)
+                with tempfile.TemporaryFile(mode="w+", encoding="utf-8",
+                                            errors="replace") as log:
+                    process = subprocess.Popen(
+                        command, stdout=subprocess.PIPE, stderr=log,
+                        universal_newlines=True)
+                    watchdog = threading.Timer(limit, process.kill)
+                    watchdog.daemon = True
+                    watchdog.start()
+                    try:
+                        self._track(process, state, duration)
+                        process.wait()
+                    finally:
+                        timed_out = not watchdog.is_alive() and process.returncode != 0
+                        watchdog.cancel()
+                    log.seek(0)
+                    errors = log.read()[-4000:]
+                if process.returncode == 0 and tmp.exists() and tmp.stat().st_size > 0:
+                    target = self.path_for(asset_id, made_codec)
+                    break
                 tmp.unlink(missing_ok=True)
+                state.percent = 0
+            else:
                 if timed_out:
                     message = "Conversion took too long and was stopped."
                 else:
@@ -403,7 +504,7 @@ class ProxyStore:
                 raise OSError("source changed during conversion")
             tmp.replace(target)
             stamp_source(target, version)
-            self.evict()
+            self.evict(keep=target)
             self._finish(_key(asset_id, codec), "ready", "")
         except Exception as exc:  # noqa: BLE001 - a failed proxy is not fatal
             try:
@@ -457,12 +558,16 @@ class ProxyStore:
             "dir": str(directory),
         }
 
-    def evict(self) -> int:
+    def evict(self, keep: Path | None = None) -> int:
         """Drop the least recently played copies until the folder fits.
 
         Least *recently used*, not oldest: playing a proxy touches it, so the
         film the household watches every Christmas is not thrown away to make
         room for one somebody opened by accident.
+
+        *keep* is the copy just made, which somebody is waiting to watch: a
+        film larger than the whole folder's allowance was made and thrown away
+        before it could be played, every time it was opened.
         """
         directory = proxies_dir(self.state_dir)
         if not directory.exists():
@@ -486,6 +591,8 @@ class ProxyStore:
         for _, size, path in sorted(entries):        # oldest use first
             if total <= cap:
                 break
+            if path == keep:
+                continue
             try:
                 path.unlink()
                 total -= size
@@ -495,12 +602,14 @@ class ProxyStore:
         return removed
 
     def forget(self, asset_id: int) -> bool:
-        path = self.path_for(asset_id)
-        try:
-            path.unlink()
-            return True
-        except OSError:
-            return False
+        gone = False
+        for codec in REPACKAGED:
+            try:
+                self.path_for(asset_id, codec).unlink()
+                gone = True
+            except OSError:
+                continue
+        return gone
 
     def clear(self) -> int:
         directory = proxies_dir(self.state_dir)
@@ -533,7 +642,8 @@ class Busy(RuntimeError):
     """Every live conversion slot is taken."""
 
 
-def live_command(source: str, kind: str = "video") -> list[str]:
+def live_command(source: str, kind: str = "video",
+                 found: Source | None = None) -> list[str]:
     """ffmpeg, writing a playable copy of *source* to its standard output.
 
     Fragmented MP4 — an empty index up front and a fragment at every key
@@ -544,7 +654,8 @@ def live_command(source: str, kind: str = "video") -> list[str]:
     """
     from .resources import compute_threads
     threads = max(1, compute_threads())
-    picture = ["-vn"] if kind == "audio" else _video_args(threads, "ultrafast", "26")
+    picture = ["-vn"] if kind == "audio" else _video_args(threads, "ultrafast", "26",
+                                                               found=found)
     # -nostdin keeps ffmpeg off a terminal it does not own — except when its
     # standard input is the video itself.
     # And reads only what it was given: the file, or what arrives on its
@@ -569,11 +680,12 @@ def live(source: Path | str | None, kind: str = "video", *,
     """
     if not ffmpeg_path():
         raise OSError("ffmpeg is not installed")
+    found = look_into(source) if feed is None and kind == "video" else None
     if not _live_slots.acquire(blocking=False):
         raise Busy("Too many videos are being converted to play right now.")
     try:
         process = subprocess.Popen(
-            live_command("-" if feed is not None else str(source), kind),
+            live_command("-" if feed is not None else str(source), kind, found),
             stdin=subprocess.PIPE if feed is not None else subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     except OSError:

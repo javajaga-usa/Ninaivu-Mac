@@ -2227,6 +2227,23 @@ def _refuse_cross_site_start():
     return None
 
 
+def _copy_wanted(kind: str) -> tuple[str, tuple[str, ...]]:
+    """The codec to encode a copy in for this browser, and the others it plays.
+
+    ``codec=hevc``: HEVC when the browser says it plays it and this Mac's
+    media engine can make it, half the size for the same picture. Anything
+    else, H.264. ``plays=hevc,vp9,av1``: what a video may stay in if it is
+    already in it, which is a repackaging rather than an encode.
+    """
+    if kind != "video":
+        return "h264", ()
+    asked = set(request.args.get("plays", "").split(","))
+    plays = tuple(name for name in proxies.REPACKAGED if name in asked)
+    codec = ("hevc" if request.args.get("codec") == "hevc" and proxies.hevc_available()
+             else "h264")
+    return codec, plays
+
+
 @bp.get("/api/proxy/<int:asset_id>")
 @require_family
 def video_proxy(asset_id: int):
@@ -2257,11 +2274,9 @@ def video_proxy(asset_id: int):
 
     store = _proxy_store()
     source = _asset_file(asset)
-    # HEVC when the browser says it plays it and this Mac's media engine can
-    # make it: half the size for the same picture. Anything else, H.264.
-    codec = ("hevc" if request.args.get("codec") == "hevc" and kind == "video"
-             and proxies.hevc_available() else "h264")
-    ready = store.ready(asset_id, source, codec)
+    codec, plays = _copy_wanted(kind)
+    fits = proxies.accepted(codec, plays)
+    ready = store.ready_in(asset_id, source, fits)
     if ready is not None:
         response = send_file(ready, conditional=True,
                              mimetype="audio/mp4" if kind == "audio" else "video/mp4",
@@ -2271,8 +2286,14 @@ def video_proxy(asset_id: int):
         return response
 
     source = Path(asset["root"]) / asset["rel_path"]
-    state = store.start(asset_id, source, asset.get("duration"), kind=kind, codec=codec)
-    if state.state == "ready" and store.ready(asset_id, source, codec):
+    if request.args.get("warm") == "1" and (
+            kind != "video" or proxies.look_into(source).repackages_as(fits) is None):
+        # Asked ahead of time, for the video after the one being watched. Worth
+        # a moment's repackaging; not an encode of what may never be opened.
+        return Response(status=204)
+    state = store.start(asset_id, source, asset.get("duration"), kind=kind, codec=codec,
+                        plays=plays)
+    if state.state == "ready" and store.ready_in(asset_id, source, fits):
         return video_proxy(asset_id)
     status = 503 if state.state in ("failed", "unavailable", "busy") else 202
     return jsonify(state.payload()), status
@@ -2300,8 +2321,9 @@ def converted_stream(asset_id: int):
         abort(403, description="Guests cannot play converted videos.")
     source = _asset_file(asset)
     store = _proxy_store()
-    if store.ready(asset_id, source) is None:
-        store.start(asset_id, source, asset.get("duration"), kind=kind)
+    codec, plays = _copy_wanted(kind)
+    if store.ready_in(asset_id, source, proxies.accepted(codec, plays)) is None:
+        store.start(asset_id, source, asset.get("duration"), kind=kind, codec=codec, plays=plays)
     mimetype = "audio/mp4" if kind == "audio" else "video/mp4"
     if request.method == "HEAD":
         # A browser asking what this is must not start an encode to find out.
