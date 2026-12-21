@@ -55,7 +55,7 @@ def _measure(name: str, engine, sample: list[tuple[Path, str]], line: float | No
                         else np.zeros(width, dtype="float32") for r in looked])
     print(f"\n{name} ({engine.model_id}, {getattr(engine, 'device', 'Neural Engine')})")
     print(f"  photographs a second: {len(sample) / took:.0f}")
-    for label, words in (("whole description", None), ("its first 6 words", 6)):
+    for label, words in (("the whole description", None), ("its first 6 words", 6)):
         ranks, seconds = [], 0.0
         for row, (_, text) in enumerate(sample):
             query = " ".join(text.split()[:words]) if words else text
@@ -68,7 +68,7 @@ def _measure(name: str, engine, sample: list[tuple[Path, str]], line: float | No
             scores = vectors @ np.asarray(vector, dtype="float32")
             ranks.append(int((scores > scores[row]).sum()) + 1)
         got = np.asarray(ranks)
-        print(f"  by the {label}: first {np.mean(got == 1):.1%}, in the top 10 "
+        print(f"  by {label}: first {np.mean(got == 1):.1%}, in the top 10 "
               f"{np.mean(got <= 10):.1%}, middle place {int(np.median(got))} of {len(sample)}, "
               f"{1000 * seconds / len(sample):.0f} ms a search")
     if line is not None:
