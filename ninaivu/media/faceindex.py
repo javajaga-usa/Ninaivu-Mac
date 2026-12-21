@@ -386,7 +386,7 @@ class FaceIndexer:
         centre = facematch.centroid(vectors) if vectors else None
         cover = None
         if faces:
-            cover = int(max(faces, key=lambda f: float(f["quality"] or 0))["id"])
+            cover = int(max(faces, key=db.portrait_rank)["id"])
         db.save_person_centroid(
             conn, person_id,
             faces_mod.pack(centre) if centre is not None else None,

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Search by description looks at the picture itself.** Where SigLIP 2 has been downloaded and its packages are here, search uses it, on the Mac's graphics processor, before Apple's labels: the words are compared with the photograph instead of with a few labels for it. The library is tagged once more in the background when the model changes; names, albums and tags set by hand stay. The explicit-content check, which Apple's labels cannot do, works again with it. Vision's picture fingerprint is still made for every photograph. An index SigLIP 2 made is kept if the model cannot be loaded.
+- **Each person's clearest face is really chosen by Apple's score.** Vision's face capture quality was read but never asked for, and only for faces Vision itself had found, so the portrait was picked by size and sharpness alone. The best 24 faces of each named person are now judged in the background, whichever model found them, and the best becomes the portrait. Recognising people and the groups are not touched.
+
 ## 1.0.0 — 20 December 2026
 
 The first release of Ninaivu Mac Spectrum, the Mac-only edition. It counts its own versions from 1.0.0; a state folder, export or backup made by the original Ninaivu (6.x) is taken as older, and is copied before this version first starts on it.
