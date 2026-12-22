@@ -1,10 +1,10 @@
-"""The Spectrum edition's own sheet (static/css/spectrum.css).
+"""The Mac edition's own sheet (static/css/mac-edition.css).
 
 It is loaded last on both apps, so a mistake in it wins over everything the
 pages lay out. Nothing checked it until a rule meant for the narrow window's
 bar made the console's sidebar sticky at every width and the console opened
 on an empty screen. These read the sheet's rules for the things that went
-wrong, or would be easy to get wrong again; tests/spectrum_console_ui.mjs
+wrong, or would be easy to get wrong again; tests/mac_console_ui.mjs
 looks at the console itself in a browser.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SHEET = ROOT / "ninaivu" / "static" / "css" / "spectrum.css"
+SHEET = ROOT / "ninaivu" / "static" / "css" / "mac-edition.css"
 
 
 def _text() -> str:
@@ -44,7 +44,7 @@ def _rules(text: str) -> list[tuple[list[str], str, str]]:
 def test_the_sheet_is_scoped_to_the_edition():
     for _media, selector, _ in _rules(_text()):
         for part in selector.split(","):
-            assert 'html[data-edition="spectrum"]' in part, part.strip()
+            assert 'html[data-edition="mac"]' in part, part.strip()
 
 
 def test_the_console_sidebar_is_never_made_sticky_at_full_width():

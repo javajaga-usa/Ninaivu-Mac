@@ -1,6 +1,6 @@
 """Ninaivu in English — the family app and the admin console.
 
-The Spectrum edition is in English only (the owner's decision, 2026-12-19):
+The Mac edition is in English only (the owner's decision, 2026-12-19):
 there is no language to choose, Tamil's translations are gone, and every
 switch that used to offer a language draws nothing. The words still go
 through `i18n.t()`, and English is still the source, so the guards below keep

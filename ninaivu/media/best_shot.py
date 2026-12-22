@@ -3,8 +3,8 @@
 A camera held down takes ten frames of one moment. Ninaivu shows the best of
 them on top of the stack (features/stacks) and keeps it when "Keep only the
 best" tidies the duplicates (``db.best_of``). Sharpness alone picked the
-crispest frame even when the child in it had blinked. On the Spectrum
-edition's Mac, Vision's aesthetics score (runtime/apple.py) judges each frame
+crispest frame even when the child in it had blinked. On this Mac,
+Vision's aesthetics score (runtime/apple.py) judges each frame
 the way the Photos app does — composition, exposure, a face turned away, a
 blur where it matters — and ``best_of`` puts the best-judged frame on top,
 with sharpness breaking a tie.

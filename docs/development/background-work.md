@@ -124,7 +124,7 @@ then fail with "database is locked".
 ## Rule 4: CPU budgets come from one place
 
 `utils/resources.budget()` sets the worker and compute-thread counts — on
-the Spectrum edition every start takes every logical core, and there is no
+the Mac edition every start takes every logical core, and there is no
 mode to choose — and the environment variables it exports cap OpenMP, MKL
 and OpenCV. Rule 1 means the CPU-heavy
 jobs (scan analysis, straighten, storage check) no longer run on top of one

@@ -6,7 +6,7 @@ of the console, so nothing here is a second way of doing anything.
 
 ![The first day](../screens/console-first-day.jpg)
 
-Ninaivu-Spectrum is made for one Mac Studio: it keeps the library, the
+Ninaivu-Mac is made for one Mac Studio: it keeps the library, the
 backups and the photographs, all on that one machine. The steps below are
 the whole walk-through.
 

@@ -17,7 +17,7 @@ used to be called, still fine on older interpreters, and returns its results
 in a different shape. Both are accepted, and the difference is flattened
 here rather than left for the caller.
 
-On the Spectrum edition's Mac, Apple's Vision reads first (runtime/apple.py):
+On the Mac, Apple's Vision reads first (runtime/apple.py):
 it is built into macOS, runs on the Neural Engine, needs no download and reads
 more scripts than PP-OCR's default model does. PP-OCR stays as the reader for
 whatever Vision gives no answer for, and for every other computer. What the

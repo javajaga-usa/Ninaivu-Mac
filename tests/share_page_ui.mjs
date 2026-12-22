@@ -2,7 +2,7 @@
  * The shared-link page runs, in English whatever the browser asks for.
  *
  * It is the one page in Ninaivu somebody outside the household ever sees.
- * The Spectrum edition is in English only, so a browser that asks for Tamil
+ * The Mac edition is in English only, so a browser that asks for Tamil
  * is given the same English page.
  *
  * Wiring the page's words through i18n.js meant turning `share.js` from a plain deferred script into a

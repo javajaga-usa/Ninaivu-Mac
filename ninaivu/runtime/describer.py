@@ -6,7 +6,7 @@ gallery's preview (runtime/florence.py), and what comes back is kept with it
 (storage/descriptions.py), where the gallery's search reads it and the item's
 route hands it to the viewer.
 
-On the Spectrum edition's Mac with Apple Intelligence on, the on-device
+On the Mac with Apple Intelligence on, the on-device
 language model of Apple's Foundation Models framework writes them instead
 (runtime/apple.py): it looks at the picture itself, needs no download, and
 runs on the Neural Engine. Its descriptions are stamped above Florence-2's,

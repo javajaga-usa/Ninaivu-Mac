@@ -42,7 +42,7 @@ def test_the_control_panel_has_its_own_icon():
 
 
 def test_pages_show_the_mark_not_the_old_outline():
-    for name, mark in (("index.html", "/static/icons/mark-spectrum.svg"), ("admin.html", "/static/icons/mark-spectrum.svg"),
+    for name, mark in (("index.html", "/static/icons/mark-mac.svg"), ("admin.html", "/static/icons/mark-mac.svg"),
                        ("share.html", "/static/icons/mark.svg"), ("ask.html", "/static/icons/mark.svg")):
         html = (TEMPLATES / name).read_text(encoding="utf-8")
         assert OLD_HOUSE not in html, name
