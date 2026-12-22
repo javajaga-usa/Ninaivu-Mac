@@ -791,6 +791,7 @@ class Services(ScanPlanning):
                 self.moment_finder.wake()
             finally:
                 model_ready.set()
+            self._sort_for_the_new_search_model()
             if self.cfg.hide_screens:
                 # Now, not at the end of a scan's indexing, which on a large
                 # library is hours of the gallery still showing what was
@@ -1268,6 +1269,33 @@ class Services(ScanPlanning):
             # only safe because a watcher notices whatever arrives next.
             self.scanner.watch()
         return due
+
+    def _sort_for_the_new_search_model(self) -> None:
+        """Tag the library again when start-up loaded another search model.
+
+        A scan does that by itself, and start-up starts none when the drive
+        says nothing changed: the new model was asked about the old one's
+        vectors until somebody pressed Rescan. The folders are not read again.
+        With a drive unplugged it waits for the next start or scan, since the
+        first thing it does is let go of every folder's old vectors.
+        """
+        from .storage import db                                  # noqa: PLC0415
+
+        log = logging.getLogger(__name__)
+        try:
+            roots = list(self.cfg.libraries)
+            if not roots or not self.cfg.ai_enabled \
+                    or not self.scanner.search_model_changed(db.connect(self.cfg.db_path)):
+                return
+            away = self.cfg.libraries_away
+            if away:
+                log.info("the search model changed; the library is tagged again once "
+                         "%s is there", ", ".join(away))
+                return
+            log.info("the search model changed: tagging the library again")
+            self.scanner.start(roots, scopes={Path(root): frozenset() for root in roots})
+        except Exception:                                        # noqa: BLE001
+            log.exception("could not tag the library for the new search model")
 
     def _library_back(self, roots: list[str]) -> None:
         """Library folders whose drive is plugged in again: watch them afresh

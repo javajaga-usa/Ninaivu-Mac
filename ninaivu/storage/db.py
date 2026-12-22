@@ -2079,7 +2079,7 @@ from .db_query import (  # noqa: E402,F401 - re-exported
 # Search vectors live in embeddings.py; these names are part of db's interface.
 from .embeddings import (  # noqa: E402,F401 - re-exported
     embedding_store, forget_embeddings, load_embeddings, print_of, print_store,
-    store_embedding, store_print, visible_embedding_ids,
+    store_embedding, store_print, vectors_are_from, visible_embedding_ids,
 )
 
 
