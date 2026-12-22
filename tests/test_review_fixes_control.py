@@ -204,7 +204,7 @@ def test_a_supervised_server_is_not_stopped_from_the_console(as_admin, app, supe
         app.config["MV_SUPERVISOR"] = "service"
         reply = as_admin.post("/api/admin/server/stop", json={})
         assert reply.status_code == 409
-        assert "install-service.ps1 -Action Stop" in reply.get_json()["error"]
+        assert "Stop it there" in reply.get_json()["error"]
         time.sleep(0.6)
         assert stopped == []
     finally:
