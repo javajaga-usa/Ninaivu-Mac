@@ -563,6 +563,25 @@ original as an edit is saved (a family member's waits for approval); the
 original is never changed. A colour copy offers **Before and after** at any
 time. Up to two photographs are coloured at once; one takes a few seconds.
 
+## Notices, and the drives' health
+
+**Notifications** on the console decides who is told when something needs a
+person: a backup that failed, a copy that cannot be reached, a file that
+changed on disk, a drive in trouble. Notices appear in this Mac's
+Notification Centre with nothing to set up (`notify_mac`; the box **Show them
+on this Mac** turns them off), and can also go to a webhook or by email. The
+installed app shows them under its own name and macOS asks once whether it
+may; started from a checkout, they come from Script Editor. A notice says
+what happened and never where a file is or what is in a photograph.
+
+**Drives** is read once an hour from macOS itself, and needs no administrator
+password: what each drive says about its own health (SMART: failing, worn,
+out of spare room, bytes lost), and the reads and writes macOS logged as
+failed. Many external boxes do not pass a drive's own record on; the page
+says so for each one, and then only failed reads and writes can be seen.
+A network drive such as a NAS keeps its health to itself and is not listed.
+Only an urgent change is told, once, and again only if it gets worse.
+
 ## A second pair of face models (a trial)
 
 Faces are found and told apart by OpenCV's YuNet and SFace unless `face_model`
@@ -570,9 +589,12 @@ on the console's **Advanced settings** page (under AI; `NINAIVU_FACE_MODEL`)
 is `arcface`: InsightFace's SCRFD detector and ArcFace recogniser, downloaded
 on the **AI models** page as **Finding and grouping faces, more accurate
 (ArcFace)** (289 MB from the project's GitHub release, of which the two
-models, 191 MB, are kept) and run through ONNX Runtime (the local AI tools'
-package, `requirements/requirements-ai-local.txt`). They are better at small
-and turned faces, at relatives, and at a child's face over the years. Their
+models, 191 MB, are kept). Ninaivu writes each out once as a Core ML model,
+which takes a few seconds, and runs it on the Neural Engine, so no package is
+needed: on a Mac Studio (M5 Max) about 16 ms a photograph to find the faces
+and 2 ms to tell one apart, against 53 and 24 on the processor. The numbers
+are the ones ONNX Runtime gives, so names and groups made with it before stay
+as they are. They are better at small and turned faces, at relatives, and at a child's face over the years. Their
 licence allows non-commercial use only; the page says so.
 
 Switching has the next scan look at every photograph again: the two

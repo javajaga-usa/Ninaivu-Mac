@@ -215,6 +215,9 @@ fi
 if ! iconutil -c icns "$here/ninaivu.iconset" -o "$app/Contents/Resources/ninaivu.icns"; then
     python3 "$root/installers/macos/pack_icon.py" "$root/installers/macos/ninaivu.iconset" "$app/Contents/Resources/ninaivu.icns"
 fi
+# Only the compiled executable knows --notify; the shell launcher does not.
+notices=""
+[ -x "$app/Contents/MacOS/ninaivu-launcher" ] && notices="  <key>NinaivuNotices</key><true/>"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -229,6 +232,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>ninaivu</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><false/>
+  <!-- Its executable shows notifications itself (ninaivu/runtime/mac_notice.py). -->
+$notices
   <key>NSHumanReadableCopyright</key><string>Jagadeesh Rajendran · MIT licence</string>
   <key>NSLocalNetworkUsageDescription</key><string>Ninaivu answers to phones and tablets on the home network.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Ninaivu shows the family the photographs and videos in the library folders you choose, and keeps its own files in its folder.</string>

@@ -165,8 +165,9 @@ The drill also runs by itself every `backup_drill_days` days (7 by default,
 no drill has run for that long. It looks once an hour, so a computer that was
 off on the day catches up when it is next on and quiet. The latest result is
 the **Backup drill** line of the week's health digest on the Overview, and a
-scheduled drill that fails is sent to the notification address (event
-`backup_drill`) with the copies' names and counts only, never a path.
+scheduled drill that fails, or cannot reach a copy it should have tested, is
+told as a notice (event `backup_drill`) with the copies' names and counts
+only, never a path.
 
 Each photograph the drill restores is kept in its result with the
 fingerprint the restored bytes came to, so the record says what was
@@ -216,8 +217,12 @@ those photographs would be left with no other copy, or below the policy,
 until the next run copies them again. Before erasing files from the bin for
 good, it says how many are kept in no copy at all.
 
-A stalled copy is sent to the notification address once (event
-`copies_stalled`). The second copy stopping with an error, or its check
+Notices appear in the corner of the Mac's screen, and go to the webhook and
+email address too where they are set (console, **Notifications**).
+
+A stalled copy is told once (event
+`copies_stalled`). The index's own scheduled backup failing is
+`backup_failed`. The second copy stopping with an error, or its check
 finding damaged or missing files, is event `second_copy`; the off-site copy
 stopping or not reaching its destination is `offsite_failed`. The week's
 health digest has a sixth part, **Copies**, with the same counts.

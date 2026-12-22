@@ -1719,10 +1719,10 @@
       <div class="block-head">
         <div>
           <h2 data-i18n="Drives">Drives</h2>
-          <p class="hint" data-i18n="What Windows has logged about each drive in the last week — bad blocks, failed writes, USB resets — and what Windows itself says about its health. Checked every ten minutes; a drive that looks like it is failing is also sent as a notification.">What Windows has logged about each drive in the last
-            week — bad blocks, failed writes, USB resets — and what Windows
-            itself says about its health. Checked every ten minutes; a drive
-            that looks like it is failing is also sent as a notification.</p>
+          <p class="hint" data-i18n="What each drive attached to this Mac says about itself, and the reads and writes macOS logged as failed in the last week. Checked every ten minutes; a drive that looks like it is failing is also sent as a notification.">What each drive attached to this Mac says about itself,
+            and the reads and writes macOS logged as failed in the last week.
+            Checked every ten minutes; a drive that looks like it is failing
+            is also sent as a notification.</p>
         </div>
         <div class="fold-actions">
           <button class="btn ghost small" id="dh-check" type="button" data-i18n="Check now">Check now</button>
@@ -1864,15 +1864,18 @@
       <div class="block-head">
         <div>
           <h2 data-i18n="Notifications">Notifications</h2>
-          <p class="hint" data-i18n-rich="A server that runs all year fails quietly. Ninaivu can send a line somewhere when something needs you — a file whose bytes changed, a backup that stopped, a drive that went away. Off until you fill one of these in, and it never sends what is &lt;em&gt;in&lt;/em&gt; your photographs.">
-            A server that runs all year fails quietly. Ninaivu can send a line
-            somewhere when something needs you &mdash; a file whose bytes
-            changed, a backup that stopped, a drive that went away. Off until
-            you fill one of these in, and it never sends what is
-            <em>in</em> your photographs.
+          <p class="hint" data-i18n-rich="A server that runs all year fails quietly. Ninaivu says so when something needs you — a backup that stopped, a drive that is failing, a file whose bytes changed: as a notification on this Mac, and by webhook or email if you fill one in. It never sends what is &lt;em&gt;in&lt;/em&gt; your photographs.">
+            A server that runs all year fails quietly. Ninaivu says so when
+            something needs you &mdash; a backup that stopped, a drive that is
+            failing, a file whose bytes changed: as a notification on this
+            Mac, and by webhook or email if you fill one in. It never sends
+            what is <em>in</em> your photographs.
           </p>
         </div>
         <button class="btn ghost" id="notify-test" data-i18n="Send a test">Send a test</button>
+      </div>
+      <div class="setting-field">
+        <label class="toggle"><input type="checkbox" id="notify-mac"> <span data-i18n="Show them on this Mac">Show them on this Mac</span></label>
       </div>
       <div class="setting-field">
         <label for="notify-webhook" data-i18n="Webhook address">Webhook address</label>

@@ -26,6 +26,7 @@ import CoreSpotlight
 import Foundation
 import Photos
 import UniformTypeIdentifiers
+import UserNotifications
 
 // ---------------------------------------------------------------------------
 // Talking to the running Ninaivu
@@ -304,6 +305,38 @@ struct NinaivuShortcuts: AppShortcutsProvider {
     }
 }
 
+/// One notification, as Ninaivu. macOS asks the person once whether Ninaivu
+/// may; a refusal is this program's failure, and the caller has another way.
+enum Notice {
+    static func show(title: String, detail: String) -> Int32 {
+        let centre = UNUserNotificationCenter.current()
+        let done = DispatchSemaphore(value: 0)
+        nonisolated(unsafe) var problem: String? = "macOS gave no answer"
+        centre.requestAuthorization(options: [.alert, .sound]) { allowed, error in
+            guard allowed else {
+                problem = error.map { String(describing: $0) } ?? "notifications are off for Ninaivu"
+                done.signal()
+                return
+            }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = detail
+            content.sound = .default
+            centre.add(UNNotificationRequest(identifier: UUID().uuidString,
+                                             content: content, trigger: nil)) { error in
+                problem = error.map { String(describing: $0) }
+                done.signal()
+            }
+        }
+        _ = done.wait(timeout: .now() + 60)
+        if let problem {
+            FileHandle.standardError.write(Data("Ninaivu: \(problem)\n".utf8))
+            return 1
+        }
+        return 0
+    }
+}
+
 @main
 enum NinaivuMain {
     static func main() {
@@ -319,6 +352,11 @@ enum NinaivuMain {
             // here because the Photos permission belongs to the app.
             exit(PhotosImport.run(into: URL(fileURLWithPath: arguments[1], isDirectory: true),
                                   record: URL(fileURLWithPath: arguments[2])))
+        }
+        if arguments.count == 3, arguments[0] == "--notify" {
+            // A line in Notification Centre (runtime/mac_notice.py): here so
+            // that it carries Ninaivu's name and icon.
+            exit(Notice.show(title: arguments[1], detail: arguments[2]))
         }
         if !arguments.isEmpty {
             // From Terminal, or from one of the tools that drive the launcher

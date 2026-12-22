@@ -1,8 +1,8 @@
 /**
  * Drives — the Activity page's account of each drive's health.
  *
- * What Windows has logged about each drive in the last week, filed under the
- * drive it happened on (ninaivu/storage/disk_health.py), worst first, with one
+ * What each drive says about itself, and the failed reads and writes macOS
+ * logged on it in the last week (ninaivu/storage/disk_health.py), worst first, with one
  * line on what to do about it. The drives Ninaivu depends on — the library,
  * the archive, its own records — say so, because a failing backup drive in a
  * drawer and a failing library drive are not the same emergency.
@@ -106,7 +106,7 @@ export class DiskPanel {
     const box = $('#dh-drives');
     box.replaceChildren();
     if (!report.supported) {
-      box.append(el('p', 'hint', i18n.t('Drive health comes from Windows, and this server is not running on Windows, so there is nothing to show.')));
+      box.append(el('p', 'hint', i18n.t('The drives have not been read yet.')));
       $('#dh-when').textContent = '';
       return;
     }
@@ -122,20 +122,20 @@ export class DiskPanel {
     const head = el('div', 'dh-head');
     head.append(el('span', 'dh-name', drive.name),
       el('span', `dh-state ${drive.status}`, STATE[drive.status] ? i18n.t(STATE[drive.status]) : drive.status));
-    const where = drive.letters.map((l) => `${l}:`).join(', ');
+    const where = drive.names.join(', ');
     const meta = [
-      drive.connected ? where || i18n.t('no drive letter')
-        : (where ? i18n.t('not connected (was {letters})', { letters: where }) : i18n.t('not connected')),
+      drive.connected ? where || i18n.t('no volume mounted')
+        : (where ? i18n.t('not connected (held {names})', { names: where }) : i18n.t('not connected')),
       drive.bus,
       drive.used_for.length ? i18n.t('Ninaivu uses it for {uses}', { uses: drive.used_for.join(', ') }) : '',
-      ...drive.volumes.filter((v) => v.size).map((v) => `${v.letter}: ${i18n.t('{free} free of {size}', { free: bytes(v.free), size: bytes(v.size) })}`),
+      ...drive.volumes.filter((v) => v.size).map((v) => `${v.name}: ${i18n.t('{free} free of {size}', { free: bytes(v.free), size: bytes(v.size) })}`),
     ].filter(Boolean).join(' · ');
     card.append(head, el('span', 'dh-meta', meta));
 
     if (drive.problems.length) {
       const list = el('ul', 'dh-problems');
       for (const problem of drive.problems) {
-        const when = problem.first && problem.kind !== 'low_space' && problem.kind !== 'unhealthy'
+        const when = problem.first && problem.kind === 'io_errors'
           ? ` (${day(problem.first)}${day(problem.first) !== day(problem.last) ? `–${day(problem.last)}` : ''})`
           : '';
         const count = problem.count > 1 ? `${problem.count.toLocaleString(i18n.locale())} ` : '';
@@ -145,7 +145,9 @@ export class DiskPanel {
       const advice = drive.problems.find((p) => p.advice)?.advice;
       if (advice) card.append(el('p', 'dh-advice', advice));
     } else {
-      card.append(el('span', 'dh-meta', i18n.t('Nothing logged in the last {days} days.', { days })));
+      card.append(el('span', 'dh-meta', drive.connected && !drive.tells
+        ? i18n.t('Nothing logged in the last {days} days. This drive does not pass on its own health record.', { days })
+        : i18n.t('Nothing logged in the last {days} days.', { days })));
     }
     return card;
   }

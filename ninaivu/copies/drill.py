@@ -310,17 +310,33 @@ class BackupDrill:
         self._tell(result)
 
     def _tell(self, result: dict[str, Any]) -> None:
-        """A scheduled drill that failed, to the notification address: the
+        """A scheduled drill that failed or could not reach a copy: the
         copies' names and the counts, never a path (utils/notify.py)."""
-        if result.get("status") != FAILED or self._notify is None:
+        if self._notify is None:
+            return
+        if result.get("status") == ATTENTION:
+            # A copy that cannot be reached is a copy that is not there on the
+            # day it is wanted: a disk left out for a month said nothing.
+            away = [c["name"] for c in result.get("copies", [])
+                    if c.get("status") == ATTENTION and c.get("reason") != "stopped"]
+            if away:
+                self._send("The weekly backup drill could not check every copy",
+                           f"Copies it could not reach: {', '.join(away)}. Check that the disk "
+                           "is plugged in, or the network drive is on. The console's Health "
+                           "page says more.")
+            return
+        if result.get("status") != FAILED:
             return
         bad = [c for c in result.get("copies", []) if c.get("status") == FAILED]
         files = sum(int(c.get("checked", 0)) - int(c.get("passed", 0)) for c in bad)
         detail = (f"Copies that did not bring their photographs back intact: "
                   f"{', '.join(c['name'] for c in bad)}. Files that failed: {files}. "
                   "The console's Health page says which.")
+        self._send("The weekly backup drill failed", detail)
+
+    def _send(self, summary: str, detail: str) -> None:
         try:
-            self._notify(EVENT, "The weekly backup drill failed", detail)
+            self._notify(EVENT, summary, detail)
         except Exception:                                           # noqa: BLE001
             log.debug("could not report the failed backup drill", exc_info=True)
 

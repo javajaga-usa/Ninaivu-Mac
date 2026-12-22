@@ -770,9 +770,11 @@ class Config:
     #: only). ``auto`` is Core ML for search on a Mac with Apple silicon,
     #: where an M4 Pro analysed photographs ten times faster than on the
     #: processor, and Core ML's processor and graphics processor for the
-    #: description model's image encoder, the colouring model and the ArcFace
-    #: face models (runtime/devices.py says what was measured); the best
-    #: graphics card there is elsewhere for search, the processor for the rest.
+    #: description model's image encoder and the colouring model
+    #: (runtime/devices.py says what was measured); the best graphics card
+    #: there is elsewhere for search, the processor for the rest. The ArcFace
+    #: face models go to the Neural Engine unless this says ``cpu`` or
+    #: ``coreml-gpu``.
     #: Core ML compiles a model once, a minute or two, and keeps it. Off
     #: (ai_gpu) means the processor whatever this says. Takes effect when
     #: Ninaivu next starts.
@@ -875,7 +877,9 @@ class Config:
     proxy_cache_mb: int = setting(4096, env="NINAIVU_PROXY_CACHE_MB", low=0)
 
     # --- Notifications ---------------------------------------------------
-    #: Off unless one of these is set. Nothing phones anywhere by default.
+    #: Show notices (a failed backup, a failing drive) in this Mac's Notification Centre.
+    notify_mac: bool = setting(True, env="NINAIVU_NOTIFY_MAC")
+    #: Nothing goes off this Mac unless one of these is set.
     notify_webhook: str = setting("", env="NINAIVU_NOTIFY_WEBHOOK")
     #: Shape of the webhook body: ``json`` (also read by Slack and Discord), ``ntfy`` or ``form``.
     notify_webhook_format: str = "json"     # json | ntfy | form

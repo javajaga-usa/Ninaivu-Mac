@@ -2053,6 +2053,7 @@ def _notification_settings() -> dict[str, Any]:
     cfg = _cfg()
     webhook = getattr(cfg, "notify_webhook", "") or ""
     return {**notifier().snapshot(), "form": {
+        "mac": bool(getattr(cfg, "notify_mac", True)),
         "webhook": settings_groups.masked_url(webhook),
         "webhook_saved": bool(webhook),
         "smtp_host": getattr(cfg, "notify_smtp_host", "") or "",
@@ -2128,6 +2129,9 @@ def save_notification_settings():
     if "smtp_port" in data:
         cfg.notify_smtp_port = port
         changed.append("smtp_port")
+    if "mac" in data:
+        cfg.notify_mac = bool(data["mac"])
+        changed.append("mac")
     if "smtp_tls" in data:
         cfg.notify_smtp_tls = bool(data["smtp_tls"])
         changed.append("smtp_tls")

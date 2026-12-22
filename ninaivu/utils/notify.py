@@ -8,7 +8,8 @@ the moment any of that happens, which is precisely why it goes unnoticed.
 
 So Ninaivu can send a line somewhere. Deliberately small:
 
-* Off unless configured. No default endpoint, nothing phoning anywhere.
+* On this Mac's own screen unless that is turned off, and nowhere else unless
+  configured. No default endpoint, nothing phoning anywhere.
 * Only things a person would act on. Not "a scan finished" — that is every
   night, and a notification that arrives every night is one nobody reads.
 * Never the photographs, never a path inside the library, never a name. A
@@ -17,9 +18,9 @@ So Ninaivu can send a line somewhere. Deliberately small:
 * A failure to notify is never a failure of the thing being reported. If the
   webhook is down, the scrubber has still done its work.
 
-Two transports, because between them they cover almost everybody: an HTTP POST
-(which is what ntfy, Gotify, Discord, Slack and Home Assistant all accept) and
-plain SMTP.
+Three ways: the Mac's Notification Centre (runtime/mac_notice.py), which needs
+no setting up; and for when nobody is at the Mac, an HTTP POST (which is what
+ntfy, Gotify, Discord, Slack and Home Assistant all accept) and plain SMTP.
 """
 
 from __future__ import annotations
@@ -56,14 +57,12 @@ EVENTS: dict[str, str] = {
     "disk_low": said("The drive holding the archive is nearly full"),
     "disk_health": said("A drive Ninaivu uses is logging errors and may be failing"),
     "restore_test": said("A test restore from the cloud backup did not come back intact"),
-    "backup_drill": said("The weekly backup drill found a copy that did not bring its photographs back intact"),
+    "backup_failed": said("The backup of the library's index could not be made, or did not check out"),
+    "backup_drill": said("The weekly backup drill could not reach a copy, or a copy did not bring its photographs back intact"),
     "second_copy": said("The second copy stopped with an error, or its check found damaged or missing files"),
     "offsite_failed": said("The off-site copy stopped with an error or could not reach its destination"),
     "copies_stalled": said("A copy of the library has stopped making progress"),
     "cloud_approval": said("Large files are waiting for approval before the cloud backup"),
-    "secondary_away": said("The always-on computer has not answered for a day"),
-    "secondary_disk": said("The always-on computer's originals disk is failing or nearly full"),
-    "primary_replaced": said("Another computer took over as the Primary, and this one is a single computer again"),
     "weekly_health": said("The week's health: damaged files, free space, failed jobs and drives, once a week"),
 }
 
@@ -199,6 +198,7 @@ _OPENER: Any = _Opener()
 class Notifier:
     """Sends the lines. Holds no state worth persisting beyond what it has said."""
 
+    mac: bool = False                 # this Mac's own Notification Centre
     webhook_url: str = ""
     webhook_format: str = "json"      # json | ntfy | form
     smtp_host: str = ""
@@ -229,7 +229,7 @@ class Notifier:
     # -- configuration ----------------------------------------------------
     @property
     def configured(self) -> bool:
-        return bool(self.webhook_url or (self.smtp_host and self.smtp_to))
+        return bool(self.mac or self.webhook_url or (self.smtp_host and self.smtp_to))
 
     def wants(self, event: str) -> bool:
         return event in EVENTS and event in self.enabled_events
@@ -312,7 +312,10 @@ class Notifier:
 
     def _deliver(self, summary: str, detail: str, event: str) -> dict[str, Any]:
         title = f"{self.house}: {summary}"
-        results = {"sent": False, "webhook": None, "email": None}
+        results = {"sent": False, "mac": None, "webhook": None, "email": None}
+        if self.mac:
+            results["mac"] = self._show(title, detail)
+            results["sent"] = results["mac"] == "ok"
         if self.webhook_url:
             results["webhook"] = self._post(title, detail, event)
             results["sent"] = results["sent"] or results["webhook"] == "ok"
@@ -320,6 +323,16 @@ class Notifier:
             results["email"] = self._email(title, detail)
             results["sent"] = results["sent"] or results["email"] == "ok"
         return results
+
+    def _show(self, title: str, detail: str) -> str:
+        if self.transport:
+            try:
+                self.transport("mac", title, detail)
+                return "ok"
+            except Exception as exc:  # noqa: BLE001
+                return str(exc)[:200]
+        from ..runtime import mac_notice                        # noqa: PLC0415
+        return mac_notice.show(title, detail)
 
     def _post(self, title: str, detail: str, event: str) -> str:
         if not self.transport and urlsplit(self.webhook_url).scheme not in ("http", "https"):
@@ -419,6 +432,7 @@ class Notifier:
     def snapshot(self) -> dict[str, Any]:
         return {
             "configured": self.configured,
+            "mac": self.mac,
             "webhook": bool(self.webhook_url),
             "webhook_format": self.webhook_format,
             "email": bool(self.smtp_host and self.smtp_to),
@@ -486,10 +500,12 @@ _shared_guard = threading.Lock()
 
 
 def _settings(cfg: Any) -> dict[str, Any]:
+    from ..runtime import mac_notice        # noqa: PLC0415
     from ..server.config import house_name  # noqa: PLC0415 - avoids an import cycle
 
     events = getattr(cfg, "notify_events", None) or list(EVENTS)
     return {
+        "mac": bool(getattr(cfg, "notify_mac", True)) and mac_notice.available(),
         "webhook_url": getattr(cfg, "notify_webhook", "") or "",
         "webhook_format": getattr(cfg, "notify_webhook_format", "json") or "json",
         "smtp_host": getattr(cfg, "notify_smtp_host", "") or "",

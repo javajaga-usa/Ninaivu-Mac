@@ -211,10 +211,10 @@ class Services(ScanPlanning):
         archive.database.init_db()
 
         from .storage import BackupKeeper                 # noqa: PLC0415
-        self.backups = BackupKeeper(cfg)
+        self.backups = BackupKeeper(cfg, notify=self._tell_somebody)
 
-        # Reads what Windows already records about failing drives, which until
-        # now somebody had to find in the event log by hand. See
+        # Reads what macOS already records about failing drives, which until
+        # now somebody had to go looking for. See
         # ninaivu/storage/disk_health.py.
         from .storage.disk_health import DiskWatch        # noqa: PLC0415
         self.disks = DiskWatch(cfg, lambda: db.connect(cfg.db_path),
@@ -557,7 +557,7 @@ class Services(ScanPlanning):
             db.set_face_person(conn, face_id, person_id, source="confirmed", confidence=1.0)
 
     def _tell_somebody(self, event: str, summary: str, detail: str) -> None:
-        """A notification, if the household has set somewhere to send one."""
+        """A notification: on this Mac, and wherever else the household set."""
         from .utils import notify                                  # noqa: PLC0415
 
         try:
