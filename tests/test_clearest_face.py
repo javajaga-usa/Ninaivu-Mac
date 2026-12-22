@@ -162,3 +162,32 @@ def test_vectors_siglip_2_made_are_not_thrown_away_for_labels(monkeypatch, tmp_p
     engine = _build(monkeypatch, tmp_path, ready=True, clip=_gone,
                     made_by="ViT-B-16-SigLIP2/webli-squash")
     assert isinstance(engine, ai.LightEngine)
+
+
+# -- what is hidden from the family stays as it is ----------------------------------
+
+@pytest.mark.parametrize("auto", [False, True])
+def test_the_model_moves_no_photograph_in_or_out_of_the_explicit_ones_by_itself(scanned, auto):
+    from ninaivu.media.scanner import Scanner
+    cfg, conn, _ = scanned
+    shown, hidden = [r[0] for r in conn.execute(
+        "SELECT id FROM assets WHERE kind='picture' AND visibility<2 ORDER BY id LIMIT 2")]
+    conn.execute("UPDATE assets SET nsfw=0, nsfw_source='auto' WHERE id=?", (shown,))
+    conn.execute("UPDATE assets SET nsfw=1, nsfw_source='auto' WHERE id=?", (hidden,))
+    conn.commit()
+    assert cfg.nsfw_filter and not cfg.explicit_auto, "as shipped"
+    cfg.explicit_auto = auto
+    scores = {shown: 0.9, hidden: 0.0}
+    scanner = Scanner(cfg)
+    scanner.ai = SimpleNamespace(
+        semantic=True, model_id="ViT-B-16-SigLIP2/webli-squash", sigmoid_scores=True,
+        nsfw_threshold=0.01,
+        analyse=lambda paths, **_: [{"tags": ["beach"], "nsfw_score": scores[int(p.name)]}
+                                    for p in paths])
+    scanner._tag_batch(conn, [(i, Path(str(i))) for i in scores])        # noqa: SLF001
+    if not auto:
+        scanner._judge_screens(conn, str(cfg.active_root))               # noqa: SLF001
+    rows = {r[0]: (r[1], r[2]) for r in conn.execute(
+        "SELECT id, nsfw, nsfw_score FROM assets WHERE id IN (?,?)", (shown, hidden))}
+    assert rows == ({shown: (1, 0.9), hidden: (0, 0.0)} if auto
+                    else {shown: (0, 0.9), hidden: (1, 0.0)}), "scored either way"

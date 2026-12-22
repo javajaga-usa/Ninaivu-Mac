@@ -45,7 +45,7 @@ def nearly(app, people):
             db.store_embedding(conn, aid, "test/siglip", 4, vector)
         conn.commit()
     cfg = app.config["MV_CONFIG"]
-    cfg.nsfw_filter = True
+    cfg.nsfw_filter = cfg.explicit_auto = True
     return {"conn": conn, "cfg": cfg, "shown": shown, "near": near, "plain": plain}
 
 
@@ -173,7 +173,7 @@ def underwear(app, people):
         db.store_embedding(conn, aid, siglip.MODEL_ID, 4, vector.tobytes())
     conn.commit()
     cfg = app.config["MV_CONFIG"]
-    cfg.nsfw_filter = True
+    cfg.nsfw_filter = cfg.explicit_auto = True
     cfg.ai_enabled = True
     engine = Siglip2()
     app.config["MV_ENGINE"] = engine

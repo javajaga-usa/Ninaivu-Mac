@@ -88,7 +88,7 @@ def test_the_tag_cap_is_respected(cfg):
 def test_the_worst_moment_governs_the_content_score(cfg):
     """A clip that is fine for thirty seconds and not for one is still that
     clip. An average would bury exactly the moment worth catching."""
-    cfg.nsfw_filter = True
+    cfg.nsfw_filter = cfg.explicit_auto = True
     cfg.nsfw_threshold = 0.6
     merged = scanner_with(cfg, [])._merge_keyframes([
         {"nsfw_score": 0.01}, {"nsfw_score": 0.95}, {"nsfw_score": 0.02},
@@ -621,7 +621,7 @@ def test_an_explicit_scene_between_the_five_moments_is_caught(video_row, monkeyp
     conn.execute("UPDATE assets SET duration=900 WHERE id=?", (asset_id,))
     conn.commit()
     (Path(cfg.active_root) / "clip.mp4").write_bytes(b"not really a video")
-    cfg.nsfw_filter = True
+    cfg.nsfw_filter = cfg.explicit_auto = True
     asked: list[float] = []
 
     def frame(path, offset=1.0, **_):
@@ -654,7 +654,7 @@ def test_the_explicit_check_runs_with_the_moments_turned_down(video_row, monkeyp
     cfg, conn, asset_id = video_row
     (Path(cfg.active_root) / "clip.mp4").write_bytes(b"not really a video")
     cfg.video_keyframes = 1
-    cfg.nsfw_filter = True
+    cfg.nsfw_filter = cfg.explicit_auto = True
     monkeypatch.setattr(media, "extract_video_frame",
                         lambda path, offset=1.0, **_: Image.new("RGB", (32, 24)))
     scanner = scanner_with(cfg, [])
@@ -679,7 +679,7 @@ def test_no_explicit_moments_with_the_check_off(video_row, monkeypatch):
 def test_a_flag_set_by_hand_survives_the_check(video_row, monkeypatch):
     cfg, conn, asset_id = video_row
     (Path(cfg.active_root) / "clip.mp4").write_bytes(b"not really a video")
-    cfg.nsfw_filter = True
+    cfg.nsfw_filter = cfg.explicit_auto = True
     conn.execute("UPDATE assets SET nsfw=1, nsfw_source='manual' WHERE id=?", (asset_id,))
     conn.commit()
     monkeypatch.setattr(media, "extract_video_frame",

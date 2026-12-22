@@ -3394,6 +3394,13 @@ class Scanner:
             log.warning("could not group occasions for %s: %s", root, exc)
 
     # -- AI ---------------------------------------------------------------
+    def _flags_explicit(self) -> bool:
+        """Whether the search model's verdict moves a photograph in or out of
+        the explicit ones by itself (``explicit_auto``). Off, what is flagged
+        now stays as it is, whichever model scores it next."""
+        return bool(getattr(self.cfg, "nsfw_filter", False)
+                    and getattr(self.cfg, "explicit_auto", False))
+
     def _nsfw_threshold(self) -> float:
         """The engine's own line when its scores are on a different scale (SigLIP)."""
         from .. import ai as ai_mod                       # noqa: PLC0415
@@ -3589,7 +3596,8 @@ class Scanner:
                 fields["caption"] = result["caption"]
             if self.cfg.nsfw_filter and result.get("nsfw_score") is not None:
                 fields["nsfw_score"] = result["nsfw_score"]
-                fields["nsfw"] = int(result["nsfw_score"] >= self._nsfw_threshold())
+                if self._flags_explicit():
+                    fields["nsfw"] = int(result["nsfw_score"] >= self._nsfw_threshold())
             # Not update_asset: that marks what it writes as an admin's own
             # choice. This keeps an admin's tags, caption and content flag
             # instead of replacing them — a model change re-tags the whole
@@ -3650,7 +3658,7 @@ class Scanner:
         # And every score already at the explicit line is flagged, not only
         # those the tagger writes from now on: a line lowered since (a
         # family member sees only clean content) reaches what was scored.
-        if getattr(self.cfg, "nsfw_filter", False) and getattr(self.ai, "semantic", False):
+        if self._flags_explicit() and getattr(self.ai, "semantic", False):
             line = self._nsfw_threshold()
             flagged = db.flag_explicit_scores(conn, root, line, ids=ids)
             # And a line raised since takes back what the lower one flagged.
@@ -3735,7 +3743,7 @@ class Scanner:
         this version. Those at the household's line or over are then flagged
         explicit. Only while the explicit check is on.
         """
-        if not getattr(self.cfg, "nsfw_filter", False):
+        if not self._flags_explicit():
             return
         try:
             scorer = revealing.scorer_for(self.ai)
@@ -4011,7 +4019,7 @@ class Scanner:
     def _checks_clips(self) -> bool:
         """Whether clips are read for the explicit check: the check is on, and
         the engine is one that gives a score (the light engine gives none)."""
-        return bool(self.cfg.nsfw_filter and getattr(self.ai, "semantic", False))
+        return self._flags_explicit() and bool(getattr(self.ai, "semantic", False))
 
     def _reads_clips(self) -> bool:
         """Whether the clip pass has anything to do: moments to describe
@@ -4093,7 +4101,8 @@ class Scanner:
             fields["caption"] = caption
         if self.cfg.nsfw_filter and worst is not None:
             fields["nsfw_score"] = worst
-            fields["nsfw"] = int(worst >= self._nsfw_threshold())
+            if self._flags_explicit():
+                fields["nsfw"] = int(worst >= self._nsfw_threshold())
         if embedding is not None:
             fields["embedding"] = embedding
         return fields
