@@ -22,3 +22,10 @@ package = "diskcache"
 owner = "@javajaga-usa"
 reason = "Pulled in by llama-cpp-python (requirements-text-model.txt) for its prompt cache, which Ninaivu never turns on (ninaivu/runtime/llm.py); the advisory is about unpickling a cache directory somebody else can write to. No fixed release yet."
 expires = 2027-01-31
+
+[[exception]]
+id = "CVE-2026-137940"
+package = "pillow"
+owner = "@javajaga-usa"
+reason = "Only reachable through ImageMath's integer divide and modulo, which neither Ninaivu nor any package it installs uses; it can crash a program, not read or change anything. No fixed release yet (13.0.0 is the latest)."
+expires = 2027-01-31
