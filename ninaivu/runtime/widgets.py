@@ -117,7 +117,7 @@ def write(cfg: Any, conn: sqlite3.Connection, report: dict[str, Any] | None) -> 
         name = f"{int(item['id'])}-{zlib.crc32(picture):08x}.jpg"
         if not (where / name).is_file():
             _replace(where / name, picture)
-        photos.append({"file": name, "title": title, "line": line})
+        photos.append({"file": name, "id": int(item["id"]), "title": title, "line": line})
     shows = {"day": time.strftime("%Y-%m-%d"), "photos": photos, "health": _health(report)}
     before = _read(where / NAME)
     _replace(where / NAME, json.dumps({**shows, "made": time.time()},

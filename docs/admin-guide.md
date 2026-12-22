@@ -481,9 +481,9 @@ time. Up to two photographs are coloured at once; one takes a few seconds.
 person: a backup that failed, a copy that cannot be reached, a file that
 changed on disk, a drive in trouble. Notices appear in this Mac's
 Notification Centre with nothing to set up (`notify_mac`; the box **Show them
-on this Mac** turns them off), and can also go to a webhook or by email. The
-installed app shows them under its own name and macOS asks once whether it
-may; started from a checkout, they come from Script Editor. A notice says
+on this Mac** turns them off), and can also go to a webhook or by email. `Ninaivu.app`
+shows them under its own name and macOS asks once whether it may; without the
+app they come from Script Editor. A notice says
 what happened and never where a file is or what is in a photograph.
 
 **Drives** is read once an hour from macOS itself, and needs no administrator

@@ -90,5 +90,7 @@ case "${1:-}" in
     # From Terminal, what the Control Panel offers after an update:
     # Ninaivu.app/Contents/MacOS/ninaivu --bring <older folder> | --go-back
     --bring|--go-back) exec "$NINAIVU_PYTHON" -m ninaivu.desktop.portable "$@" ;;
+    # What the app's own window asks (panel/Bridge.swift).
+    --bridge) shift; exec "$NINAIVU_PYTHON" -m ninaivu.desktop.bridge "$@" ;;
 esac
 exec "$NINAIVU_PYTHON" -m ninaivu.desktop.app "$@"

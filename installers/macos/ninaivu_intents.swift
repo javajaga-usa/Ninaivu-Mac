@@ -9,6 +9,7 @@
 //   * "Back up now"             — make one backup immediately.
 //   * "Show this day last year" — how many photographs a day a year ago held.
 //   * "Ask Ninaivu"             — a question about the photographs, answered.
+//   * "Search Ninaivu"          — the family app opened on what was searched for.
 //
 // Each one proves itself the way the app's own stop button does (the token
 // from the run file in the state directory, written readable only by the
@@ -18,8 +19,7 @@
 // The same executable is what opening Ninaivu from Finder runs. Given command
 // line arguments (--where, --bring, --go-back) it forwards them to the shell
 // launcher untouched, so the tools that drive the launcher keep working;
-// opened as an app, it starts the launcher and stays alive to answer the
-// intents, and goes when the Control Panel goes.
+// opened as an app, it is the Control Panel (panel/*.swift, compiled with it).
 
 import AppIntents
 import AppKit
@@ -276,9 +276,25 @@ struct AskNinaivu: AppIntent {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Opening Ninaivu
-// ---------------------------------------------------------------------------
+struct SearchNinaivu: AppIntent {
+    static let title: LocalizedStringResource = "Search Ninaivu"
+    static let description = IntentDescription(
+        "Open the family app on the photographs that match, such as “beach at sunset”.")
+
+    @Parameter(title: "Search for")
+    var words: String
+
+    @MainActor func perform() async throws -> some IntentResult {
+        // By the app's own address, which starts Ninaivu first when it is
+        // stopped (panel/PanelApp.swift).
+        var address = URLComponents()
+        address.scheme = "ninaivu"
+        address.host = "search"
+        address.queryItems = [URLQueryItem(name: "q", value: words)]
+        if let url = address.url { NSWorkspace.shared.open(url) }
+        return .result()
+    }
+}
 
 // ---------------------------------------------------------------------------
 // What Siri hears: the phrases need no setting up, and every one says the
@@ -304,6 +320,11 @@ struct NinaivuShortcuts: AppShortcutsProvider {
                               "Ask \(.applicationName) a question"],
                     shortTitle: "Ask Ninaivu",
                     systemImageName: "questionmark.bubble")
+        AppShortcut(intent: SearchNinaivu(),
+                    phrases: ["Search \(.applicationName)",
+                              "Find photos in \(.applicationName)"],
+                    shortTitle: "Search photos",
+                    systemImageName: "magnifyingglass")
     }
 }
 
@@ -339,30 +360,6 @@ enum Notice {
     }
 }
 
-/// What reaches the app while it is open: a click on a widget (ninaivu://family
-/// or ninaivu://console, installers/macos/ninaivu_widgets.swift), or Ninaivu
-/// opened again. The launcher does the rest, as it does for the Desktop
-/// shortcuts: one Control Panel, however often it is asked for.
-final class Opened: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApplication.shared.setActivationPolicy(.accessory)
-    }
-
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for page in ["family", "console"] where urls.contains(where: {
-            $0.scheme == "ninaivu" && $0.host == page
-        }) {
-            NinaivuMain.ask(["--open", page])
-        }
-    }
-
-    func applicationShouldHandleReopen(_ sender: NSApplication,
-                                       hasVisibleWindows flag: Bool) -> Bool {
-        NinaivuMain.ask([])
-        return false
-    }
-}
-
 @main
 enum NinaivuMain {
     @MainActor static func main() {
@@ -392,25 +389,19 @@ enum NinaivuMain {
             Thread.sleep(forTimeInterval: 1)
             exit(0)
         }
-        if !arguments.isEmpty {
-            // From Terminal, or from one of the tools that drive the launcher
-            // (--where, --bring, --go-back): forwarded untouched, standard
-            // streams and all, and the launcher's exit status is this one's.
-            exit(runLauncher(arguments))
+        if arguments.isEmpty || arguments == ["--tray"]
+            || (arguments.count == 2 && arguments[0] == "--open") {
+            // Opened like an app, or by a Desktop shortcut: the Control Panel
+            // and its menu bar icon (panel/PanelApp.swift), and the answers
+            // to Shortcuts and Siri for as long as it is open.
+            PanelApp.run(arguments)
+            return
         }
-        // Opened like an app: the Control Panel opens as it always has, and
-        // this process stays alive to answer Shortcuts and Siri. When the
-        // Control Panel is stopped, so is this: what the user closed is
-        // Ninaivu, and nothing lingers after it.
-        // An application in macOS's eyes, so that a click on a widget reaches
-        // it; without an icon of its own, the Control Panel having one.
-        let application = NSApplication.shared
-        application.delegate = opened
-        spawnLauncher()
-        application.run()
+        // From Terminal, or from one of the tools that drive the launcher
+        // (--where, --bring, --go-back): forwarded untouched, standard
+        // streams and all, and the launcher's exit status is this one's.
+        exit(runLauncher(arguments))
     }
-
-    @MainActor static let opened = Opened()
 
     /// The shell launcher beside this executable, renamed at build time:
     /// Contents/MacOS/ninaivu-launcher.
@@ -444,29 +435,6 @@ enum NinaivuMain {
         }
         task.waitUntilExit()
         return task.terminationStatus
-    }
-
-    /// Asks the launcher for something while the Control Panel is open.
-    static func ask(_ arguments: [String]) {
-        let task = Process()
-        task.executableURL = launcher()
-        task.arguments = arguments
-        try? task.run()
-    }
-
-    /// Opens the Control Panel as a child of this process, detached, and
-    /// leaves this process to the intents.
-    static func spawnLauncher() {
-        let task = Process()
-        task.executableURL = launcher()
-        task.terminationHandler = { _ in exit(0) }
-        do {
-            try task.run()
-        } catch {
-            FileHandle.standardError.write(Data(
-                "Ninaivu: cannot open the launcher: \(error.localizedDescription)\n".utf8))
-            exit(1)
-        }
     }
 }
 

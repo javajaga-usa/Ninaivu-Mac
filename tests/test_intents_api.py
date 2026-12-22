@@ -226,6 +226,8 @@ def test_with_ask_ninaivu_off_the_route_is_not_there(console, people, monkeypatc
 # ---------------------------------------------------------------------------
 
 _SWIFT = Path(__file__).resolve().parents[1] / "installers/macos/ninaivu_intents.swift"
+#: The window and the menu bar icon, compiled into the same executable.
+_PANEL = sorted((_SWIFT.parent / "panel").glob("*.swift"))
 _HAS_SWIFT = sys.platform == "darwin" and bool(shutil.which("swiftc")
                                                or shutil.which("xcrun"))
 
@@ -251,7 +253,7 @@ def test_the_app_intents_compile(tmp_path):
             sdk = Path(compiler).parents[2] / "SDKs" / "MacOSX.sdk"
             if sdk.is_dir():
                 arguments += ["-sdk", str(sdk)]
-        arguments += [str(_SWIFT), "-o", str(out)]
+        arguments += [str(_SWIFT), *map(str, _PANEL), "-o", str(out)]
         done = subprocess.run(arguments, capture_output=True, text=True, timeout=300)
         if done.returncode == 0:
             break
@@ -281,9 +283,9 @@ def test_siri_is_told_of_the_intents_and_every_phrase_says_ninaivu(tmp_path):
         ["xcrun", "swiftc", "-O", "-wmo", "-parse-as-library", "-target", "arm64-apple-macos14.0",
          "-sdk", sdk, "-module-name", "Ninaivu", "-emit-const-values-path", str(consts),
          "-Xfrontend", "-const-gather-protocols-file", "-Xfrontend", str(protocols),
-         str(_SWIFT), "-o", str(binary)], capture_output=True, text=True, timeout=300)
+         str(_SWIFT), *map(str, _PANEL), "-o", str(binary)], capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr
-    (tmp_path / "sources.txt").write_text(f"{_SWIFT}\n")
+    (tmp_path / "sources.txt").write_text("".join(f"{path}\n" for path in (_SWIFT, *_PANEL)))
     (tmp_path / "consts.txt").write_text(f"{consts}\n")
     done = subprocess.run(
         [meta, "--output", str(tmp_path / "out"),
@@ -295,7 +297,8 @@ def test_siri_is_told_of_the_intents_and_every_phrase_says_ninaivu(tmp_path):
          "--binary-file", str(binary)], capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr
     data = json.loads((tmp_path / "out" / "Metadata.appintents" / "extract.actionsdata").read_text())
-    assert set(data["actions"]) == {"BackUpNow", "ShowThisDayLastYear", "AskNinaivu"}
+    assert set(data["actions"]) == {"BackUpNow", "ShowThisDayLastYear", "AskNinaivu",
+                                    "SearchNinaivu"}
     phrases = [p["key"] for shortcut in data["autoShortcuts"] for p in shortcut["phraseTemplates"]]
     assert phrases and all("${applicationName}" in phrase for phrase in phrases)
     assert "${applicationName} memories" in phrases
@@ -376,7 +379,7 @@ def test_the_intents_client_talks_to_a_running_ninaivu(tmp_path, app, people,
             sdk = Path(compiler).parents[2] / "SDKs" / "MacOSX.sdk"
             if sdk.is_dir():
                 arguments += ["-sdk", str(sdk)]
-        arguments += [str(lib), str(main), "-o", str(probe)]
+        arguments += [str(lib), str(main), *map(str, _PANEL), "-o", str(probe)]
         done = subprocess.run(arguments, capture_output=True, text=True, timeout=300)
         if done.returncode == 0:
             break

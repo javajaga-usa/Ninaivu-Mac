@@ -20,6 +20,8 @@ import WidgetKit
 struct Shown: Decodable {
     struct Photo: Decodable {
         let file: String
+        /// The photograph a click opens; not in what an older server wrote.
+        let id: Int?
         let title: String
         let line: String
     }
@@ -184,7 +186,7 @@ struct DayWidgetView: View {
     var body: some View {
         DayView(entry: entry, small: family == .systemSmall)
             .containerBackground(for: .widget) { DayBackground(entry: entry) }
-            .widgetURL(URL(string: "ninaivu://family"))
+            .widgetURL(URL(string: entry.photo?.id.map { "ninaivu://photo/\($0)" } ?? "ninaivu://family"))
     }
 }
 

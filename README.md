@@ -52,8 +52,8 @@ This edition runs from the repository on your Mac Studio — there is nothing
 to download and nothing else to install. Double-click
 `launcher/Ninaivu.command` in Finder: it prepares a private `.venv` beside
 the repository, installs anything missing (Tk for Homebrew's Python, the
-tray's pystray), finds free ports, starts the server and opens the Ninaivu
-Control Panel. From a terminal, `sh launcher/start.sh` does the same.
+tray's pystray), finds free ports, starts the server, makes `Ninaivu.app` in
+your Applications folder and opens it: the Control Panel. From a terminal, `sh launcher/start.sh` does the same.
 Closing the Control Panel window puts it in the tray (the menu bar) and
 Ninaivu keeps running. Your library, settings and models stay in
 `~/.ninaivu`, across upgrades of this folder.

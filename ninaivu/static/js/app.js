@@ -97,6 +97,28 @@ const openAsk = later('ask', 'openAsk');
 /** The photo frame asked for by the page's address (frame.js says the same). */
 const frameAsked = () => location.hash === '#frame';
 
+/** A photograph or a search asked for by the page's address: what a Spotlight
+ *  result, a desktop widget or Siri opens (installers/macos/panel/). Answered
+ *  once, and taken off the address, so a reload does not open it again; but
+ *  kept for whoever signs in while nobody has. */
+function openAsked() {
+  const photo = /^#photo-(\d{1,18})$/.exec(location.hash);
+  const search = /^#search-(.+)$/.exec(location.hash);
+  if (!photo && !search) return;
+  if (!state.user?.anonymous) {
+    history.replaceState(history.state, '', `${location.pathname}${location.search}`);
+  }
+  if (photo) {
+    viewer.open([Number(photo[1])], 0);
+    return;
+  }
+  let words;
+  try { words = decodeURIComponent(search[1]); } catch { return; }
+  const input = $('#search');
+  input.value = words;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
 /* The search box (gallery/search.js) asks the gallery to load again. */
 connectSearch({ reload: (options) => reload(options) });
 
@@ -1602,6 +1624,7 @@ function showMoments() {
     openFrame();
   }
   if (on.capsules && family) announceCapsules({ toast, openItems });
+  openAsked();
 }
 
 /** Easy view (static/js/easy-view.js), fetched only when it is switched on
@@ -1674,6 +1697,7 @@ function wireMoments() {
   // so if it has been switched off since the page loaded.
   window.addEventListener('hashchange', () => {
     if (frameAsked()) openFrame();
+    else openAsked();
   });
 }
 

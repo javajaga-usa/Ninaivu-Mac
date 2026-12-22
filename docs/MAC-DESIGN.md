@@ -182,8 +182,9 @@ ArcFace (downloaded as ONNX) are converted to Core ML in Python
 
 | Program | Source | What it does |
 |---|---|---|
-| App executable | `installers/macos/ninaivu_intents.swift` | Siri and Shortcuts, Spotlight, Apple Photos, notifications (`--notify`), and what a click on a widget opens (`ninaivu://family`, `ninaivu://console`) |
-| Desktop widgets | `installers/macos/ninaivu_widgets.swift` | *On this day* and *Is everything safe?*. Sandboxed; reads only what `runtime/widgets.py` writes. In the app, not in a checkout |
+| App executable | `installers/macos/ninaivu_intents.swift` | Siri and Shortcuts, Spotlight, Apple Photos, notifications (`--notify`), and the `ninaivu://` links (`family`, `console`, `photo/12`, `search?q=…`) that widgets and Spotlight results open |
+| Control Panel | `installers/macos/panel/` | The window, the menu bar icon and the menus, in the app executable. Talks to `ninaivu/desktop/bridge.py` in JSON lines over a pipe |
+| Desktop widgets | `installers/macos/ninaivu_widgets.swift` | *On this day* and *Is everything safe?*. Sandboxed; reads only what `runtime/widgets.py` writes |
 | iPhone camera window | `runtime/print_camera.swift` | Continuity Camera for **Scan old prints**. Compiled when first wanted, opened only for a browser on this Mac |
 
 - `NINAIVU_APPLE_AI=0` turns the helper off (the tests do this).
