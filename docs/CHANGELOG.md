@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A video that needs a copy plays the first time it is opened.** The viewer took the server's "still being made" for the finished copy and gave the player an address with no video at it yet, so an MKV, AVI, FLV or WMV opened to a dead player until it was opened again later. The same slip is fixed in the console's folder viewer and for Live Photos that need converting.
+- **Repackaged, not encoded, where only the container is in the way.** An MKV or FLV holding H.264, or HEVC, VP9 or AV1 where the browser plays it, is moved into an MP4 as it is: a fraction of a second instead of half a minute for a twenty-minute video, at the original's full size.
+- **The rest play while they are converted**, in Safari too, and the finished copy takes over at the same moment of the video.
+- **An MP4 or MOV the browser cannot play gets a copy** instead of a black picture.
+- **Quicker from one video to the next.** The grid's picture shows until the first frame, the next video is got ready while this one plays, and a video paged past stops downloading.
+- **Previews while dragging the seek bar.** In a video of ten seconds or more, a small picture and the time follow the drag, even before the video itself has caught up. The pictures are read once, about a second's work, when the video is first watched.
+- **Better copies.** Interlaced camcorder video (AVCHD) is unwoven, old phone clips are no longer given a camcorder's bitrate, and a copy larger than the cache is kept long enough to be watched.
 - **Search by description looks at the picture itself.** Where SigLIP 2 has been downloaded and its packages are here, search uses it, on the Mac's graphics processor, before Apple's labels: the words are compared with the photograph instead of with a few labels for it. The library is tagged once more in the background when the model changes; names, albums and tags set by hand stay. It scores photographs for explicit content, which Apple's labels cannot do, but flags none by itself: what is hidden from the family stays as it is unless the new `explicit_auto` setting is turned on. Vision's picture fingerprint is still made for every photograph. An index SigLIP 2 made is kept if the model cannot be loaded.
 - **Each person's clearest face is really chosen by Apple's score.** Vision's face capture quality was read but never asked for, and only for faces Vision itself had found, so the portrait was picked by size and sharpness alone. The best 24 faces of each named person are now judged in the background, whichever model found them, and the best becomes the portrait. Recognising people and the groups are not touched.
 

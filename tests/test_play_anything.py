@@ -194,3 +194,14 @@ def test_a_photograph_has_no_stream(home, scanned):
     _, conn, _ = scanned
     picture = conn.execute("SELECT id FROM assets WHERE kind='picture' LIMIT 1").fetchone()["id"]
     assert home["family"].get(f"/api/stream/{picture}").status_code == 404
+
+
+def test_asked_ahead_of_time_only_a_repackaging_is_started(home):
+    """The viewer asks for the copy of the next video while this one plays."""
+    store_dir = proxies.proxies_dir(home["cfg"].state_dir)
+    url = f"/api/proxy/{home['ids']['camcorder.mkv']}?warm=1"
+    assert home["family"].get(url).status_code == 204
+    assert not list(store_dir.glob("*.mp4")), "an encode nobody has asked to watch"
+    _make(home["library"] / "misc" / "camcorder.mkv", "-f", "lavfi", "-i",
+          "testsrc=duration=2:size=320x240:rate=10", "-c:v", "libx264", "-pix_fmt", "yuv420p")
+    assert home["family"].get(url).status_code in (200, 202)
