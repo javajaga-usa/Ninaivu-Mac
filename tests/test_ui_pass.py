@@ -63,15 +63,7 @@ def test_warning_and_all_well_words_are_deep_enough_to_read():
         assert "#22a45d" not in _rule(admin, selector)
 
 
-def test_tamil_group_labels_are_solid_and_readable():
-    premium = _css("premium.css")
-    block = premium[premium.index("/* Tamil labels"):]
-    for name in (".side-title", ".bar-menu-head", ".tab-group-label", "th", ".field > span"):
-        assert name in block, name
-    assert "letter-spacing: 0" in block and "text-transform: none" in block
-
-
-def test_a_tamil_page_says_its_counts_and_misses_in_tamil():
+def test_counts_and_misses_go_through_the_words_file():
     app = family_app()
     assert "`${count} selected`" not in app
     assert "i18n.t('{count} selected', { count })" in app

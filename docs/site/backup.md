@@ -205,8 +205,8 @@ opens the console once a week rather than every day:
 - **Failed jobs** — photographs Ninaivu gave up on (faces, words in
   photographs, video frames), archive runs and test restores that failed,
   scans that stopped with an error, and background work failing right now.
-- **Drives** — library folders that are not connected, and drives logging
-  errors (on Windows, which records them).
+- **Drives** — library folders that are not connected, and drives that
+  say they are failing or log errors.
 - **Backup drill** — the latest drill: whether every copy brought its
   photographs back intact. The drill runs by itself once a week when nobody
   is using the library; a drill that failed is something to act on, and no
@@ -234,7 +234,7 @@ the person who looks after them.
   version, the library folders and its own folder, every backup with when it
   last worked, the backup key's fingerprint (never the key), how the house
   reaches it from outside, and how to bring the photographs back.
-- **Print the handover sheet**, in English or Tamil, and keep it with the
+- **Print the handover sheet**, and keep it with the
   family's papers. Print it again after a change. The Overview reminds you
   when there is no plan, when it has not been looked at for six months, or
   when the backups changed since.

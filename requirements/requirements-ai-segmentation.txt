@@ -1,8 +1,5 @@
 # Optional local background removal and blur. Install separately from normal
-# Ninaivu. The same ONNX Runtime as requirements-ai-local.txt — on Windows the
-# DirectML build, which answers to the same import — so the two files never
-# put two builds of it in one environment.
+# Ninaivu. The same ONNX Runtime as requirements-ai-local.txt.
 # No onnxruntime build for Python 3.15 yet (microsoft/onnxruntime#33271): left
 # out there, and back by itself once one ships and this marker is lifted.
-onnxruntime>=1.24,<2; sys_platform != 'win32' and python_version < '3.15'
-onnxruntime-directml>=1.24,<2; sys_platform == 'win32'
+onnxruntime>=1.24,<2; python_version < '3.15'

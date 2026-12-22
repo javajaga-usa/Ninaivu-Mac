@@ -1,4 +1,4 @@
-"""Ask Ninaivu: questions about the family's photographs in Tamil or English,
+"""Ask Ninaivu: questions about the family's photographs,
 answered on this computer from what the library knows, inside the asker's own
 limits; plainly without a model, in words with the writing model."""
 from __future__ import annotations
@@ -43,10 +43,6 @@ def test_off_by_default_and_with_the_family_settings():
     ("Who was at the beach?", "who"),
     ("What's new this week?", "new"),
     ("show me birthday cake photos", "show"),
-    ("பாட்டியுடன் கடைசியாக ஊட்டிக்கு எப்போது போனோம்?", "last"),
-    ("அருண் 2019ல் எத்தனை படங்கள்?", "count"),
-    ("யார் கல்யாணத்தில் இருந்தார்கள்?", "who"),
-    ("எங்கே போனோம்?", "where"),
 ])
 def test_what_is_asked(text, intent):
     assert read(text).intent == intent
@@ -54,7 +50,7 @@ def test_what_is_asked(text, intent):
 
 def test_an_english_question_is_read_like_the_search_box():
     q = read("When did we last go to Ooty with Paati?")
-    assert (q.language, q.people, q.place, q.text) == ("en", [(1, "Paati")], "Ooty", "")
+    assert (q.people, q.place, q.text) == ([(1, "Paati")], "Ooty", "")
     q = read("How many photos of Arjun from 2019?")
     assert q.people == [(2, "Arjun Kumar")]
     assert (q.window.date_from, q.window.date_to) == ("2019-01-01", "2019-12-31")
@@ -62,31 +58,9 @@ def test_an_english_question_is_read_like_the_search_box():
     assert read("show me birthday cake photos").text == "birthday cake"
 
 
-def test_a_tamil_question_with_tamil_endings():
-    q = read("பாட்டியுடன் கடைசியாக ஊட்டிக்கு எப்போது போனோம்?")
-    assert (q.language, q.people, q.place, q.text) == ("ta", [(3, "பாட்டி")], "ஊட்டி", "")
-    q = read("அருண் 2019ல் எத்தனை படங்கள்?")
-    assert q.people == [(4, "அருண்")] and q.window.date_from == "2019-01-01" and q.text == ""
-    q = read("போன வருடம் கடற்கரை படங்கள் காட்டு")
-    assert q.window.date_from == "2025-01-01" and q.text == "கடற்கரை"
-    assert read("டிசம்பர் 2020 தீபாவளி").window.date_from == "2020-12-01"
-
-
-def test_tamil_words_that_only_start_like_a_month_or_hold_added():
-    """D-12: மே (May) is a whole word or has a date ending; சேர்த்து is
-    "together", not "added"."""
-    people = PEOPLE + [(5, "மேரி"), (6, "தாத்தா")]
-    q = question.understand("மேரி படங்கள் காட்டு", people=people, places=["மேகமலை"], today=TODAY)
-    assert q.people == [(5, "மேரி")] and q.window is None
-    q = question.understand("மேகமலை படங்கள்", people=people, places=["மேகமலை"], today=TODAY)
-    assert q.place == "மேகமலை" and q.window is None
-    assert read("மேடை நிகழ்ச்சி").window is None and read("மேடை நிகழ்ச்சி").text == "மேடை நிகழ்ச்சி"
-    assert read("மேயில் எடுத்த படங்கள்").window.date_from == "2026-05-01"
-    assert read("மே 2020 படங்கள்").window.date_from == "2020-05-01"
-    q = question.understand("பாட்டி தாத்தா சேர்த்து படங்கள்", people=people, places=PLACES,
-                            today=TODAY)
-    assert q.intent == "show" and q.people == [(3, "பாட்டி"), (6, "தாத்தா")] and q.text == ""
-    assert read("புதிதாக சேர்த்த படங்கள்").intent == "new"
+def test_a_name_written_in_tamil_is_found_as_written():
+    q = read("photos of பாட்டி in ஊட்டி")
+    assert (q.people, q.place, q.text) == ([(3, "பாட்டி")], "ஊட்டி", "")
 
 
 def test_a_name_is_only_one_the_viewer_can_see():
@@ -95,7 +69,7 @@ def test_a_name_is_only_one_the_viewer_can_see():
 
 
 def test_the_models_reading_is_held_to_known_names_places_and_real_dates():
-    q = read("பழைய கோயில் திருவிழா")
+    q = read("show me some")
     plan = {"intent": "show", "search": "temple festival", "people": ["Paati", "Somebody Else"],
             "place": "Atlantis", "from": "2019-04-01", "to": "2019-04-30"}
     merged = question.merge_plan(q, plan, people=PEOPLE, places=PLACES)
@@ -107,7 +81,7 @@ def test_the_models_reading_is_held_to_known_names_places_and_real_dates():
     assert question.merge_plan(again, "not a plan").people == [(1, "Paati")]
     bad = question.merge_plan(read("x"), {"from": "2020-05-01", "to": "2019-01-01"})
     assert bad.window is None
-    # An English question keeps its own words.
+    # A question keeps its own words.
     english = question.merge_plan(read("show me the old temple"), plan, people=PEOPLE, places=PLACES)
     assert english.text == "old temple"
 
@@ -271,17 +245,17 @@ class FakeHost:
 
 def test_with_the_writing_model_the_answer_is_in_words(as_family, family_album, monkeypatch):
     ids = family_album["ids"]
-    host = FakeHost(f"பாட்டியுடன் ஊட்டிக்கு கடைசியாக சென்றது [#{ids[2]}] [#999999].")
+    host = FakeHost(f"You last went there in 2023 [#{ids[2]}] [#999999].")
     monkeypatch.setattr(api_ask_ninaivu, "_writer", lambda: (True, ""))
     monkeypatch.setattr(api_ask_ninaivu, "_host", lambda: host)
-    got = ask(as_family, "பாட்டியுடன் கடைசியாக ஊட்டிக்கு எப்போது போனோம்?").get_json()
-    assert got["language"] == "ta" and got["model"] == "text-model"
-    assert got["written"] == f"பாட்டியுடன் ஊட்டிக்கு கடைசியாக சென்றது [#{ids[2]}]."
+    got = ask(as_family, "When did we go there last?").get_json()
+    assert got["model"] == "text-model"
+    assert got["written"] == f"You last went there in 2023 [#{ids[2]}]."
     assert got["cited"] == [ids[2]] and got["items"][0]["id"] == ids[2]
     assert got["total"] == 3, "the model read Paati and Ooty where the rules could not"
-    # The answer is asked for in Tamil, from the facts only.
+    # The answer is asked for from the facts only.
     system = host.calls[-1]["messages"][0]["content"]
-    assert "Tamil" in system and "ONLY the facts" in system
+    assert "in English" in system and "ONLY the facts" in system
     # Asked to answer plainly, the model is not used.
     host.calls.clear()
     assert ask(as_family, "How many photos of Paati?", plain=True).get_json()["written"] == ""
@@ -306,7 +280,7 @@ def test_apples_model_reads_a_question_when_no_writing_model_is_there(as_family,
                 "place": "Ooty", "from": "", "to": ""}
 
     monkeypatch.setattr(apple, "plan", fake_plan)
-    got = ask(as_family, "ஜங்கு டெம்ஸ் எத்தனை படங்கள்?").get_json()
+    got = ask(as_family, "How many of us there?").get_json()
     # The question was read as the writing model's would be, and its reading
     # is what the answer is of: Paati's photographs in Ooty, and no others.
     assert "You read questions" in seen["system"] and "Question:" in seen["user"]
@@ -315,7 +289,7 @@ def test_apples_model_reads_a_question_when_no_writing_model_is_there(as_family,
 
     # With Apple's model away as well, the rules' plain answer stands.
     monkeypatch.setattr(apple, "can", lambda what: False)
-    assert ask(as_family, "ஜங்கு டெம்ஸ் எத்தனை படங்கள்?").get_json()["total"] != 3
+    assert ask(as_family, "How many of us there?").get_json()["total"] != 3
 
 
 def test_a_model_that_fails_leaves_the_plain_answer(as_family, family_album, monkeypatch):
@@ -342,7 +316,7 @@ def test_a_question_the_model_ran_out_of_time_reading_is_answered_plainly(
             raise runtime.HostTimeout("generate took longer than 60 s")
     monkeypatch.setattr(api_ask_ninaivu, "_writer", lambda: (True, ""))
     monkeypatch.setattr(api_ask_ninaivu, "_host", lambda: Timing())
-    got = ask(as_family, "பாட்டியுடன் கடைசியாக ஊட்டிக்கு எப்போது போனோம்?").get_json()
+    got = ask(as_family, "When did we go there last?").get_json()
     assert Timing.calls == 1, "no second call after the first ran out of time"
     assert got["written"] == "" and got["lines"]
 

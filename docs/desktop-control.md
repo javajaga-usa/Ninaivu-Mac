@@ -6,15 +6,12 @@ Mac). The icon is the window minimised, not a second program. The panel
 starts and stops the server, and finds a server that was started another way,
 such as `launcher/start.py`, a service or a start at sign-in.
 
-**Each portable download has one thing to open: Ninaivu.** On Windows it is
-`Ninaivu.exe` in the folder; on a Mac, `Ninaivu.app`; on Linux, `ninaivu`
-(double-click it, or run `./ninaivu`). Opening it opens the Control Panel,
+**The portable download has one thing to open: `Ninaivu.app`.** Opening it opens the Control Panel,
 puts the icon in the tray and starts Ninaivu. Closing the window puts it in
 the tray, and Ninaivu keeps running; a click on the icon, or opening Ninaivu
 again, brings the window back. **Quit** in the icon's menu ends the window
 and the icon, and still leaves Ninaivu running: **Stop** is what stops it.
-`--tray` (`open -a Ninaivu --args --tray` on a Mac, `./ninaivu --tray` on
-Linux) opens it minimised.
+`--tray` (`open -a Ninaivu --args --tray`) opens it minimised.
 
 ## Shortcuts on the Desktop
 
@@ -29,7 +26,7 @@ The first two start Ninaivu when it is stopped and open the page once it
 answers, with the Control Panel waiting in the tray; when Ninaivu is open
 already they only open the page. So a shortcut never opens a page that does
 not load, and still works when the port changes. They open Ninaivu itself
-(`Ninaivu.exe`, `Ninaivu.app`, `ninaivu`, or a checkout's Control Panel)
+(`Ninaivu.app`, or a checkout's Control Panel)
 with `--open family` or `--open console`, which works from a terminal too.
 
 It happens once. A shortcut you delete is not put back. The ones still there
@@ -43,9 +40,8 @@ python -m ninaivu.desktop.shortcuts --add       # put back any that are missing
 python -m ninaivu.desktop.shortcuts --remove    # take away the ones Ninaivu put there
 ```
 
-From a portable folder these run with its Python: on a Mac
-`Ninaivu.app/Contents/Resources/python/bin/python3 -m …`, on Linux
-`app/python/bin/python3 -m …`, on Windows `app\python\python.exe -m …`.
+From a portable folder these run with its Python:
+`Ninaivu.app/Contents/Resources/python/bin/python3 -m …`.
 
 ## The tray
 
@@ -56,17 +52,9 @@ pressed; and **Quit**. Stop asks the server to finish properly through its own
 authenticated shutdown and never force-kills it. Something begun from the
 icon while the window is hidden answers in a notification.
 
-How each system holds the icon beside the window, in one program:
-
-- **Windows**: the icon has its own message loop, on a thread of its own.
-- **macOS**: the window and the icon share the one event loop macOS allows,
-  on the main thread. The Dock's icon also brings the window back, and Quit
-  in the Dock or ⌘Q is the panel's Quit.
-- **Linux**: the X11 tray (XEmbed), which Cinnamon, MATE, Xfce and KDE have.
-  A click on the icon shows the window, where everything is. GNOME has no
-  such tray without an extension: there is no icon, and closing the window
-  closes it, as before; Ninaivu keeps running, and opening Ninaivu again
-  brings the window back.
+The window and the icon share the one event loop macOS allows, on the main
+thread. The Dock's icon also brings the window back, and Quit in the Dock or
+⌘Q is the panel's Quit.
 
 From a checkout it needs `requirements/requirements-desktop.txt` (pystray and
 Pillow). Without Tk, `python -m ninaivu.desktop.app` opens the icon alone
@@ -79,43 +67,16 @@ The portable downloads open it (above). From a checkout, after
 `pip install -r requirements/requirements-desktop.txt` into its environment:
 
 ```
-python -m ninaivu.desktop.app            # any system
+python -m ninaivu.desktop.app            
 ```
 
 On this edition's one machine — a Mac Studio — you do not need any of the
 above: double-clicking `launcher/Ninaivu.command` opens the Control Panel
 window beside the server, and installs anything missing as part of its own
 setup (Tk for Homebrew's Python, via `brew install python-tk@3.15`, and the
-tray's pystray). The Windows and Linux starters that used to do the same
-are gone with the editions that needed them.
+tray's pystray).
 
-**If you used Setup Ninaivu.command or Setup Ninaivu.sh.** They are gone in
-4.0. On a Mac use the portable download and open `Ninaivu.app`; it offers to bring
-your library across from the folder beside it. On Debian or Ubuntu install the
-Linux `.deb` and open Ninaivu from the applications menu. From a checkout, `python -m ninaivu` starts the
-server and `python -m ninaivu.desktop.app` the Control Panel. The apps
-Setup Ninaivu.command made (**Ninaivu** and **Ninaivu Control Panel** in
-Applications) still point at the checkout's old root files and no longer
-open: delete them, and on Linux run `sh launcher/start.sh --remove-from-menu`
-and then `--add-to-menu` to replace the menu entries.
-
-New Linux installations keep the index and settings in **`~/.ninaivu/` in your
-home folder**. Existing app-local libraries or earlier user data folders
-continue to be used, and `NINAIVU_STATE_DIR` still overrides the default.
-The Control Panel and terminal launcher use the same location. Move an existing
-index from **Migration** in the administrator console when you want to change
-that location. The Debian installer uses `~/.ninaivu/` too. For an older app-local `data/`
-library, stop the old copy and copy that state to `~/.ninaivu`, or set
-`NINAIVU_STATE_DIR` to its existing location.
-
-**Start**, **Stop**, **Restart** and logs work through the same controller
-as on the Mac. **Start Ninaivu when I sign in** is available on Linux
-through a user XDG autostart entry; stopping Ninaivu leaves it stopped until the
-next sign-in. A different portable copy cannot disable your selected copy's
-sign-in entry. If Python has no Tk, install it on Mint/Ubuntu/Debian with
-`sudo apt install python3-tk`. The portable build includes its own Tk.
-
-The window needs no terminal. It is the same panel on every system. A
+The window needs no terminal. A
 server it starts runs in the background, and on a Mac in a session of its
 own, so closing the panel, or quitting it, leaves Ninaivu running.
 
@@ -124,7 +85,7 @@ What it shows:
 - **Start**, **Stop** and **Restart**, **Open the family app** and **Open the
   console**, and the addresses Ninaivu answers on. The Open buttons open
   `https://127.0.0.1` on this computer (`ninaivu.local` is for the other
-  devices, and Windows does not always find it), and start Ninaivu first
+  devices), and start Ninaivu first
   when it is stopped. Stop requests a graceful
   shutdown with the run file's token and never force-kills a busy server;
   the panel shows **Stopping…** until the process has let go of the state
@@ -161,7 +122,7 @@ What it shows:
 - The whole computer's CPU and memory, Ninaivu's own CPU, memory and threads,
   the battery, free disk space, and a minute of CPU history. Battery power is
   the measured whole-device discharge rate, where the battery reports an
-  absolute wattage (Windows); on AC power or other hardware it shows
+  absolute wattage; on AC power or other hardware it shows
   unavailable rather than inventing a per-app estimate. Ollama, when used,
   is a separate process; its use shows in the computer's totals.
 - **Everything at its best.** There is no resource mode to choose: every
@@ -184,7 +145,7 @@ The console's **Server** page has the readings, the mode and the log too; the
 panel is for the times the console is not open, or not running.
 
 The panel is drawn with Tk. The portable downloads and python.org's Python
-include it. Homebrew's Python does not: `brew install python-tk@3.14` adds it.
+include it. Homebrew's Python does not: `brew install python-tk@3.15` adds it.
 It also needs `psutil` (in `requirements-desktop.txt`); without it the panel could not
 tell whether Ninaivu is running, so it says what to install instead of
 opening.
@@ -195,4 +156,4 @@ New desktop installations use HTTPS on port 443. The library address is **https:
 
 On a Mac, **Trust the HTTPS certificate** asks first, then trusts Ninaivu's certificate for websites in the login keychain. macOS asks for your password in its own window. The tray or panel then checks that this Ninaivu's certificate verifies, and says so. It does not go through Keychain Access's import, which is where it went wrong: that offers the iCloud or Local Items keychain, which take no certificates, and refuses a certificate that is already there. Both say "unable to import", and neither marks it trusted. If trusting fails, the file is shown in Finder with the one step to do by hand: in Keychain Access, open "Ninaivu local CA" in the login keychain and set **When using this certificate** to **Always Trust**. If another certificate called "Ninaivu local CA" is in the keychains, from another Ninaivu or an earlier setup, it says so; it does nothing for this Ninaivu and can be deleted.
 
-On Windows, **Trust the HTTPS certificate** adds the certificate to the current user's Trusted Root store after asking, and if that fails opens this installation's public CA certificate in the Windows certificate viewer. Trust it for your user account only if it is your own Ninaivu installation. Other devices must also trust this CA. Network access requires an appropriate private-network HTTPS firewall rule; neither the tray nor the panel silently changes Windows trust or firewall settings.
+Other devices must also trust this CA. Neither the tray nor the panel changes firewall settings.

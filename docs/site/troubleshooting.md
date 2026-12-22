@@ -7,9 +7,6 @@
   household*. `localhost` only works on the server itself.
 - **Network access** on the Server page must be on; off, Ninaivu answers on
   the server only. Turning it on needs a restart.
-- Windows: if the firewall blocks it, the startup log prints the two `netsh`
-  commands that open the ports; run them once in a terminal opened as
-  administrator.
 
 ## I cannot open the console from my laptop
 
@@ -53,7 +50,7 @@ administrator, not from a link.
 Only when HTTPS is on (the console's Server page). Ninaivu then serves HTTPS
 with its own certificate authority. Trust it once per device: the tray's
 **Trust the HTTPS certificate**, or the Server page's button, and the
-[tray page](../desktop-control.md) for doing it by hand on Windows and macOS.
+[tray page](../desktop-control.md) for doing it by hand.
 Or put Tailscale or a reverse proxy in front, which bring their own. On plain
 HTTP, the default, there is no certificate to trust.
 

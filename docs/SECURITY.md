@@ -33,22 +33,6 @@ Funnel). From the internet, profiles without a PIN do not open, nobody browses
 without signing in, plain HTTP is refused, and the console refuses every
 request unless `console_from_internet` is turned on.
 
-In a container the judgement has less to go on. Docker publishes a port by
-forwarding it — Docker Desktop on Mac and Windows, the userland proxy, IPv6
-publishing — and every connection then reaches Ninaivu from Docker's own
-gateway address (`172.17.0.1`, `192.168.65.1`), the phone on the Wi-Fi and a
-visitor through a forwarded router port alike. So inside a container Ninaivu
-treats every such connection as the internet: profiles need a PIN, and nobody
-browses without signing in. For home and the internet to be told apart again, put a reverse
-proxy in front (`installers/caddy`, `installers/nginx`) that passes the real
-address, set `trusted_proxies` to 1, and — because the proxy also reaches the
-container from the gateway — list that address or network in
-`NINAIVU_TRUSTED_PROXY_ADDRESSES`. The console is still reached from the
-host, which is all the shipped `docker-compose.yml` publishes it to; keep it
-that way. The plain-HTTP refusal goes by the address alone and cannot see
-through the forwarder, so never forward a router port to the image's port
-5000.
-
 The state backup holds the TLS CA key, the cloud encryption key and Google
 sign-in, and the SMTP password in `config.json` (session tokens are stored
 hashed, so the copy in it opens nothing). Keep it on the machine or encrypt
@@ -57,8 +41,7 @@ it if it moves.
 ## Plain HTTP
 
 Some ways of running Ninaivu serve the family app over plain HTTP: the Linux
-installer's service, `python -m ninaivu` without `--https`, the Docker image
-(port 5000) and `installers/windows/install-service.ps1` (port 5000). On plain
+installer's service, `python -m ninaivu` without `--https`. On plain
 HTTP, passwords, PINs, session cookies and the photographs themselves cross
 the home network unencrypted, and anyone on the same network (a guest on the
 Wi-Fi, a compromised device) can read them or take over a session. The
@@ -76,18 +59,13 @@ Each release has a `SHA256SUMS.txt` beside the downloads, and a
 own SHA-256. To check a download, in the folder it was downloaded to:
 
 ```bash
-sha256sum -c --ignore-missing SHA256SUMS.txt                   # Linux
-shasum -a 256 Ninaivu-<version>-macos-arm64-portable.zip        # macOS: compare with its line
-```
-
-```powershell
-Get-FileHash .\Ninaivu-<version>-windows-x64-portable.zip -Algorithm SHA256   # Windows: compare with its line
+shasum -a 256 Ninaivu-<version>-macos-arm64-portable.zip        # compare with its line
 ```
 
 The checksums come from the same release page as the downloads: they show
 that a download is complete and is the file the release published, not that
-the release itself is genuine. A signed `Ninaivu.exe` or `Ninaivu.app` (the
-release notes say whether they are) is the stronger check: Windows shows the publisher, and macOS
+the release itself is genuine. A signed `Ninaivu.app` (the
+release notes say whether it is) is the stronger check: macOS
 opens a notarised app without a warning. The release workflow publishes only
 from a commit whose tests passed, and refuses to publish over a release that
 already exists.

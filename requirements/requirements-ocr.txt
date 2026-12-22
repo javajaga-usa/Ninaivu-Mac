@@ -11,8 +11,7 @@
 # rapidocr asks for `opencv-python`; Ninaivu already has
 # `opencv-python-headless`, the same `cv2` built without a window system.
 # Installing rapidocr with its own list puts a second OpenCV over the first —
-# which fails on Windows while Ninaivu has cv2 loaded, and elsewhere leaves
-# two packages owning one folder. So this file is rapidocr's own list less
+# which leaves two packages owning one folder. So this file is rapidocr's own list less
 # OpenCV (the same list the console installs, media/components.py), and
 # rapidocr itself goes in without its list.
 #
@@ -32,5 +31,4 @@ requests
 colorlog
 # No onnxruntime build for Python 3.15 yet (microsoft/onnxruntime#33271): left
 # out there, and back by itself once one ships and this marker is lifted.
-onnxruntime>=1.24,<2; sys_platform != 'win32' and python_version < '3.15'
-onnxruntime-directml>=1.24,<2; sys_platform == 'win32'
+onnxruntime>=1.24,<2; python_version < '3.15'

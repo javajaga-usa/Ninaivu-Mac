@@ -14,7 +14,7 @@ Then it answers in two ways:
   photos and videos."), so the answer is there with no model at all;
 * **in words** (:func:`model_messages`, :func:`checked`), when the writing
   model is downloaded (runtime/llm.py): the facts are handed to it with the
-  question, and it writes a few sentences in the question's language. It is
+  question, and it writes a few sentences in English. It is
   told to say only what the facts say and to point at the photographs it
   means as ``[#123]``; a photograph it points at that is not among the facts
   is taken out of its answer.
@@ -380,12 +380,11 @@ def model_messages(q: Question, found: Found, *, since: float | None = None,
                    household: str = "") -> list[dict[str, str]]:
     """The writing model's instructions for answering *q* from *found*."""
     import json                                                   # noqa: PLC0415
-    language = "Tamil (தமிழ்)" if q.language == "ta" else "English"
     system = (
         f"You are Ninaivu, the {household + ' ' if household else ''}family's photo library, "
         "running on their own computer. Answer the family's question using ONLY the facts "
         "given (counts, dates, places, people, descriptions, words in photos, voice stories). "
-        f"Reply in {language}, in at most four short, warm, plain sentences. Write dates the "
+        f"Reply in English, in at most four short, warm, plain sentences. Write dates the "
         "way people say them. When a particular photo helps, point to it as [#id] using the "
         "ids in the facts. If the facts do not answer the question, say so kindly and say what "
         "they do show. Never guess names, places, dates or events that are not in the facts; "

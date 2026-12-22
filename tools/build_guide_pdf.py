@@ -1,7 +1,6 @@
 """The application guide as a designed PDF, from the docs site's pages.
 
     python tools/build_guide_pdf.py [out.pdf]
-    python tools/build_guide_pdf.py --lang ta [out.pdf]    # the Tamil guide
     python tools/build_guide_pdf.py --lang admin [out.pdf] # the technical administrator guide
 
 Takes docs/site/*.md in reading order and prints them as an A4 book with
@@ -9,13 +8,12 @@ Chromium (Playwright): a full-bleed cover, a contents page with page numbers
 and links, a coloured opener for each chapter, running heads and folios,
 callouts by kind, screenshots in a window frame, cross-references that say
 which page they point to, bookmarks, a tagged (accessible) structure, document
-properties, and a back cover. ``--lang ta`` takes docs/site/ta/*.md, the same
-pages in Tamil. ``--lang admin`` takes docs/admin-guide.md, the technical page
-(English only) that the household guides leave out.
+properties, and a back cover. ``--lang admin`` takes docs/admin-guide.md, the
+technical page that the household guide leaves out.
 
 The look is in tools/guide_pdf.css. Needs ``markdown``, ``playwright`` with its
 Chromium and ``pypdf``, and the Noto fonts (Debian/Ubuntu: fonts-noto-core),
-which carry the Tamil. The pictures are docs/screens/*.jpg, the same ones the
+whose Tamil faces print the name on the cover. The pictures are docs/screens/*.jpg, the same ones the
 site uses.
 
 Page numbers in the contents and in the cross-references come from the PDF
@@ -45,7 +43,7 @@ VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "ninaivu" / "__init__.py
 TAB_RUN = 253   # mm: the height of the right margin, A4's 297 less the top and bottom margins in guide_pdf.css
 
 SITE_URL = "https://javajaga-usa.github.io/Ninaivu/"
-REPO_URL = "https://github.com/javajaga-usa/Ninaivu"
+REPO_URL = "https://github.com/javajaga-usa/Ninaivu-Spectrum"
 
 PAGES = [
     ("index.md", "#e8590c"), ("install.md", "#0b7285"), ("first-day.md", "#2b8a3e"),
@@ -54,7 +52,7 @@ PAGES = [
     ("guide-console.md", "#7048e8"),
 ]
 
-# Everything on the cover, the contents, the callouts and the page furniture, per language.
+# Everything on the cover, the contents, the callouts and the page furniture, per guide.
 LANGUAGES = {
     "en": {
         "site": SITE,
@@ -67,7 +65,7 @@ LANGUAGES = {
         "name": "Ninaivu", "under": "நினைவு · memory",
         "tag": "Your family's photographs, at home.",
         "sub": "The application guide · version {v}",
-        "parts": [("Ninaivu", "the library"), ("Mugil", "backup"), ("Sudar", "the photo studio")],
+        "parts": [("Ninaivu", "the library"), ("Cloud backup", "a copy elsewhere"), ("Sudar", "the photo studio")],
         "contents": "Contents",
         "lede": "Everything in this guide, and the page it is on.",
         "page": "p.",
@@ -78,35 +76,7 @@ LANGUAGES = {
                 "here runs on a computer you own; nothing leaves the house unless you choose where it goes.",
         "links": [("The guide, online", SITE_URL), ("Download", REPO_URL + "/releases"), ("Report a problem", REPO_URL + "/issues")],
         "ver": "Ninaivu {v} · MIT licence",
-        "keywords": "Ninaivu, Mugil, Sudar, family photographs, self-hosted, guide",
-    },
-    "ta": {
-        "site": SITE / "ta",
-        "home": "index.md",
-        "kickers": ["நினைவு {v}", *(f"அத்தியாயம் {n}" for n in range(1, 8)),
-                    "வழிகாட்டி · பகுதி ஒன்று", "வழிகாட்டி · பகுதி இரண்டு"],
-        "numerals": ["", *(f"{n:02d}" for n in range(1, 8)), "அ", "ஆ"],
-        "title": "நினைவு — பயன்பாட்டு வழிகாட்டி",
-        "footer": "நினைவு · பயன்பாட்டு வழிகாட்டி",
-        "name": "நினைவு", "under": "Ninaivu · memory",
-        "tag": "உங்கள் குடும்பப் புகைப்படங்கள், உங்கள் வீட்டிலேயே.",
-        "sub": "பயன்பாட்டு வழிகாட்டி · பதிப்பு {v}",
-        "parts": [("நினைவு", "நூலகம்"), ("முகில்", "காப்புப்பிரதி"), ("சுடர்", "புகைப்பட ஸ்டுடியோ")],
-        "contents": "பொருளடக்கம்",
-        "lede": "இந்த வழிகாட்டியில் உள்ளவை, அவை இருக்கும் பக்கத்துடன்.",
-        "page": "ப.",
-        "admonitions": {"note": "குறிப்பு", "tip": "உதவிக்குறிப்பு", "warning": "எச்சரிக்கை", "danger": "ஆபத்து"},
-        "legend": "இந்த வழிகாட்டியை எப்படிப் படிப்பது",
-        "keys": [("note", "குறிப்பு", "தெரிந்துகொள்ள வேண்டியது"), ("tip", "உதவிக்குறிப்பு", "நேரத்தை மிச்சப்படுத்தும் வழி"),
-                 ("warning", "எச்சரிக்கை", "தொடர்வதற்கு முன் கவனிக்க")],
-        "fine": "படங்கள் உருவாக்கப்பட்ட ஒரு மாதிரி நூலகத்தைப் பயன்படுத்துகின்றன; யாருடைய புகைப்படங்களும் "
-                "அல்ல. இங்குள்ள அனைத்தும் நீங்கள் வைத்திருக்கும் ஒரு கணினியில் இயங்குகின்றன; நீங்கள் "
-                "தேர்ந்தெடுக்காத இடத்துக்கு எதுவும் வீட்டை விட்டு வெளியே போவதில்லை. கட்டளைகளும் "
-                "அமைப்புகளின் பெயர்களும் ஆங்கிலத்தில் உள்ளன — நீங்கள் தட்டச்சு செய்வது அவைதான்.",
-        "links": [("இணையத்தில் வழிகாட்டி", SITE_URL + "ta/"), ("பதிவிறக்கம்", REPO_URL + "/releases"),
-                  ("சிக்கலைத் தெரிவிக்க", REPO_URL + "/issues")],
-        "ver": "நினைவு {v} · MIT உரிமம்",
-        "keywords": "நினைவு, முகில், சுடர், குடும்பப் புகைப்படங்கள், வழிகாட்டி, Ninaivu",
+        "keywords": "Ninaivu, Sudar, family photographs, self-hosted, guide",
     },
     "admin": {
         "site": ROOT / "docs",
@@ -118,7 +88,7 @@ LANGUAGES = {
         "name": "Ninaivu", "under": "நினைவு · memory",
         "tag": "For whoever looks after the technical side.",
         "sub": "Technical administrator guide · version {v}",
-        "parts": [("Docker", "on a NAS"), ("Source", "a checkout"), ("Command line", "flags and tools")],
+        "parts": [("The download", "a folder"), ("Source", "a checkout"), ("Command line", "flags and tools")],
         "contents": "Contents",
         "lede": "Everything in this guide, and the page it is on.",
         "page": "p.",
@@ -128,7 +98,7 @@ LANGUAGES = {
         "fine": "",
         "links": [("The guide, online", SITE_URL), ("Source", REPO_URL), ("Report a problem", REPO_URL + "/issues")],
         "ver": "Ninaivu {v} · MIT licence",
-        "keywords": "Ninaivu, administrator, Docker, command line, guide",
+        "keywords": "Ninaivu, administrator, command line, guide",
         "html_lang": "en",
     },
 }
@@ -457,5 +427,5 @@ if __name__ == "__main__":
     ap.add_argument("--lang", choices=sorted(LANGUAGES), default="en")
     ap.add_argument("--keep-html", action="store_true", help="leave the HTML that was printed next to the PDF")
     a = ap.parse_args()
-    default = {"en": "Ninaivu-guide.pdf", "admin": "Ninaivu-admin-guide.pdf"}.get(a.lang, f"Ninaivu-guide-{a.lang}.pdf")
+    default = {"en": "Ninaivu-guide.pdf", "admin": "Ninaivu-admin-guide.pdf"}[a.lang]
     main(a.out or Path(default), a.lang, a.keep_html)

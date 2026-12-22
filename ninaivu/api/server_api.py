@@ -441,7 +441,7 @@ _restart_process: subprocess.Popen | None = None
 
 #: What each service manager is called on the page, for the messages below.
 SUPERVISOR_LABELS = {
-    "service": "the Windows scheduled task",
+    "service": "the service manager",
     "systemd": "systemd",
     "container": "the container's restart policy",
 }
@@ -474,13 +474,10 @@ def _restart_problem():
 
 
 #: How to stop Ninaivu for good under each supervisor. Stopping from the
-#: console only ends this process, and the supervisor starts it again: the
-#: Windows task's every-minute keep-alive within a minute, systemd and a
-#: container's restart policy at once.
+#: console only ends this process, and the supervisor starts it again.
 SUPERVISOR_STOP = {
-    "service": "Ninaivu runs as a Windows scheduled task, which starts it again "
-               "within a minute. Stop it with "
-               "`installers\\windows\\install-service.ps1 -Action Stop`.",
+    "service": "Ninaivu was started with --supervised, by something that starts it "
+               "again. Stop it there.",
     "systemd": "Ninaivu is run by systemd, which would start it again. Stop it "
                "through systemd (`systemctl stop ninaivu`).",
     "container": "Ninaivu runs in a container whose restart policy would start it "
@@ -780,7 +777,7 @@ def performance_report():
 @server_bp.get("/api/admin/disks")
 @require_admin
 def disks_report():
-    """Every drive Windows can see, and what it has logged about each."""
+    """Every drive, and what it and macOS say about its health."""
     return jsonify(current_app.config["MV_SERVICES"].disks.report())
 
 

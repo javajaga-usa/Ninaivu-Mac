@@ -68,8 +68,7 @@ or rebuilt.
 ## What to copy by hand
 
 Two things: the library itself, and Ninaivu's state directory
-(`%USERPROFILE%\.ninaivu` on Windows, `~/.ninaivu` elsewhere, or wherever
-`NINAIVU_STATE_DIR` points).
+(`~/.ninaivu`, or wherever `NINAIVU_STATE_DIR` points).
 
 | In the state directory | Why |
 | --- | --- |

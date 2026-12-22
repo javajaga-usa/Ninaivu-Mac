@@ -370,7 +370,7 @@ def _why_not_a_folder(path, role):
         return hint
     if _is_network(path):
         return _say(
-            said("Folder “{path}” is a network location that did not answer. Either the share is offline, or Ninaivu is running as an account that has not signed in to it. Windows keeps network sign-ins per user, so a service, or a different user, sees none of yours. Open it once in Explorer as the account Ninaivu runs under, or map it for that account."),
+            said("Folder “{path}” is a network location that did not answer. Either the share is offline, or Ninaivu is running as an account that has not signed in to it. Connect to it in the Finder (Go → Connect to Server) as the account Ninaivu runs under, and choose its folder under /Volumes."),
             path=path)
     # Only sources come here; *role* is kept for the callers' sake.
     drive = _unplugged_drive(path)

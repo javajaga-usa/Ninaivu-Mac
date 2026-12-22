@@ -823,7 +823,7 @@ MESSAGES = (
     said('“{destination}” is not there any more. Reconnect the drive and try again.'),
     said('“{name}” was added to your library. Ninaivu is indexing it now.'),
     said('“{raw}” could not be read.'),
-    said('“{target}” does not exist. Check the spelling — on Windows use a path like C:\\Users\\you\\Pictures.'),
+    said('“{target}” does not exist. Check the spelling; a folder on a Mac looks like /Users/you/Pictures.'),
     said('“{target}” is a file, not a folder.'),
     said('“{target}” is inside “{library}”, which is already a library folder, so its photos are in the library already. To give one person only that folder, choose it for them under People.'),
 )

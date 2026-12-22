@@ -1,6 +1,6 @@
 /**
- * Ask Ninaivu: a question about the family's photographs, in Tamil or
- * English, answered on this computer (ninaivu/features/ask_ninaivu/routes.py).
+ * Ask Ninaivu: a question about the family's photographs,
+ * answered on this computer (ninaivu/features/ask_ninaivu/routes.py).
  *
  * One sheet: a box to type in, a few questions to start from, and under it
  * the answer — what was understood (the same chips the search box shows),
@@ -151,7 +151,7 @@ function build() {
                  el('h2', { id: 'ask-heading', text: i18n.t('Ask Ninaivu') }), closer));
   const form = el('form', { class: 'ask-form' });
   const input = el('textarea', { class: 'ask-input', rows: 2, maxLength: 500,
-                                 placeholder: i18n.t('Ask about your photos, in Tamil or English'),
+                                 placeholder: i18n.t('Ask about your photos'),
                                  'aria-label': i18n.t('Your question') });
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }

@@ -201,7 +201,6 @@
 #creative-studio .cs-group-title {
   margin: 0 0 8px; font-size: 9.5px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; color: var(--cs-dim);
 }
-:lang(ta) #creative-studio .cs-group-title, #creative-studio:lang(ta) .cs-group-title { letter-spacing: .02em; font-size: 11px; }
 #creative-studio .cs-help { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: var(--cs-muted); text-wrap: pretty; }
 
 /* The ten creations, as Sudar's Creative looks are: cards, two to a row. */

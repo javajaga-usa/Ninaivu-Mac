@@ -1580,11 +1580,6 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
                 stamps[path] = seen
             return f"{path}?v={cache[path]}"
 
-        # Only the Windows and Linux builds carry the Tamil font file; every
-        # other build would ask for it and get a 404 on every page. Looked at per
-        # page rather than once, so a font dropped in later is picked up.
-        tamil_font = (Path(app.static_folder or "") / "fonts" / "NotoSansTamil.ttf").is_file()
-
         # `map_tiles` rides along here because the page needs it before any
         # JavaScript runs and there is no inline script to put it in — the
         # policy above forbids one, deliberately.
@@ -1597,7 +1592,7 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
         # Which computer this is, for the sample paths in the console's hints
         # (static/js/i18n.js samplePaths): the folders typed there are on it.
         return {"asset": asset, "map_tiles": bool(getattr(cfg, "map_tiles", False)),
-                "tamil_font": tamil_font, "about": about(), "modules": modules,
+                "about": about(), "modules": modules,
                 "host_os": sys.platform}
 
     @app.after_request

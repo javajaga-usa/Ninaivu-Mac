@@ -214,7 +214,7 @@ def drives(services, now: float) -> dict[str, Any]:
         return _check("drives", title, OFF, said("Drive health is not being watched."), page)
     report = watch.report()
     if not report.get("supported"):
-        return _check("drives", title, OFF, said("Drive health comes from Windows, and this is not Windows."), page)
+        return _check("drives", title, OFF, said("This computer does not say how its drives are."), page)
     if not report.get("checked_at"):
         return _check("drives", title, UNKNOWN, said("Not checked yet — the first check runs a minute after Ninaivu starts."), page)
     failing = [d for d in report["drives"] if d["status"] == "critical"]

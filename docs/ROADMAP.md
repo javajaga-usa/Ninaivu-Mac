@@ -11,7 +11,7 @@ This is the Spectrum edition: one household, one machine — a Mac Studio.
 
 - One server with two faces: the family app and the administrator's console.
 - One machine: the portable download is for Apple silicon and carries its
-  own Python. One Python, 3.14.
+  own Python. One Python, 3.15.
 - Backups: a second copy on another disk, an encrypted off-site copy to an
   S3-compatible bucket, and Cloud backup on Google Drive.
 - On-device AI only, each model fetched when it is asked for on the AI
@@ -39,7 +39,9 @@ Each of these was built or considered and then decided against.
   the release after 4.2. Ninaivu keeps originals as they are.
 - A Raspberry Pi as the always-on copy, and the stand-alone read-only
   replica it ran. The Secondary is the always-on computer.
-- Debian 12 and Python older than 3.14.
+- Windows, Linux and Docker, and any language but English: the original
+  Ninaivu has them.
+- Python older than 3.15.
 - Writing down what is said in videos.
 - A front-end rewrite in a framework, and a rewrite of the server.
 - Accounts beyond the household, hosted AI models, a paid layer or a hosted

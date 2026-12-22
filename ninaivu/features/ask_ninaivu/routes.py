@@ -137,9 +137,8 @@ def _answer(asked: str, *, plain: bool = False) -> dict[str, Any]:
     writes = writes and not plain
     host = _host() if writes else None
     model = ""
-    if host is not None and (q.language == "ta" or not (q.people or q.place or q.window)):
-        # The rules read an English question well; the model reads Tamil, and
-        # questions the rules found nothing in, better.
+    if host is not None and not (q.people or q.place or q.window):
+        # The model reads better the questions the rules found nothing in.
         try:
             planned = host.call("generate", messages=question_mod.plan_messages(q, people, places),
                                 max_tokens=200, temperature=0.0,
@@ -157,7 +156,7 @@ def _answer(asked: str, *, plain: bool = False) -> dict[str, Any]:
             host = None
         except Exception:                                       # noqa: BLE001 - the rules' reading stands
             log.info("the writing model could not read a question", exc_info=True)
-    if host is None and writes and (q.language == "ta" or not (q.people or q.place or q.window)):
+    if host is None and writes and not (q.people or q.place or q.window):
         # The writing model is not here to read the question, or was not
         # asked to; Apple's on-device model reads it instead, when this Mac
         # has one. "beach photos with Amma last summer" needs a model to
@@ -209,7 +208,6 @@ def _answer(asked: str, *, plain: bool = False) -> dict[str, Any]:
         rows = sorted(rows, key=lambda r: first.get(r["id"], len(first)))
     return {
         "question": q.asked,
-        "language": q.language,
         "intent": q.intent,
         "understood": q.chips(),
         "lines": lines,

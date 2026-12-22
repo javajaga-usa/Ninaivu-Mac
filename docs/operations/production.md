@@ -2,7 +2,7 @@
 
 > **Your family's media, at home.** A fast, private, AI-indexed library for photos, videos, and audio with role-based access control, zero telemetry, local AI search, and verified multi-source archiving.
 
-This comprehensive guide details the architecture, deployment strategies, network hardening, performance tuning, and operational runbooks for running Ninaivu in high-reliability 24/7 production environments (home servers, NAS devices, bare-metal Linux, Docker clusters, macOS mini, and Windows servers).
+This comprehensive guide details the architecture, deployment strategies, network hardening, performance tuning, and operational runbooks for running Ninaivu in high-reliability 24/7 production environments (a Mac that stays on).
 
 ---
 
@@ -14,10 +14,7 @@ This comprehensive guide details the architecture, deployment strategies, networ
    - [Zero-Path Media Resolution](#zero-path-media-resolution)
    - [Internal CA & TLS Infrastructure](#internal-ca-tls-infrastructure)
 2. [Production Deployment Blueprints](#2-production-deployment-blueprints)
-   - [Option A: Docker & Docker Compose (Recommended)](#option-a-docker-docker-compose-recommended)
-   - [Option B: Linux Systemd Service](#option-b-linux-systemd-service)
-   - [Option C: Windows 24/7 Home Server](#option-c-windows-247-home-server)
-   - [Option D: macOS Launchd Daemon](#option-d-macos-launchd-daemon)
+   - [macOS Launchd Daemon](#macos-launchd-daemon)
 3. [Reverse Proxy, Domains & SSL Configuration](#3-reverse-proxy-domains-ssl-configuration)
    - [Caddy (Automatic HTTPS & LAN Isolation)](#caddy-automatic-https-lan-isolation)
    - [Nginx (High-Performance Caching & HTTP/2 / HTTP/3)](#nginx-high-performance-caching-http2-http3)
@@ -121,160 +118,7 @@ When started with `--https`, Ninaivu creates an embedded small Certificate Autho
 
 ## 2. Production Deployment Blueprints
 
-### Option A: Docker & Docker Compose (Recommended)
-
-Docker provides an isolated, rootless, and multi-stage container deployment with automatic restarts and health monitoring.
-
-#### 1. Setup Directories & Environment
-```bash
-git clone https://github.com/javajaga-usa/Ninaivu.git /opt/ninaivu
-cd /opt/ninaivu
-cp installers/docker/.env.example installers/docker/.env
-```
-
-Edit `installers/docker/.env` (it sits beside `docker-compose.yml`, which reads it) to set your media path:
-```env
-MEDIA_DIR=/mnt/storage/photos
-```
-
-`.env` is for folders and ports only. How Ninaivu behaves (workers, the AI engine, who may browse) is chosen in the console; a `NINAIVU_*` value for one of those only fills in what the console has not been used to choose.
-
-#### 2. Build & Launch Container
-```bash
-docker compose -f installers/docker/docker-compose.yml up -d --build
-```
-
-#### 3. Verify Health & Logs
-```bash
-docker compose ps
-docker compose logs -f ninaivu
-```
-
-In a container, **Restart** on the console's Server page makes the server
-exit (code 75) and leaves the starting to the container's restart policy -
-`restart: unless-stopped` in the compose file. A plain `docker run` needs
-`--restart unless-stopped` for the same. The **Network access** switch cannot
-be turned off in a container (listening on `127.0.0.1` there would leave
-nothing able to reach it, the console included); publish the ports on
-`127.0.0.1` instead (`127.0.0.1:5000:5000`). A container is recognised by
-`/.dockerenv` or `/run/.containerenv`; `NINAIVU_IN_CONTAINER=1` or `=0` says
-so outright. With `network_mode: host` (which the TV album needs, since TVs
-find it by multicast) set `NINAIVU_IN_CONTAINER=0`: the connections then come
-straight from the devices at home, and otherwise every one of them is taken
-for the internet, which closes tap-to-enter profiles and the phone inbox to
-the household.
-
-#### 4. Container Management Commands
-```bash
-# Update container after code changes
-docker compose build --no-cache && docker compose up -d
-
-# Check live health status
-docker inspect --format='{{json .State.Health}}' ninaivu | python -m json.tool
-```
-
----
-
-### Option B: Linux Systemd Service
-
-For bare-metal Ubuntu, Debian, RHEL, or Arch Linux servers.
-
-#### 1. Create Dedicated Service User
-```bash
-sudo useradd -r -s /bin/false -d /var/lib/ninaivu -m ninaivu
-```
-
-#### 2. Install Code & Build Virtual Environment
-```bash
-sudo mkdir -p /opt/ninaivu
-sudo cp -r . /opt/ninaivu/
-sudo chown -R ninaivu:ninaivu /opt/ninaivu /var/lib/ninaivu
-
-# Set up virtualenv
-sudo -u ninaivu python3 -m venv /opt/ninaivu/.venv
-sudo -u ninaivu /opt/ninaivu/.venv/bin/pip install --upgrade pip
-sudo -u ninaivu /opt/ninaivu/.venv/bin/pip install -r /opt/ninaivu/requirements/requirements.txt
-# Search by description (optional). Torch from PyTorch's CPU index, the rest
-# from PyPI: that index carries torch and little else, so pointing the whole
-# file at it leaves open_clip_torch unresolvable.
-sudo -u ninaivu /opt/ninaivu/.venv/bin/pip install "torch>=2.0,<3" --index-url https://download.pytorch.org/whl/cpu
-sudo -u ninaivu /opt/ninaivu/.venv/bin/pip install -r /opt/ninaivu/requirements/requirements-ai.txt
-```
-
-#### 3. Install & Enable Systemd Unit
-```bash
-sudo cp installers/systemd/ninaivu.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now ninaivu.service
-```
-
-Under systemd (recognised by `INVOCATION_ID` with systemd as the parent),
-**Restart** on the console's Server page makes the server exit (code 75) and
-`Restart=always` in the unit starts it again, so `systemctl stop` still
-reaches it. `systemctl stop` lets the server finish what is in hand; the unit
-allows 45 seconds (`TimeoutStopSec=45s`), and Docker the same
-(`stop_grace_period: 45s` in `docker-compose.yml`). Ninaivu takes every
-logical core at every start; to hold it back, set `NINAIVU_WORKERS` or
-`--workers` in the unit.
-
-#### 4. Monitor & Inspect Service
-```bash
-sudo systemctl status ninaivu.service
-sudo journalctl -u ninaivu.service -f
-```
-
----
-
-### Option C: Windows 24/7 Home Server
-
-Running Ninaivu on a Windows PC acting as an always-on home server.
-
-#### Automated Setup via PowerShell:
-Run PowerShell as the account whose photographs Ninaivu serves (it asks to
-elevate itself):
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force
-cd C:\Github\Ninaivu
-.\installers\windows\install-service.ps1 -Action Install -MediaFolder "D:\Photos"
-```
-
-This automates:
-1. Creating Windows Firewall exceptions for TCP ports `5000` (Family) and `3000` (Admin).
-2. Registering a scheduled task that runs at system boot **as the installing
-   account, with ordinary (limited) rights**, whether or not anyone is signed
-   in (logon type S4U, so no password is stored). It used to run as `SYSTEM`
-   with highest privileges, which let anyone able to write to the checkout run
-   code as `SYSTEM`. Pass `-RunAsUser DOMAIN\name` to choose another account.
-   The task is given `--state-dir` (that account's `%USERPROFILE%\.ninaivu`
-   unless `NINAIVU_STATE_DIR` says otherwise), so the tray sees the same server.
-3. Enabling Windows Away Mode (`SetThreadExecutionState`) to prevent OS sleep while keeping the monitor off.
-
-An S4U task cannot reach network shares (`\\server\share`, mapped drives):
-keep the library on a local disk. The account needs the *Log on as a batch job*
-right, which ordinary accounts have unless a policy removed it. A task
-registered by an earlier version still runs as `SYSTEM`; run `-Action Install`
-again to replace it.
-
-The task passes `--supervised`: **Restart** on the console's Server page makes
-the server exit (code 75), and a keep-alive trigger starts it again within a
-minute - the task stays in charge of it. A resource-mode change cannot be
-applied that way (the task's arguments decide the worker count) and is refused.
-The console's **Stop** is also followed by a start within a minute; to keep it
-stopped, use `-Action Stop`, which disables the task until `-Action Start`.
-
-To manage the Windows service:
-```powershell
-.\installers\windows\install-service.ps1 -Action Status
-.\installers\windows\install-service.ps1 -Action Stop
-.\installers\windows\install-service.ps1 -Action Start
-.\installers\windows\install-service.ps1 -Action Uninstall
-```
-
----
-
-### Option D: macOS Launchd Daemon
-
-For a headless Mac Mini or Apple Silicon server.
+### macOS Launchd Daemon
 
 The simplest way is built in: tick **Start Ninaivu when I sign in** in Ninaivu
 Control Panel, or run `.venv/bin/python -m ninaivu.desktop.autostart --enable`.
@@ -333,7 +177,7 @@ launchctl load ~/Library/LaunchAgents/local.ninaivu.plist
 
 ### Caddy (Automatic HTTPS & LAN Isolation)
 
-Caddy automatically provisions Let's Encrypt certificates and supports HTTP/3. Use the supplied [installers/caddy/Caddyfile](https://github.com/javajaga-usa/Ninaivu/blob/main/installers/caddy/Caddyfile) as it is, with your own names in place of `photos.home.arpa` and `admin.photos.home.arpa`. It is not repeated here, because a copy drifts from the file; what it does, and why:
+Caddy automatically provisions Let's Encrypt certificates and supports HTTP/3. Use the supplied [installers/caddy/Caddyfile](https://github.com/javajaga-usa/Ninaivu-Spectrum/blob/main/installers/caddy/Caddyfile) as it is, with your own names in place of `photos.home.arpa` and `admin.photos.home.arpa`. It is not repeated here, because a copy drifts from the file; what it does, and why:
 
 - It serves only the names it lists and closes a connection for any other
   (`:443 { abort }`). A site label of `:443` on its own would answer every
@@ -351,7 +195,7 @@ Ninaivu takes every visitor for this computer (see *Why this is safe* below).
 
 ### Nginx (High-Performance Caching & HTTP/2 / HTTP/3)
 
-The supplied [installers/nginx/ninaivu.conf](https://github.com/javajaga-usa/Ninaivu/blob/main/installers/nginx/ninaivu.conf) optimizes static thumbnail delivery and disables buffering for real-time progress events:
+The supplied [installers/nginx/ninaivu.conf](https://github.com/javajaga-usa/Ninaivu-Spectrum/blob/main/installers/nginx/ninaivu.conf) optimizes static thumbnail delivery and disables buffering for real-time progress events:
 
 ```nginx
 # Critical for real-time SSE progress events: the archive's progress stream,
@@ -613,11 +457,11 @@ library or database paths.
 
 ### Scheduled Database Maintenance (`tools/db_maintenance.py`)
 
-Run weekly via cron or Task Scheduler to optimize SQLite page layouts and reclaim unallocated disk space:
+Run weekly via cron to optimize SQLite page layouts and reclaim unallocated disk space:
 
 ```bash
-# Linux Cron (/etc/cron.weekly/ninaivu-maintenance)
-0 3 * * 0 ninaivu /opt/ninaivu/.venv/bin/python /opt/ninaivu/tools/db_maintenance.py --all >> /var/log/ninaivu_maint.log 2>&1
+# crontab -e
+0 3 * * 0 cd ~/Ninaivu-Spectrum && .venv/bin/python tools/db_maintenance.py --all >> ~/.ninaivu/maintenance.log 2>&1
 ```
 
 Options:

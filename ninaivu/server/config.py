@@ -944,15 +944,15 @@ class Config:
     #: family until a date. Nobody sees inside before then, not even whoever
     #: sealed it. See ninaivu/features/capsules/storage.py.
     time_capsules: bool = True
-    #: Ask Ninaivu: questions about the family's photographs, in Tamil or
-    #: English, answered on this computer from what the library already
+    #: Ask Ninaivu: questions about the family's photographs,
+    #: answered on this computer from what the library already
     #: knows (people, places, dates, descriptions, words in photos and
     #: stories), with the photographs the answer comes from. Writes its
     #: answers with the on-device writing model when it is downloaded, and
     #: plainly without it. Nothing is sent anywhere. See ninaivu/ask.
     ask_ninaivu: bool = setting(True, env="NINAIVU_ASK")
-    #: Our Year: the family's year in photographs as a set of cards, in Tamil
-    #: or English: how many, the busiest month and day, who appears most and
+    #: Our Year: the family's year in photographs as a set of cards:
+    #: how many, the busiest month and day, who appears most and
     #: who for the first time, trips and the furthest place from home, the
     #: favourites and stories, a photograph for every month, then a book or a
     #: film of the year. Counted on this computer from what the library
@@ -1048,8 +1048,8 @@ class Config:
     #: yes. See ninaivu/media/young_faces.py.
     young_faces: bool = setting(True, env="NINAIVU_YOUNG_FACES")
     #: Easy view: for a grandparent, the family app with bigger photographs
-    #: and words, fewer buttons, and each photograph told aloud in Tamil or
-    #: English: who the family named in it, where and when it was taken and
+    #: and words, fewer buttons, and each photograph told
+    #: aloud: who the family named in it, where and when it was taken and
     #: how long ago that was, and a caption the family wrote. Turned on per
     #: profile, by the person in their profile or by an administrator on the
     #: console's People page. Said from what the index already knows (no

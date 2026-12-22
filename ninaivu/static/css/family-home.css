@@ -76,8 +76,6 @@
   color: inherit;
   text-wrap: balance;
 }
-#family-home:lang(ta) .home-caption h1 { font-family: inherit; line-height: 1.35; }
-#family-home:lang(ta) strong { letter-spacing: normal; }
 .home-switch, #home-play, .home-switch button {
   display: flex;
   align-items: center;

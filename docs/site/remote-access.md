@@ -43,12 +43,6 @@ The safest setup is still the simplest: Tailscale for away from home, and no
 port forwarded on the router (switch UPnP off on the router too). Then nothing
 on the internet can connect at all.
 
-Running the Docker image, Ninaivu cannot see where a connection came from:
-Docker hands every one over from its own address. Everyone is then treated as
-the internet — profiles need a PIN, and nobody browses without signing in —
-until a reverse proxy in front passes the real address on (`trusted_proxies`,
-in the technical administrator guide).
-
 ## HTTPS
 
 Ninaivu serves plain HTTP unless HTTPS is turned on: the **HTTPS** switch on
@@ -57,7 +51,7 @@ served HTTPS before 1.10.9 keeps it. With HTTPS on, Ninaivu makes its own
 certificate authority, and each device that should not see a warning trusts
 that certificate once; the tray and the Server page have the button (shown
 only while Ninaivu is on HTTPS), and the [tray page](../desktop-control.md) has
-the details for Windows and macOS. Tailscale and a reverse proxy bring their
+the details. Tailscale and a reverse proxy bring their
 own certificates.
 
 ## Speed away from home

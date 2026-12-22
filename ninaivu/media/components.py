@@ -244,7 +244,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "llama_cpp": {
         "kind": "package",
-        "label": said("Writing in Tamil and English"),
+        "label": said("Writing"),
         "used_for": said("The on-device AI engine's language runner (llama.cpp), which drafts the chapters of a memory film and will answer Ask Ninaivu. Built for this computer when installed (on a Mac it uses the graphics processor, and needs Apple's command-line tools); a few minutes to install. The model itself is on the AI models page."),
         "present": _package_present("llama_cpp"),
         "requirement": "llama-cpp-python>=0.3.38,<0.4",

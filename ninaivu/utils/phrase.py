@@ -33,7 +33,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable
 
-__all__ = ["Understood", "parse", "KIND_WORDS"]
+__all__ = ["Understood", "parse", "words", "KIND_WORDS"]
 
 #: Words that mean a kind of item. Plural and singular; "clips" because
 #: people say it.
@@ -54,7 +54,9 @@ _JOINERS = {"a", "an", "and", "at", "by", "from", "in", "of", "on", "the",
             "with", "near", "&", "+", ",", "my", "our", "all", "me", "us",
             "some", "any", "taken", "shot", "only"}
 
-_WORD = re.compile(r"[\w'’&+-]+", re.UNICODE)
+#: Letters with the signs written on them, which ``\w`` leaves out: a name kept
+#: in an Indian script (பாட்டி) is one word, not its consonants.
+_WORD = re.compile(r"[\w\u0300-\u036f\u0900-\u0dff'’&+-]+", re.UNICODE)
 
 
 @dataclass
@@ -81,6 +83,11 @@ class Understood:
     @property
     def matched(self) -> bool:
         return bool(self.people or self.place or self.kind or self.favorites)
+
+
+def words(text: str) -> list[str]:
+    """The words of *text*, each whole with the signs written on its letters."""
+    return _WORD.findall(text)
 
 
 def _norm(text: str) -> str:

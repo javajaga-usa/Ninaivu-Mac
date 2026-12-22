@@ -83,8 +83,7 @@ Python 3.15 or newer. Everything AI-related is optional: the gallery, roles, alb
 - **Cloud backup** — encrypted backup to Google Drive, test-restored automatically; phone backup over the home network; state backups with verified bundles.
 - **More copies and recovery** — a scheduled, verified second copy on another disk or NAS; an encrypted off-site copy to an S3-compatible bucket or folder; repair of damaged files from a verified backup.
 - **Sudar** — exposure, colour, sharpness, noise, straightening and crops in the browser; "make it warmer" in plain words; the original is never changed.
-- **Health** — disk health, bit-rot scrubbing, and notifications by email or webhook when something needs a person.
-- **Languages** — English and Tamil today; the strings are in `ninaivu/static/i18n/` and adding a language is one file.
+- **Health** — disk health, bit-rot scrubbing, and notifications on the Mac, by email or webhook when something needs a person.
 
 The core AI features run on your computer. Optional [extensions](extensions/README.md) add heavier studio tools or Gemini editing; Gemini sends a copy of the selected photograph and your instruction to Google when you use it. Extensions are off by default and enabled by the administrator.
 

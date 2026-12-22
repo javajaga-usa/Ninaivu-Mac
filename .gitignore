@@ -10,8 +10,6 @@ venv/
 .DS_Store
 .ai-models/
 .ninaivu-control/
-# The Tamil font the Windows build fetches (installers/windows/build.ps1).
-ninaivu/static/fonts/
 .ruff_cache/
 .mypy_cache/
 .coverage
@@ -51,9 +49,7 @@ audit-test-output.txt
 # never committed -- it is a few hundred megabytes of browser.
 node_modules
 
-# Installer build output (installers/windows/build.ps1, installers/macos/build.sh)
-installers/windows/wheels/
-installers/windows/installer.built.cfg
+# Installer build output (installers/macos/build.sh)
 site-build/
 
 # What tests/look_at_pages.mjs writes: pictures of the pages, to look at

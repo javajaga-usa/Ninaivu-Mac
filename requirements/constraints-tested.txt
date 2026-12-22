@@ -4,13 +4,11 @@
 #   pip install -r requirements.txt -r requirements-ai.txt -c constraints-tested.txt
 #
 # Every release build installs with this file as its constraints (release.yml,
-# installers/*/build.*, the Dockerfile), and every test job in tests.yml tests
-# with it, on the Python the downloads carry (3.14 since 4.1;
+# installers/macos/build.sh), and every test job in tests.yml tests
+# with it, on the Python the downloads carry (3.15;
 # installers/python-version.txt), so what ships is what was tested and is
 # written down here; each build also attaches the full list of what it bundled
-# to the release. First recorded on Windows with Python 3.12.10 after a full
-# test run; the same versions resolve on Python 3.14 for all four targets
-# (checked 11 November 2026). The GPU build of torch and its ROCm packages are
+# to the release. The GPU build of torch and its ROCm packages are
 # left out -- they are specific to the graphics card. Raised for advisories on
 # 6 Oct 2026: anyio, fsspec, idna, pillow, Pygments, urllib3, Werkzeug.
 # Change a version here only together with a test run that uses it.
@@ -54,7 +52,6 @@ mpmath==1.3.0
 mutagen==1.48.1
 networkx==3.7
 numpy==2.5.5
-onnxruntime-directml==1.24.4
 open_clip_torch==4.3.0
 opencv-python-headless==4.14.0.94
 packaging==26.4
