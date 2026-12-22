@@ -49,7 +49,8 @@ SWITCH = "NINAIVU_APPLE_AI"
 #: longer the first time the model is loaded.
 TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
             "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
-            "frames": 180.0, "plan": 60.0, "faces": 120.0, "print": 60.0,
+            "frames": 180.0, "plan": 60.0, "faces": 120.0, "portraits": 60.0,
+            "print": 60.0,
             "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0}
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
@@ -283,7 +284,7 @@ def hello() -> dict[str, Any]:
 
 def can(capability: str) -> bool:
     """Whether this Mac does *capability*: ``"text"``, ``"looks"``, ``"see"``,
-    ``"faces"`` and ``"prints"`` (Vision), ``"embed"`` (Natural Language's
+    ``"faces"``, ``"portraits"`` and ``"prints"`` (Vision), ``"embed"`` (Natural Language's
     sentence vectors), ``"picture"`` (Image I/O), ``"frame"``
     (AVFoundation), ``"describe"`` and ``"plan"`` (the on-device language
     model)."""
@@ -293,7 +294,7 @@ def can(capability: str) -> bool:
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
     if capability in ("describe", "plan", "embed", "picture", "frame",
-                      "faces", "prints", "lift", "rectangles", "listen", "qr"):
+                      "faces", "portraits", "prints", "lift", "rectangles", "listen", "qr"):
         return bool(facts.get(capability))
     return False
 
@@ -464,8 +465,6 @@ def faceprints(path: str | Path | None = None, *, png: bytes | None = None) -> l
                 "landmarks": [[float(p[0]), float(p[1])] for p in row.get("landmarks") or []],
                 "confidence": float(row.get("confidence") or 0.0),
             }
-            if row.get("capture_quality") is not None:
-                face["capture_quality"] = float(row["capture_quality"])
             if row.get("print"):
                 face["print"] = base64.b64decode(str(row["print"]))
                 face["print_count"] = int(row.get("print_count") or 0)
@@ -475,6 +474,22 @@ def faceprints(path: str | Path | None = None, *, png: bytes | None = None) -> l
         except (KeyError, TypeError, ValueError):
             continue
     return out
+
+
+def portraits(picture: bytes, boxes: list[list[float]]) -> list[float | None] | None:
+    """How good a portrait of its person each face is, 0 to 1, by Vision's
+    face capture quality: lighting, sharpness, expression, eyes and pose.
+    *picture* is a JPEG or PNG in memory and *boxes* the faces in it, x, y,
+    width and height in its pixels. None for a face Vision would not judge;
+    None for them all when it gave no answer."""
+    import base64                                                # noqa: PLC0415
+    answer = _ask("portraits", b64=base64.b64encode(picture).decode("ascii"),
+                  boxes=[[float(value) for value in box] for box in boxes])
+    scores = answer.get("scores") if answer and answer.get("ok") else None
+    if not isinstance(scores, list) or len(scores) != len(boxes):
+        return None
+    return [float(score) if isinstance(score, (int, float)) and 0 <= score <= 1 else None
+            for score in scores]
 
 
 def fingerprint(path: str | Path | None = None, *, png: bytes | None = None) -> bytes | None:
