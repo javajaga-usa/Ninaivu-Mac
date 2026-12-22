@@ -1124,6 +1124,10 @@ LATE_COLUMNS: dict[str, dict[str, str]] = {
         "cluster_key": "TEXT",
         "sharpness": "REAL NOT NULL DEFAULT 0",
         "model": "TEXT NOT NULL DEFAULT ''",
+        # How good a portrait of its person the face is, with Apple's face
+        # capture quality (media/clearest_face.py). NULL: not judged.
+        "portrait": "REAL",
+        "portrait_version": "INTEGER NOT NULL DEFAULT 0",
     },
     "bitrot_records": {
         "file_mtime": "REAL",
@@ -2202,6 +2206,7 @@ from .db_faces import (  # noqa: E402,F401 - re-exported
     _person_cluster_dict,
     _turn_point,
     assets_needing_faces,
+    choose_cover,
     cluster_face_ids,
     count_assets_needing_faces,
     count_hidden_faces,
@@ -2229,6 +2234,7 @@ from .db_faces import (  # noqa: E402,F401 - re-exported
     mark_large_files_reviewed,
     merge_people,
     person_face_ids,
+    portrait_rank,
     reject_face_for_person,
     rejections,
     rename_person_cluster,

@@ -399,6 +399,10 @@ class Services(ScanPlanning):
         from .media.best_shot import BestShot                    # noqa: PLC0415
         self.best_shot = BestShot(cfg, lambda: db.connect(cfg.db_path),
                                   hold=self.analysis_hold)
+        # And each named person's clearest face (media/clearest_face.py).
+        from .media.clearest_face import ClearestFace            # noqa: PLC0415
+        self.clearest_face = ClearestFace(cfg, lambda: db.connect(cfg.db_path),
+                                          hold=self.analysis_hold)
         # The moments inside long videos, by the gallery's picture-search
         # model, while video_moments is on (features/video_moments/media.py).
         from .features.video_moments.media import MomentFinder             # noqa: PLC0415
@@ -431,7 +435,8 @@ class Services(ScanPlanning):
         # The schedule of the nightly storage check.
         self.repairer.supervisor = self.supervisor
         # The AI passes: descriptions, voice stories and moments in videos.
-        for keeper in (self.describer, self.transcriber, self.moment_finder, self.best_shot):
+        for keeper in (self.describer, self.transcriber, self.moment_finder, self.best_shot,
+                       self.clearest_face):
             keeper.supervisor = self.supervisor
         self.engine = None
         self._ai_mod = ai_mod
@@ -516,6 +521,10 @@ class Services(ScanPlanning):
         if (best is not None and payload.get("phase") == "done"
                 and (payload.get("added") or payload.get("updated"))):
             best.wake()
+        clearest = getattr(self, "clearest_face", None)
+        if (clearest is not None and payload.get("phase") == "done"
+                and (payload.get("added") or payload.get("updated"))):
+            clearest.wake()
         # Once the scan has settled: look for sideways photographs among what
         # it indexed, if the household has left that switch on (the default).
         # The survey holds the indexer aside while it runs, so it is started
@@ -717,6 +726,7 @@ class Services(ScanPlanning):
         self.describer.keep()
         self.moment_finder.keep()
         self.best_shot.keep()
+        self.clearest_face.keep()
         self.catchup.keep()
         # Before any page can ask after them: a film or book still marked
         # "being made" with nothing making it is shown as failed.
@@ -1396,6 +1406,9 @@ class Services(ScanPlanning):
         if getattr(self, "best_shot", None) is not None:
             attempt("judging burst frames",
                     functools.partial(self.best_shot.stop, join=True))
+        if getattr(self, "clearest_face", None) is not None:
+            attempt("choosing clearest faces",
+                    functools.partial(self.clearest_face.stop, join=True))
         if (getattr(self, "_model_host", None) is not None
                 or getattr(self, "_quick_host", None) is not None):
             attempt("the AI model host", self.close_model_host)

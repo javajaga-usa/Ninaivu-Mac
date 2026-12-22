@@ -137,7 +137,9 @@ class Viewer:
             cfg = current_app.config["MV_CONFIG"]
             engine = current_app.config.get("MV_ENGINE")
             near = bare = 0.0
-            if getattr(cfg, "nsfw_filter", False):
+            # Only with explicit_auto: without it, a search leaves out what
+            # is flagged and nothing on the model's word alone.
+            if getattr(cfg, "nsfw_filter", False) and getattr(cfg, "explicit_auto", False):
                 if getattr(engine, "sigmoid_scores", False):
                     near = ai_mod.explicit_line(cfg, engine) * NEAR_EXPLICIT_SHARE
                 if revealing.applies(str(getattr(engine, "model_id", "") or "")):

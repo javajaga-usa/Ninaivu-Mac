@@ -499,9 +499,10 @@ class ClipEngine(Engine):
         try:
             with Image.open(path) as img:
                 rgb = img.convert("RGB")
-                return heuristic_tags(rgb), self.preprocess(rgb)
+                loaded = heuristic_tags(rgb), self.preprocess(rgb)
         except Exception:  # noqa: BLE001 - unreadable: no tags, not a failed batch
             return None
+        return *loaded, vision_print(path)
 
     @property
     def reads_ahead(self) -> bool:
@@ -535,6 +536,8 @@ class ClipEngine(Engine):
                 tensors.append(loaded[1])
                 valid.append(True)
 
+        prints = [loaded[2] if loaded is not None and len(loaded) > 2 else None
+                  for loaded in prepared]
         results: list[dict[str, Any]] = [{} for _ in paths]
         if not tensors:
             return results
@@ -582,6 +585,9 @@ class ClipEngine(Engine):
                 "caption": ", ".join(tags[:3]) if tags else None,
                 "nsfw_score": round(float(nsfw[cursor]), 4),
                 "embedding": feats_np[cursor].tobytes(),
+                # Vision's fingerprint, for "more like this" and duplicates,
+                # whichever model the search is on.
+                "print": prints[i],
             }
             cursor += 1
         return results
@@ -966,6 +972,23 @@ def picture_print(apple: Any, path: Any) -> bytes | None:
     return (vector / norm).astype(np.float32).tobytes()
 
 
+def vision_print(path: Any) -> bytes | None:
+    """:func:`picture_print` of the photograph at *path* where Vision is here
+    to make one, None anywhere else."""
+    from .runtime import apple                                   # noqa: PLC0415
+    return picture_print(apple, path) if apple.wanted() and apple.can("prints") else None
+
+
+def siglip2_ready(cfg: Any) -> bool:
+    """Whether search can run on SigLIP 2 through PyTorch: the model is
+    downloaded, its packages are here, and the household has not named
+    another model."""
+    from .media import model_catalog                             # noqa: PLC0415
+    return ((getattr(cfg, "clip_model", "auto") or "auto") == "auto"
+            and model_catalog.installed("siglip2")
+            and not model_catalog.missing_packages("siglip2"))
+
+
 def apple_search_ready() -> bool:
     """Whether search can run on Apple's own frameworks: Vision to label the
     photographs, Natural Language's sentence vectors to read the question."""
@@ -1035,7 +1058,23 @@ def build_engine(cfg: Any, force: bool = False) -> Engine:
             log.info("image model ready: %s in the on-device AI engine", _engine.model_id)
             return _engine
 
-        if choice in ("clip", "apple") and apple_search_ready():
+        if choice == "clip" and siglip2_ready(cfg):
+            # SigLIP 2 compares the words with the picture itself; Apple's
+            # way below compares them with a few labels. So the model goes
+            # first wherever it has been downloaded.
+            try:
+                _engine = ClipEngine(*clip_choice(cfg),
+                                     gpu=bool(getattr(cfg, "ai_gpu", True)))
+                log.info("image model ready: %s on %s", _engine.model_id, _engine.device)
+                return _engine
+            except Exception as exc:  # noqa: BLE001
+                log.warning("SigLIP 2 is downloaded but could not be loaded: %s", exc)
+
+        # An index SigLIP 2 made is not thrown away because the model would not
+        # load this once: Apple's way would tag the whole library again.
+        keep_vectors = (choice == "clip"
+                        and index_search_model(cfg).startswith("ViT-B-16-SigLIP2"))
+        if choice in ("clip", "apple") and not keep_vectors and apple_search_ready():
             # Apple's own frameworks: Vision labels, Natural Language reads the
             # question. Nothing to download, nothing that Python 3.15 cannot
             # run, and the Neural Engine does the looking.
