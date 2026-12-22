@@ -1386,7 +1386,8 @@ class Services(ScanPlanning):
         attempt("the index backup", self.backups.stop)
         attempt("the weekly photograph", self.digest.stop)
         attempt("the drive watch", self.disks.stop)
-        attempt("the desktop widgets", self.widgets.stop)
+        if getattr(self, "widgets", None) is not None:
+            attempt("the desktop widgets", self.widgets.stop)
         attempt("the window for the iPhone's camera", _close_print_camera)
         attempt("the library drives", self.library_drives.stop)
         attempt("the test restore", self.restore_tests.stop)

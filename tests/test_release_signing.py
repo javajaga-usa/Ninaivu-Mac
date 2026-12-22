@@ -70,9 +70,10 @@ def test_a_notarised_build_must_pass_gatekeeper():
 
 def test_the_app_says_why_it_asks_for_each_folder():
     build = BUILD.read_text(encoding="utf-8")
-    start = build.index("<?xml", build.index("Info.plist"))
+    start = build.index("<?xml", build.index("$app/Contents/Info.plist"))
     end = build.index("</plist>", start) + len("</plist>")
-    plist = plistlib.loads(build[start:end].replace("$version", "1.0.0").encode())
+    plist = plistlib.loads(build[start:end].replace("$version", "1.0.0")
+                           .replace("$notices", "").encode())
     assert plist["CFBundleIdentifier"] == "org.ninaivu.app", "macOS keeps its answers by this name"
     for key in ("NSDocumentsFolderUsageDescription", "NSDesktopFolderUsageDescription",
                 "NSDownloadsFolderUsageDescription", "NSRemovableVolumesUsageDescription",
