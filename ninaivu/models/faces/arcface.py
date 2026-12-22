@@ -1,4 +1,4 @@
-"""The ArcFace face models, run by ONNX Runtime.
+"""The ArcFace face models, run by Core ML on the Neural Engine.
 
 InsightFace's ``buffalo_l`` pack holds the two models used here, downloaded
 from the AI models page (catalogue entry ``faces-arcface``):
@@ -15,6 +15,14 @@ from the AI models page (catalogue entry ``faces-arcface``):
     puts two frames of the same person at 0.77 and strangers at 0.04 to 0.18,
     this one places a family far more finely: siblings, parents and children,
     and one child across ten years, which is what a family library is full of.
+
+The pack holds them as ONNX files. On a Mac each is written out once as a Core
+ML model with the same layers and numbers (:mod:`ninaivu.runtime.coreml_net`)
+and run on the Neural Engine, with no ONNX Runtime needed: on a Mac Studio (M5
+Max, 2026-12-21) 16 ms a photograph for the detector and 2 ms a face for the
+recogniser. The embeddings are the ones ONNX Runtime gives, so faces grouped
+and names confirmed before stay comparable. ONNX Runtime, where it is
+installed, is the way back when Core ML cannot be used.
 
 Both are the same shape as the OpenCV pair in :mod:`ninaivu.models.faces.engine`:
 a detector that gives rows of ``x, y, w, h, five landmarks, score`` and a
@@ -73,6 +81,62 @@ _ANCHORS_PER_CELL = 2
 _NMS_IOU = 0.4
 
 
+def runnable() -> bool:
+    """Whether anything here can run the pair: Core ML, or ONNX Runtime."""
+    import importlib.util                                      # noqa: PLC0415
+
+    from ...runtime import coreml_net                          # noqa: PLC0415
+    return coreml_net.ready() or importlib.util.find_spec("onnxruntime") is not None
+
+
+class _CoreML:
+    """One of the pair as Core ML runs it: whole bytes in, floats out."""
+
+    #: The ``ai_image_device`` setting's names, as Core ML's.
+    UNITS = {"cpu": "cpu", "coreml-gpu": "gpu"}
+
+    def __init__(self, path: Path, size: int, divisor: float, device: str | None) -> None:
+        from ...runtime.coreml_net import Net                  # noqa: PLC0415
+        self._net = Net(path, (3, size, size),
+                        units=self.UNITS.get((device or "auto").lower(), "all"))
+        self._scale = 1.0 / divisor
+
+    def run(self, bgr: "np.ndarray") -> list["np.ndarray"]:
+        planes = bgr[:, :, ::-1].transpose(2, 0, 1)            # RGB, one colour after another
+        return self._net.run(np.ascontiguousarray(planes), scale=self._scale,
+                             bias=-127.5 * self._scale)
+
+
+class _Onnx:
+    """The same through ONNX Runtime."""
+
+    def __init__(self, path: Path, size: int, divisor: float, device: str | None,
+                 threads: int) -> None:
+        from ...runtime.devices import apple_graphics_device   # noqa: PLC0415
+        self._session = _session(path, threads, apple_graphics_device(device))
+        self._input = self._session.get_inputs()[0].name
+        self._size, self._scale = (size, size), 1.0 / divisor
+
+    def run(self, bgr: "np.ndarray") -> list["np.ndarray"]:
+        blob = cv2.dnn.blobFromImage(bgr, self._scale, self._size, (127.5, 127.5, 127.5), swapRB=True)
+        return self._session.run(None, {self._input: blob})
+
+
+def _open(path: Path, size: int, divisor: float, device: str | None, threads: int) -> Any:
+    """One of the pair, by Core ML where this Mac has it, else ONNX Runtime."""
+    import importlib.util                                      # noqa: PLC0415
+
+    from ...runtime import coreml_net                          # noqa: PLC0415
+    if coreml_net.ready():
+        try:
+            return _CoreML(path, size, divisor, device)
+        except Exception:  # noqa: BLE001
+            if importlib.util.find_spec("onnxruntime") is None:
+                raise
+            log.warning("%s would not run on Core ML; using ONNX Runtime", path.name, exc_info=True)
+    return _Onnx(path, size, divisor, device, threads)
+
+
 def _session(path: Path, threads: int, device: str = "cpu"):
     """One of the pair on *device* (devices.IMAGE_DEVICES), the processor if
     Core ML will not take it.
@@ -109,19 +173,15 @@ class Recogniser:
     min_det_score = MIN_DET_SCORE
 
     def __init__(self, folder: Path, threads: int = 1, device: str | None = None) -> None:
-        from ...runtime.devices import apple_graphics_device  # noqa: PLC0415
-        #: Where the pair runs: Core ML's processor and graphics processor on a
-        #: Mac with Apple silicon under ``auto``, the processor elsewhere.
-        self.device = apple_graphics_device(device)
-        self._detector = _session(Path(folder) / DETECTOR_FILE, threads, self.device)
-        self._recognizer = _session(Path(folder) / RECOGNIZER_FILE, threads, self.device)
-        self._det_input = self._detector.get_inputs()[0].name
-        self._rec_input = self._recognizer.get_inputs()[0].name
+        #: The ``ai_image_device`` setting: Core ML's every unit under
+        #: ``auto`` (the Neural Engine), or what the household chose.
+        self.device = device
+        self._detector = _open(Path(folder) / DETECTOR_FILE, DETECT_SIZE, 128.0, device, threads)
+        self._recognizer = _open(Path(folder) / RECOGNIZER_FILE, 112, 127.5, device, threads)
         # The exported detector's nine outputs are scores, boxes and
         # landmarks for each of three strides. They are told apart by shape
         # here, not by name, so a re-export with other names still works:
         # the last axis is 1, 4 or 10, and the finest stride has most rows.
-        self._outputs = [o.name for o in self._detector.get_outputs()]
         self._lock = threading.Lock()
         self._anchors: dict[int, "np.ndarray"] = {}
         for stride in _STRIDES:
@@ -143,10 +203,8 @@ class Recogniser:
                              if scale < 1.0 else cv2.INTER_LINEAR)
         square = np.zeros((DETECT_SIZE, DETECT_SIZE, 3), dtype="uint8")
         square[:new_h, :new_w] = resized
-        blob = cv2.dnn.blobFromImage(square, 1.0 / 128.0, (DETECT_SIZE, DETECT_SIZE),
-                                     (127.5, 127.5, 127.5), swapRB=True)
         with self._lock:
-            outputs = self._detector.run(self._outputs, {self._det_input: blob})
+            outputs = self._detector.run(square)
 
         by_stride = self._group_outputs(outputs)
         boxes, points, scores = [], [], []
@@ -214,10 +272,8 @@ class Recogniser:
         if matrix is None:
             return None, None
         aligned = cv2.warpAffine(image, matrix, (112, 112), borderValue=0.0)
-        blob = cv2.dnn.blobFromImage(aligned, 1.0 / 127.5, (112, 112),
-                                     (127.5, 127.5, 127.5), swapRB=True)
         with self._lock:
-            feature = self._recognizer.run(None, {self._rec_input: blob})[0]
+            feature = self._recognizer.run(aligned)[0]
         return aligned, np.asarray(feature, dtype="float32").reshape(-1)
 
 

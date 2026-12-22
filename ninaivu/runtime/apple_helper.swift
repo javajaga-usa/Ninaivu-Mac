@@ -29,11 +29,18 @@
 //   {"op": "print", "path": "..."}        a photograph's own fingerprint,
 //                                         for finding similar pictures
 //
+//   {"op": "net-compile", "path": "...",  a Core ML model compiled for this Mac
+//    "out": "..."}
+//   {"op": "net", "path": "...",          one picture through a compiled Core
+//    "b64": "...", "shape": [1,3,h,w]}    ML model, on the Neural Engine
+//
 // Every answer has "ok": true or false; a failed answer says why in "error".
 
 import AVFoundation
+import Accelerate
 import CoreGraphics
 import CoreImage
+import CoreML
 import Foundation
 import ImageIO
 import NaturalLanguage
@@ -102,6 +109,10 @@ struct Helper {
                 return try lift(request, out: output(request))
             case "rectangles":
                 return try rectangles(request)
+            case "net-compile":
+                return try await compileNet(url(request), out: output(request))
+            case "net":
+                return try await runNet(request)
             default:
                 return ["ok": false, "error": "no such request: \(op)"]
             }
@@ -162,7 +173,7 @@ struct Helper {
 
     static func hello() -> [String: Any] {
         var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "frame": true,
-                                  "faces": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true]
+                                  "faces": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true, "net": true]
         out["embed"] = NLEmbedding.sentenceEmbedding(for: .english) != nil
         let languages = RecognizeTextRequest().supportedRecognitionLanguages
         out["text_languages"] = languages.map { $0.maximalIdentifier }
@@ -181,6 +192,78 @@ struct Helper {
         out["describe_why_not"] = "this Mac's SDK has no Foundation Models framework"
         #endif
         return out
+    }
+
+    // -- Core ML ---------------------------------------------------------------
+
+    /// The models run so far, kept loaded: the helper answers one request at
+    /// a time, so nothing else touches this.
+    nonisolated(unsafe) static var nets: [String: MLModel] = [:]
+
+    /// A Core ML model file compiled for this Mac.
+    static func compileNet(_ source: URL, out: URL) async throws -> [String: Any] {
+        let made = try await MLModel.compileModel(at: source)
+        defer { try? FileManager.default.removeItem(at: made) }
+        try FileManager.default.copyItem(at: made, to: out)
+        return ["ok": true]
+    }
+
+    /// One picture through a compiled model: whole bytes in, each taken as
+    /// ``value * scale + bias``, and every output back as 32-bit floats.
+    static func runNet(_ request: [String: Any]) async throws -> [String: Any] {
+        let place = try url(request)
+        let units = request["units"] as? String ?? "all"
+        let key = units + ":" + place.path
+        let model: MLModel
+        if let kept = nets[key] {
+            model = kept
+        } else {
+            let options = MLModelConfiguration()
+            options.computeUnits = units == "cpu" ? .cpuOnly : units == "gpu" ? .cpuAndGPU : .all
+            model = try await MLModel.load(contentsOf: place, configuration: options)
+            nets[key] = model
+        }
+        guard let text = request["b64"] as? String, let bytes = Data(base64Encoded: text),
+              let shape = request["shape"] as? [Int],
+              let input = model.modelDescription.inputDescriptionsByName.keys.first,
+              !bytes.isEmpty, shape.reduce(1, *) == bytes.count
+        else { throw Failure(description: "the model was given the wrong picture") }
+        var scale = Float(request["scale"] as? Double ?? 1)
+        var bias = Float(request["bias"] as? Double ?? 0)
+        // Written straight into the array Core ML reads: going through
+        // MLShapedArray took twenty times as long as the network itself.
+        let values = try MLMultiArray(shape: shape.map { NSNumber(value: $0) }, dataType: .float32)
+        let into = values.dataPointer.assumingMemoryBound(to: Float.self)
+        bytes.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            let from = raw.bindMemory(to: UInt8.self).baseAddress!
+            vDSP_vfltu8(from, 1, into, 1, vDSP_Length(bytes.count))
+            vDSP_vsmsa(into, 1, &scale, &bias, into, 1, vDSP_Length(bytes.count))
+        }
+        let given = try MLDictionaryFeatureProvider(
+            dictionary: [input: MLFeatureValue(multiArray: values)])
+        let answer = try await model.prediction(from: given)
+        var outputs: [String: Any] = [:]
+        for name in answer.featureNames {
+            guard let array = answer.featureValue(for: name)?.multiArrayValue else { continue }
+            outputs[name] = ["shape": array.shape.map { $0.intValue },
+                             "b64": floats(array).base64EncodedString()] as [String: Any]
+        }
+        return ["ok": true, "outputs": outputs]
+    }
+
+    /// An output's values in order as 32-bit floats. Core ML may leave gaps
+    /// between its rows; those go the slower way round.
+    static func floats(_ array: MLMultiArray) -> Data {
+        var step = 1
+        var packed = array.dataType == .float32
+        for (size, stride) in zip(array.shape, array.strides).reversed() {
+            if size.intValue > 1, stride.intValue != step { packed = false }
+            step *= size.intValue
+        }
+        if packed {
+            return Data(bytes: array.dataPointer, count: array.count * MemoryLayout<Float>.stride)
+        }
+        return MLShapedArray<Float>(converting: array).scalars.withUnsafeBufferPointer { Data(buffer: $0) }
     }
 
     // -- Vision ----------------------------------------------------------------

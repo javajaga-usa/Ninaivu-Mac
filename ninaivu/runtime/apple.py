@@ -50,7 +50,9 @@ SWITCH = "NINAIVU_APPLE_AI"
 TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
             "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
             "frames": 180.0, "plan": 60.0, "faces": 120.0, "print": 60.0,
-            "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0}
+            "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0,
+            # A model is prepared for the Neural Engine the first time it is loaded.
+            "net-compile": 180.0, "net": 180.0}
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
@@ -293,7 +295,7 @@ def can(capability: str) -> bool:
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
     if capability in ("describe", "plan", "embed", "picture", "frame",
-                      "faces", "prints", "lift", "rectangles", "listen", "qr"):
+                      "faces", "prints", "lift", "rectangles", "listen", "qr", "net"):
         return bool(facts.get(capability))
     return False
 
@@ -541,6 +543,27 @@ def qr(text: str, out: str | Path) -> bool:
     """*text* as a QR code, written as a PNG at *out*."""
     answer = _ask("qr", text=str(text), out=str(out))
     return bool(answer and answer.get("ok"))
+
+
+def compile_net(source: str | Path, out: str | Path) -> None:
+    """The Core ML model file at *source* compiled for this Mac, as the
+    folder *out*. Raises ``RuntimeError`` with Core ML's reason."""
+    answer = _ask("net-compile", path=str(source), out=str(out))
+    if not answer or not answer.get("ok"):
+        raise RuntimeError(str((answer or {}).get("error") or "Core ML gave no answer"))
+
+
+def run_net(model: str | Path, b64: str, shape: tuple[int, ...], *, scale: float,
+            bias: float, units: str = "all") -> dict[str, tuple[bytes, list[int]]]:
+    """One picture (whole bytes, base64) through a compiled Core ML model:
+    each output's 32-bit floats and shape, by name. Raises ``RuntimeError``."""
+    import base64                                              # noqa: PLC0415
+    answer = _ask("net", path=str(model), b64=b64, shape=[int(n) for n in shape],
+                  scale=float(scale), bias=float(bias), units=units)
+    if not answer or not answer.get("ok"):
+        raise RuntimeError(str((answer or {}).get("error") or "Core ML gave no answer"))
+    return {name: (base64.b64decode(row["b64"]), [int(n) for n in row["shape"]])
+            for name, row in answer["outputs"].items()}
 
 
 def reset() -> None:
