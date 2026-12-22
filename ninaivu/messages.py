@@ -249,6 +249,7 @@ MESSAGES = (
     said('No image was sent.'),
     said('No library folder has been set up yet.'),
     said('No model has that name.'),
+    said('No photographs came from the iPhone.'),
     said('No picture'),
     said('No saved workflow has that id.'),
     said('No storage check is running'),

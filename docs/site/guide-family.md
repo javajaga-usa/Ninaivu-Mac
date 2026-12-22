@@ -379,6 +379,12 @@ finds each print, flattens it if the photo was taken at an angle, turns it
 the right way up and straightens it; if it cannot tell the prints apart, it
 uses the whole photo.
 
+On the Mac Ninaivu runs on, **Use my iPhone** opens a small window. Press
+**Use iPhone…** in it, choose your iPhone and **Take Photo**, and its camera
+opens by itself; **Scan Documents** does an album page. Take as many as ten,
+then press **Use these photos**. The iPhone has to be near, with Wi-Fi and
+Bluetooth on, and signed in to the same Apple Account as the Mac.
+
 Untick anything that is not a print, then choose:
 
 - **Fix faded colours** (on by default) brings back the blacks and whites

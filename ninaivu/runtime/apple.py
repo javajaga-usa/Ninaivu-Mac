@@ -94,7 +94,7 @@ def _cache_dir() -> Path:
     return Path.home() / "Library" / "Caches" / "Ninaivu" / "apple"
 
 
-def _swiftc() -> list[str]:
+def compilers() -> list[str]:
     """The Swift compilers to try, best first.
 
     The ``swiftc`` on the PATH is the one the active developer directory
@@ -136,21 +136,31 @@ def _compiler_arguments(compiler: str) -> list[str]:
 
 
 def binary() -> Path | None:
-    """The compiled helper, compiled now if it is not there yet; None when it
-    cannot be (no compiler, or the source would not compile)."""
+    """The compiled helper; see :func:`compiled`."""
+    return compiled(SOURCE, "ninaivu-apple")
+
+
+def built(source: Path, name: str = "") -> Path:
+    """Where *source* is, or would be, compiled to: one folder per version of
+    it, so an update is compiled anew."""
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
+    return _cache_dir() / digest / (name or f"ninaivu-{source.stem.replace('_', '-')}")
+
+
+def compiled(source: Path, name: str = "") -> Path | None:
+    """The program in *source*, compiled now if it is not there yet; None when
+    it cannot be (no compiler, or the source would not compile)."""
     try:
-        source = SOURCE.read_bytes()
+        target = built(source, name)
     except OSError:
         return None
-    digest = hashlib.sha256(source).hexdigest()[:16]
-    folder = _cache_dir() / digest
-    target = folder / "ninaivu-apple"
+    folder = target.parent
     if target.is_file() and os.access(target, os.X_OK):
         return target
-    compilers = _swiftc()
-    if not compilers:
-        log.info("Apple's AI is not used: there is no Swift compiler "
-                 "(xcode-select --install puts one here)")
+    found = compilers()
+    if not found:
+        log.info("%s is not made: there is no Swift compiler "
+                 "(xcode-select --install puts one here)", source.stem)
         return None
     folder.mkdir(parents=True, exist_ok=True)
     # Several worker processes may want it at once: one compiles, the rest
@@ -160,12 +170,12 @@ def binary() -> Path | None:
         fcntl.flock(held, fcntl.LOCK_EX)
         if target.is_file() and os.access(target, os.X_OK):
             return target
-        partial = folder / f"ninaivu-apple.{os.getpid()}.partial"
+        partial = folder / f"{target.name}.{os.getpid()}.partial"
         errors: list[str] = []
-        for compiler in compilers:
+        for compiler in found:
             try:
                 done = subprocess.run(
-                    _compiler_arguments(compiler) + [str(SOURCE), "-o", str(partial)],
+                    _compiler_arguments(compiler) + [str(source), "-o", str(partial)],
                     capture_output=True, text=True, timeout=COMPILE_SECONDS)
             except (OSError, subprocess.SubprocessError) as exc:
                 errors.append(f"{compiler}: {exc}")
@@ -175,7 +185,7 @@ def binary() -> Path | None:
                 return target
             errors.append(f"{compiler}: {(done.stderr or '').strip()[-400:]}")
             partial.unlink(missing_ok=True)
-        log.warning("could not compile the Apple AI helper:\n%s", "\n".join(errors[-2:]))
+        log.warning("could not compile %s:\n%s", source.name, "\n".join(errors[-2:]))
         return None
 
 

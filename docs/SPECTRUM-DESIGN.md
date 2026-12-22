@@ -127,6 +127,8 @@ ninaivu/
 | Settings | `config.json` | Unknown keys are ignored, so an old file always loads. |
 | Thumbnails and previews | `thumbs/` and caches in the state folder | Rebuilt from the originals if lost. |
 | Swift helper build | `~/Library/Caches/Ninaivu/apple/<hash>/` | Rebuilt when the source changes. |
+| Models converted to Core ML | `~/Library/Caches/Ninaivu/…` | Made from the downloaded ONNX models; made again when either changes. |
+| Widget pictures | `~/Library/Application Support/Ninaivu/Widgets/` | Small copies of up to twelve photographs everybody may see. The only folder the widgets may read. |
 | Index backups | `backup_dir` | Copies of the index, not of the photographs. |
 
 ### The index
@@ -168,10 +170,22 @@ request per line on standard input and reads one JSON answer per line.
 | `looks` | Vision `CalculateImageAestheticsScoresRequest` | Picking the best shot in a burst or a stack |
 | `describe` | Foundation Models `LanguageModelSession` | A one-line description of a photo, for search |
 
+**Faces on the Neural Engine.** With `face_model` set to `arcface`, SCRFD and
+ArcFace (downloaded as ONNX) are converted to Core ML in Python
+(`runtime/coreml_net.py`) and run by the helper.
+
 - Everything stays on the Mac. Nothing is sent to a cloud model.
 - If the Foundation Model is not ready (Apple Intelligence off, model still
   downloading), descriptions wait. Search by name, date, place, text and faces
   keeps working.
+### Other Swift programs
+
+| Program | Source | What it does |
+|---|---|---|
+| App executable | `installers/macos/ninaivu_intents.swift` | Siri and Shortcuts, Spotlight, Apple Photos, notifications (`--notify`), and what a click on a widget opens (`ninaivu://family`, `ninaivu://console`) |
+| Desktop widgets | `installers/macos/ninaivu_widgets.swift` | *On this day* and *Is everything safe?*. Sandboxed; reads only what `runtime/widgets.py` writes. In the app, not in a checkout |
+| iPhone camera window | `runtime/print_camera.swift` | Continuity Camera for **Scan old prints**. Compiled when first wanted, opened only for a browser on this Mac |
+
 - `NINAIVU_APPLE_AI=0` turns the helper off (the tests do this).
 - The helper runs at utility QoS, one request at a time.
 

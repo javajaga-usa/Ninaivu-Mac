@@ -58,8 +58,8 @@ A click opens the family app or the console. macOS lets a widget read only
 what it is given, so while Ninaivu runs it keeps small copies of up to
 twelve photographs, only ones everybody at home may see, in
 `~/Library/Application Support/Ninaivu/Widgets`. One hidden or deleted is
-gone from there within a quarter of an hour. `mac_widgets` off (in
-`config.json`, or `NINAIVU_MAC_WIDGETS=0`) empties the folder. A checkout has
+gone from there within a quarter of an hour. `mac_widgets` off (on
+the console's Advanced page) empties the folder. A checkout has
 no widgets: macOS takes them only from an app.
 
 ## The tray

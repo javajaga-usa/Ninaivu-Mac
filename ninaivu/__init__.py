@@ -1387,6 +1387,7 @@ class Services(ScanPlanning):
         attempt("the weekly photograph", self.digest.stop)
         attempt("the drive watch", self.disks.stop)
         attempt("the desktop widgets", self.widgets.stop)
+        attempt("the window for the iPhone's camera", _close_print_camera)
         attempt("the library drives", self.library_drives.stop)
         attempt("the test restore", self.restore_tests.stop)
         if getattr(self, "backup_drill", None) is not None:
@@ -2065,6 +2066,11 @@ def _maintenance_gate(cfg, user, path: str):  # noqa: ANN001
 
 
 from .server.compress import gzip_text as _gzip_text  # noqa: E402,F401 - the old name
+
+
+def _close_print_camera() -> None:
+    from .runtime import print_camera                        # noqa: PLC0415
+    print_camera.stop()
 
 
 def _cancel_phone_inbox() -> None:
