@@ -62,6 +62,8 @@ def test_the_days_photographs_and_the_verdict_are_written(today, folder):
     shown = _shown(folder)
     assert shown["day"] == time.strftime("%Y-%m-%d")
     assert {int(p["file"].split("-")[0]) for p in shown["photos"]} == set(ids)
+    # A click on one opens that very photograph.
+    assert all(int(p["file"].split("-")[0]) == p["id"] for p in shown["photos"])
     for photo in shown["photos"]:
         assert (folder / photo["file"]).read_bytes()[:2] == b"\xff\xd8"
         assert photo["line"].startswith("Madurai · ")

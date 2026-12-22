@@ -9,7 +9,7 @@ deleting the folder removes everything it made:
 
 | Folder | What it holds |
 | --- | --- |
-| `macos/` | `build.sh` (→ `Ninaivu.app` in the portable folder, zipped; signed and notarised when the signing secrets are set) `launcher.sh`, the app's launcher, `ninaivu_intents.swift`, its executable, and `ninaivu_widgets.swift`, its desktop widgets |
+| `macos/` | `build.sh` (→ `Ninaivu.app` in the portable folder, zipped; signed and notarised when the signing secrets are set) `launcher.sh`, the app's launcher, `ninaivu_intents.swift` and `panel/`, its executable with the Control Panel's window, and `ninaivu_widgets.swift`, its desktop widgets. `build.sh --checkout <folder>` makes only the app, for a checkout, with `checkout_launcher.sh` and no Python (`ninaivu/desktop/mac_app.py` runs it) |
 | `strip_sources.py` | Run by every build on the Ninaivu and extension wheels: the Python is compiled to bytecode and the source dropped, so no download carries source |
 | `caddy/`, `nginx/` | Reverse-proxy examples with HTTPS |
 

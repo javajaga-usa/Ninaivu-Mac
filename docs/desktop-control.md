@@ -13,6 +13,22 @@ again, brings the window back. **Quit** in the icon's menu ends the window
 and the icon, and still leaves Ninaivu running: **Stop** is what stops it.
 `--tray` (`open -a Ninaivu --args --tray`) opens it minimised.
 
+**A checkout has the same app.** Double-clicking `launcher/Ninaivu.command`
+makes `Ninaivu.app` for that folder and puts it in Applications (the
+account's own Applications folder when another Ninaivu.app is there already;
+one it did not make is never replaced). It takes a few seconds, needs
+Apple's Swift compiler (Xcode or its Command Line Tools) and holds no Python:
+it runs the folder's own `.venv`. That is what gives a checkout Siri,
+Spotlight, the desktop widgets, a place in the Dock and notifications under
+Ninaivu's own name. It is made again when the folder changes or moves.
+
+```
+python -m ninaivu.desktop.mac_app --status      # or --make, --open, --remove
+```
+
+`NINAIVU_MAC_APP=0` makes none, and the older window (Tk) opens instead, as it
+does when there is no compiler.
+
 ## Shortcuts on the Desktop
 
 The first time the Control Panel opens it puts three shortcuts on the
@@ -54,13 +70,14 @@ desktop, choose **Edit Widgets** and look for Ninaivu.
   damaged files, free space, failed jobs, drives, the backup drill and the
   copies.
 
-A click opens the family app or the console. macOS lets a widget read only
+A click on a photograph opens that photograph in the family app; the other
+widget opens the console. macOS lets a widget read only
 what it is given, so while Ninaivu runs it keeps small copies of up to
 twelve photographs, only ones everybody at home may see, in
 `~/Library/Application Support/Ninaivu/Widgets`. One hidden or deleted is
 gone from there within a quarter of an hour. `mac_widgets` off (on
-the console's Advanced page) empties the folder. A checkout has
-no widgets: macOS takes them only from an app.
+the console's Advanced page) empties the folder. In a
+checkout they come with the app it makes (above).
 
 ## The tray
 
@@ -71,29 +88,22 @@ pressed; and **Quit**. Stop asks the server to finish properly through its own
 authenticated shutdown and never force-kills it. Something begun from the
 icon while the window is hidden answers in a notification.
 
-The window and the icon share the one event loop macOS allows, on the main
-thread. The Dock's icon also brings the window back, and Quit in the Dock or
-⌘Q is the panel's Quit.
+The Dock's icon also brings the window back, and Quit in the Dock or ⌘Q is
+the panel's Quit.
 
-From a checkout it needs `requirements/requirements-desktop.txt` (pystray and
+The older Tk window needs `requirements/requirements-desktop.txt` (pystray and
 Pillow). Without Tk, `python -m ninaivu.desktop.app` opens the icon alone
 with a fuller menu instead (Start, Stop, Restart, the log, the certificate,
 Start at sign-in).
 
 ## The Control Panel
 
-The portable downloads open it (above). From a checkout, after
-`pip install -r requirements/requirements-desktop.txt` into its environment:
-
-```
-python -m ninaivu.desktop.app            
-```
-
-On this edition's one machine — a Mac Studio — you do not need any of the
-above: double-clicking `launcher/Ninaivu.command` opens the Control Panel
-window beside the server, and installs anything missing as part of its own
-setup (Tk for Homebrew's Python, via `brew install python-tk@3.15`, and the
-tray's pystray).
+Opening `Ninaivu.app`, or double-clicking `launcher/Ninaivu.command` in a
+checkout, opens it. The window, the menu bar icon and the menus are the Mac's
+own (AppKit and SwiftUI, `installers/macos/panel/`). What they show and do is
+decided by the same Python as before (`ninaivu/desktop/control.py`), which the
+app runs as its child and talks to over a pipe (`ninaivu/desktop/bridge.py`).
+The older window opens with `python -m ninaivu.desktop.app`.
 
 The window needs no terminal. A
 server it starts runs in the background, and on a Mac in a session of its
@@ -151,8 +161,8 @@ What it shows:
   read by at most four readers at once, and the plan is held under the
   machine's memory. **Restart** gracefully restarts a running server so a
   changed setting takes effect, keeping its other arguments, ports included.
-- **View logs** opens a live log pane below the dashboard. Drag the divider to
-  resize it, choose **Server** or **Local AI**, pause updates, turn off
+- **The log** opens in a window of its own. In the older window it is a pane
+  below the dashboard. There, choose **Server** or **Local AI**, pause updates, turn off
   auto-scroll to read earlier output, or find text. **Clear view** clears
   only the display, never the log file. The pane reads at most 64 KB per
   update and shows at most 2,000 lines or 200 KB; warnings and errors are
@@ -163,9 +173,9 @@ What it shows:
 The console's **Server** page has the readings, the mode and the log too; the
 panel is for the times the console is not open, or not running.
 
-The panel is drawn with Tk. The portable downloads and python.org's Python
+The older window is drawn with Tk. The portable downloads and python.org's Python
 include it. Homebrew's Python does not: `brew install python-tk@3.15` adds it.
-It also needs `psutil` (in `requirements-desktop.txt`); without it the panel could not
+Both need `psutil` (in `requirements-desktop.txt`); without it the panel could not
 tell whether Ninaivu is running, so it says what to install instead of
 opening.
 

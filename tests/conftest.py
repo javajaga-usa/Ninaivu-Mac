@@ -17,6 +17,8 @@ from PIL import Image
 os.environ.setdefault("NINAIVU_APPLE_AI", "0")
 # No test puts a notification on the screen of whoever runs the tests.
 os.environ.setdefault("NINAIVU_MAC_NOTICES", "0")
+# Nor puts a Ninaivu.app in their Applications folder (desktop/mac_app.py).
+os.environ.setdefault("NINAIVU_MAC_APP", "0")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

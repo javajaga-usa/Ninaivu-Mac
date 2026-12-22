@@ -18,11 +18,16 @@ the household
 the rest of the computer
     What other programs are using (server/idle.py) is left to them.
 the memory
+    macOS's own memory pressure level (runtime/mac_pressure.py) counts as well
+    as the figures: "warning" as low, "critical" as short.
     With less than :data:`LOW_MEMORY` free, half the workers; with less than
     :data:`SHORT_MEMORY` free the analysis makes way altogether
     (:meth:`Pressure.hold`): the job engine then ends its worker processes,
     which is what gives the memory back, and starts afresh when there is
     room again.
+the heat
+    When macOS says this Mac is hot, half the workers; too hot, and the
+    analysis waits until it has cooled.
 
 Never fewer than one worker while the analysis is allowed at all, so a busy
 household slows it down rather than stopping it. Maintenance mode (the
@@ -39,6 +44,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from ..runtime import mac_pressure
 from ..words import said
 
 __all__ = ["Pressure", "RESERVE_SHARE", "RESERVE_LEAST", "LOW_MEMORY", "SHORT_MEMORY"]
@@ -68,6 +74,11 @@ def _memory() -> tuple[int, int] | None:
         return None
 
 
+def _levels() -> tuple[int | None, int | None]:
+    """macOS's own thermal and memory pressure levels."""
+    return mac_pressure.thermal(), mac_pressure.memory()
+
+
 def _bar(total: int, rule: tuple[float, int]) -> int:
     share, least = rule
     return max(int(total * share), int(least))
@@ -77,9 +88,13 @@ class Pressure:
     """What the household and the memory leave for the analysis."""
 
     def __init__(self, workload: Any = None, *, memory: Callable[[], tuple[int, int] | None] = _memory,
-                 cores: int | None = None, clock: Callable[[], float] = time.monotonic) -> None:
+                 cores: int | None = None, clock: Callable[[], float] = time.monotonic,
+                 levels: Callable[[], tuple[int | None, int | None]] | None = None) -> None:
         self.workload = workload
         self._memory = memory
+        # A caller with memory figures of its own is not asking about this Mac.
+        self._levels = levels or (_levels if memory is _memory else lambda: (None, None))
+        self._level: tuple[int | None, int | None] = (None, None)
         self._cores = cores
         self._clock = clock
         self._lock = threading.Lock()
@@ -97,7 +112,13 @@ class Pressure:
             if now - self._read_at >= SAMPLE_SECONDS:
                 self._read_at = now
                 self._reading = self._memory()
+                self._level = self._levels()
             return self._reading
+
+    def levels(self) -> tuple[int | None, int | None]:
+        """macOS's thermal and memory pressure levels, read with the memory."""
+        self.memory()
+        return self._level
 
     def household(self) -> bool:
         """Somebody using the family app, or a phone backing up."""
@@ -121,6 +142,8 @@ class Pressure:
         return float(share or 0.0)
 
     def memory_short(self) -> bool:
+        if (self.levels()[1] or 0) >= mac_pressure.CRITICAL:
+            return True
         reading = self.memory()
         if reading is None:
             return False
@@ -131,6 +154,8 @@ class Pressure:
         """Why the analysis should make way altogether, or None."""
         if self.memory_short():
             return said("the computer is short of memory")
+        if (self.levels()[0] or 0) >= mac_pressure.TOO_HOT:
+            return said("the Mac is too hot")
         return None
 
     def room(self, size: int) -> int:
@@ -150,10 +175,14 @@ class Pressure:
             free, total = reading
             if total > 0 and free < _bar(total, LOW_MEMORY):
                 limit = min(limit, size // 2)
+        heat, pressed = self.levels()
+        if (heat or 0) >= mac_pressure.HOT or (pressed or 0) >= mac_pressure.WARNING:
+            limit = min(limit, size // 2)
         return max(1, min(size, limit))
 
     def snapshot(self) -> dict[str, Any]:
         reading = self.memory()
         free, total = reading if reading is not None else (None, None)
         return {"household": self.household(), "free_memory": free, "total_memory": total,
-                "memory_short": self.memory_short(), "cores": self.cores}
+                "memory_short": self.memory_short(), "cores": self.cores,
+                "heat": self.levels()[0]}

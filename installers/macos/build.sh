@@ -2,6 +2,12 @@
 # Build Ninaivu for the Mac, portable: one folder, in a .zip, for Apple silicon.
 #
 #   bash installers/macos/build.sh            on an Apple-silicon Mac
+#   bash installers/macos/build.sh --checkout DIR
+#
+# The second makes only DIR/Ninaivu.app, for the checkout it is in: the same
+# compiled app (the Control Panel, Siri, Spotlight, notifications, widgets)
+# with no Python of its own, running the checkout's .venv. It downloads
+# nothing; ninaivu/desktop/mac_app.py runs it and puts the app in place.
 #
 # Makes installers/macos/build/Ninaivu-<version>-macos-arm64-portable.zip,
 # which unpacks to one folder holding Ninaivu.app, a README and a hidden
@@ -34,11 +40,16 @@ version=$(python3 -c "import re,pathlib;print(re.search(r'__version__\s*=\s*\"([
 arch=$(uname -m)
 echo "Ninaivu $version ($arch)"
 
-build="$here/build"
+checkout=""
+if [ "${1:-}" = "--checkout" ]; then
+    checkout=${2:?"--checkout needs the folder to make Ninaivu.app in"}
+fi
+build="${checkout:-$here/build}"
 app="$build/Ninaivu.app"
-rm -rf "$build"
+if [ -n "$checkout" ]; then rm -rf "$app"; else rm -rf "$build"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
+if [ -z "$checkout" ]; then
 # 1. A private, relocatable Python with everything installed.
 #    The one installers/python-version.txt names, the same build the Windows
 #    and Linux downloads carry (PBS_PYTHON and PBS_RELEASE override it for a
@@ -140,14 +151,22 @@ codesign --force --sign - "$fribidi"            # Apple silicon loads nothing un
 # ffmpeg and ffprobe, the pinned builds the console's Extras page would fetch,
 # so videos have posters and play from the first start (components.bundled_tools_dir).
 "$py" -B "$root/tools/bundle_ffmpeg.py" "$app/Contents/Resources/tools/ffmpeg" --machine darwin-arm64
+fi
 
 # 2. The launcher: the Control Panel, with its files in the portable folder,
 #    or under Application Support when the app is on its own (launcher.sh).
 #    The tray is beside it, for `--tray` or the panel's own menu.
+if [ -n "$checkout" ]; then
+    launcher="$build/launcher.sh"
+    { printf '#!/bin/sh\nroot=%q\n' "$root"; tail -n +2 "$here/checkout_launcher.sh"; } > "$launcher"
+    install -m 0755 "$launcher" "$app/Contents/MacOS/ninaivu"
+else
+launcher="$here/launcher.sh"
 install -m 0755 "$here/launcher.sh" "$app/Contents/MacOS/ninaivu"
 # Where a translocated copy came from (launcher.sh asks it, with this Python).
 install -m 0644 "$here/original_path.py" "$app/Contents/Resources/original_path.py"
 "$py" -c "import tkinter" || { echo "the bundled Python has no Tk; the Control Panel needs it" >&2; exit 1; }
+fi
 
 # 2b. The App Intents (ninaivu_intents.swift): "Back up now", "Show this day
 #     last year" and "Ask Ninaivu" for Shortcuts and Siri, compiled into the
@@ -157,6 +176,8 @@ install -m 0644 "$here/original_path.py" "$app/Contents/Resources/original_path.
 #     ninaivu-launcher, so the tools that drive the launcher keep working.
 #     Without a compiler the shell script stays the executable, as it always
 #     was, and the app simply has no intents: nothing breaks either way.
+#     The Control Panel itself (panel/*.swift) is in the same executable.
+sources=("$here/ninaivu_intents.swift" "$here"/panel/*.swift)
 sn="$(command -v swiftc 2>/dev/null || true)"
 [ -n "$sn" ] || sn="$(xcrun --find swiftc 2>/dev/null || true)"
 [ -n "$sn" ] || sn="/Library/Developer/CommandLineTools/usr/bin/swiftc"
@@ -178,13 +199,13 @@ if [ -x "$sn" ]; then
             -module-name Ninaivu \
             -emit-const-values-path "$build/ninaivu.swiftconstvalues" \
             -Xfrontend -const-gather-protocols-file -Xfrontend "$build/intent-protocols.json" \
-            "$here/ninaivu_intents.swift" -o "$app/Contents/MacOS/ninaivu" \
+            "${sources[@]}" -o "$app/Contents/MacOS/ninaivu" \
             2>"$build/intents-compile.log"; then
-        install -m 0755 "$here/launcher.sh" "$app/Contents/MacOS/ninaivu-launcher"
+        install -m 0755 "$launcher" "$app/Contents/MacOS/ninaivu-launcher"
         echo "the App Intents are compiled into the app's executable"
         meta="$(xcrun --find appintentsmetadataprocessor 2>/dev/null || true)"
         if [ -n "$meta" ]; then
-            echo "$here/ninaivu_intents.swift" > "$build/intent-sources.txt"
+            printf '%s\n' "${sources[@]}" > "$build/intent-sources.txt"
             echo "$build/ninaivu.swiftconstvalues" > "$build/intent-consts.txt"
             toolchain="$(cd "$(dirname "$meta")/../.." && pwd)"
             if "$meta" --output "$app/Contents/Resources" --toolchain-dir "$toolchain" \
@@ -209,6 +230,12 @@ if [ -x "$sn" ]; then
     fi
 else
     echo "warning: no Swift compiler (xcode-select --install puts one here); the app ships without its App Intents" >&2
+fi
+
+if [ -n "$checkout" ] && [ ! -x "$app/Contents/MacOS/ninaivu-launcher" ]; then
+    # Without it the app would be a script with an icon, which the checkout has.
+    cat "$build/intents-compile.log" >&2 2>/dev/null || true
+    exit 1
 fi
 
 # 2c. The desktop widgets (ninaivu_widgets.swift), an extension in the app's
@@ -290,6 +317,20 @@ $notices
   <key>NSNetworkVolumesUsageDescription</key><string>Ninaivu shows the family the photographs and videos in a library kept on a network drive.</string>
 </dict></plist>
 PLIST
+
+if [ -n "$checkout" ]; then
+    # Which checkout it was made for, and from what (desktop/mac_app.py).
+    if [ -n "${NINAIVU_CHECKOUT_MARK:-}" ]; then
+        printf '%s\n' "$NINAIVU_CHECKOUT_MARK" > "$app/Contents/Resources/ninaivu-checkout.json"
+    fi
+    # Ad hoc, which is enough on the Mac that made it. The widgets are signed
+    # already, with their own entitlements; this seals them in.
+    codesign --force --sign - "$app/Contents/MacOS/ninaivu-launcher"
+    codesign --force --sign - "$app"
+    codesign --verify --strict "$app"
+    echo "$app"
+    exit 0
+fi
 
 # 3b. Every module compiled now, so the app never writes into itself: Python
 #    would otherwise put a __pycache__ beside each module it imports, inside

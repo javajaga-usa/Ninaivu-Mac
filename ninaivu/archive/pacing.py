@@ -10,12 +10,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from ..runtime import mac_pressure
+
 
 @dataclass(frozen=True)
 class SystemConditions:
     on_battery: bool | None = None
     battery_percent: int | None = None
     temperature_c: float | None = None
+    #: macOS's own thermal level (runtime/mac_pressure.py): Apple silicon
+    #: gives no temperature.
+    heat: int | None = None
 
 
 #: Power supplies that feed the computer itself. A USB-C port shows up as one
@@ -141,7 +146,7 @@ def read_battery() -> tuple[bool | None, int | None]:
 
 def read_system_conditions() -> SystemConditions:
     battery, percent = read_battery()
-    return SystemConditions(battery, percent, _temperature())
+    return SystemConditions(battery, percent, _temperature(), mac_pressure.thermal())
 
 
 #: Pause owed for each MiB read while throttled.
@@ -194,10 +199,14 @@ class ArchivePacer:
     def _decision(c: SystemConditions) -> tuple[str, str]:
         if c.temperature_c is not None and c.temperature_c >= 90:
             return 'paused', f'machine is too hot ({c.temperature_c:.0f}°C)'
+        if c.heat is not None and c.heat >= mac_pressure.TOO_HOT:
+            return 'paused', 'the Mac is too hot'
         if c.on_battery and c.battery_percent is not None and c.battery_percent <= 15:
             return 'paused', f'battery is low ({c.battery_percent}%)'
         if c.temperature_c is not None and c.temperature_c >= 80:
             return 'throttled', f'machine is warm ({c.temperature_c:.0f}°C)'
+        if c.heat is not None and c.heat >= mac_pressure.HOT:
+            return 'throttled', 'the Mac is hot'
         if c.on_battery:
             suffix = f' ({c.battery_percent}%)' if c.battery_percent is not None else ''
             return 'throttled', 'running on battery' + suffix

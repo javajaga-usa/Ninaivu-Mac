@@ -386,7 +386,9 @@ def open_control_panel(python: Path, env: dict) -> None:
     to the front rather than opening a second one (desktop.instance).
     """
     try:
-        subprocess.Popen([str(python), "-m", "ninaivu.desktop.app"],
+        # The Mac's own app, made for this checkout when it is not there yet
+        # or has changed; the Tk window where it cannot be made.
+        subprocess.Popen([str(python), "-m", "ninaivu.desktop.mac_app", "--open"],
                          cwd=str(HERE), env=env,
                          stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL,
