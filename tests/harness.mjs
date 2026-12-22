@@ -152,6 +152,11 @@ export async function signInAtHome(page, user = ADMIN_USER, pass = ADMIN_PASS) {
 
 /** Sign in to the console through its own gate, the way a person does. */
 export async function signInAtConsole(page, user = ADMIN_USER, pass = ADMIN_PASS) {
+  // A drive plugged into the computer the tests run on is not the test's: its
+  // notice sat over the buttons, and the suite failed while one was connected.
+  await page.route('**/api/admin/drives', (route) => route.fulfill({
+    json: { drives: [], image_capture: false, export: null },
+  }));
   await page.goto(ADMIN, { waitUntil: 'networkidle' });
   await page.fill('#gate input[type="text"]', user);
   await page.fill('#gate input[type="password"]', pass);
