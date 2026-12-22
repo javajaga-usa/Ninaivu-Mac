@@ -9,10 +9,10 @@ household how to set up Ninaivu with the download and use it.
 
 | | |
 | --- | --- |
-| Source code | <https://github.com/javajaga-usa/Ninaivu-Spectrum> |
-| Downloads (the page the guide points to) | <https://github.com/javajaga-usa/Ninaivu-Spectrum/releases/latest> |
-| Reporting a problem | <https://github.com/javajaga-usa/Ninaivu-Spectrum/issues> |
-| Extensions (Creative Studio, Gemini and the rest) | <https://github.com/javajaga-usa/Ninaivu-Spectrum/tree/main/extensions> |
+| Source code | <https://github.com/javajaga-usa/Ninaivu-Mac> |
+| Downloads (the page the guide points to) | <https://github.com/javajaga-usa/Ninaivu-Mac/releases/latest> |
+| Reporting a problem | <https://github.com/javajaga-usa/Ninaivu-Mac/issues> |
+| Extensions (Creative Studio, Gemini and the rest) | <https://github.com/javajaga-usa/Ninaivu-Mac/tree/main/extensions> |
 | The docs site | <https://javajaga-usa.github.io/Ninaivu/> |
 
 When reporting a problem, say which version (**System → Home & extensions** shows it
@@ -31,8 +31,8 @@ Running from the source needs Python 3.15 or newer (the portable downloads
 bring their own).
 
 ```bash
-git clone https://github.com/javajaga-usa/Ninaivu-Spectrum.git
-cd Ninaivu-Spectrum
+git clone https://github.com/javajaga-usa/Ninaivu-Mac.git
+cd Ninaivu-Mac
 python -m pip install -e . -r requirements/requirements-desktop.txt
 python -m ninaivu ~/Pictures         # the server
 python -m ninaivu.desktop.app        # the Control Panel, with its tray icon
@@ -230,7 +230,7 @@ had, the TV album still runs and the TV can be given its address by hand.
 
 ## Tuning to the machine
 
-The Spectrum edition runs on one machine and has everything at its best:
+The Mac edition runs on one machine and has everything at its best:
 there is no profile to choose. At every start Ninaivu measures the computer
 (its cores, memory, graphics processor, whether the library is on a spinning
 disk) and gives every logical core to the background work: the indexing

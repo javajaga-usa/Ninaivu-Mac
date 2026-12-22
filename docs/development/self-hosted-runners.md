@@ -13,11 +13,11 @@ as before, so the setup below can be undone at any time.
 
 | Piece | Where |
 | --- | --- |
-| Two runner instances, actions/runner 2.339.1 (osx-arm64) | `~/actions-runner-spectrum` and `~/actions-runner-spectrum-2` |
-| Their LaunchAgents (start at login, restart if they exit) | `~/Library/LaunchAgents/com.ninaivu.spectrum.runner{1,2}.plist` |
-| Their logs | `~/Library/Logs/ninaivu-spectrum-runner{1,2}.log` |
-| The label both carry | `ninaivu-spectrum-mac` |
-| The repository variable that asks for them | `MAC_RUNNER` = `ninaivu-spectrum-mac` |
+| Two runner instances, actions/runner 2.339.1 (osx-arm64) | `~/actions-runner-mac` and `~/actions-runner-mac-2` |
+| Their LaunchAgents (start at login, restart if they exit) | `~/Library/LaunchAgents/com.ninaivu.mac.runner{1,2}.plist` |
+| Their logs | `~/Library/Logs/ninaivu-mac-runner{1,2}.log` |
+| The label both carry | `ninaivu-mac` |
+| The repository variable that asks for them | `MAC_RUNNER` = `ninaivu-mac` |
 
 Every macOS job in `tests.yml`, `release.yml` and `ai-engine.yml` runs on
 `${{ vars.MAC_RUNNER || 'macos-15' }}`: the label at home when the variable
@@ -81,24 +81,24 @@ are restarted if they exit.
 
 ```sh
 # Are they awake?
-launchctl print gui/$(id -u)/com.ninaivu.spectrum.runner1 | grep state
-gh api repos/javajaga-usa/Ninaivu-Spectrum/actions/runners \
+launchctl print gui/$(id -u)/com.ninaivu.mac.runner1 | grep state
+gh api repos/javajaga-usa/Ninaivu-Mac/actions/runners \
   --jq '.runners[] | .name + " " + .status'
 
 # Stop one (a job waits while it is stopped; the other still runs)
-launchctl bootout gui/$(id -u)/com.ninaivu.spectrum.runner1
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ninaivu.spectrum.runner1.plist
+launchctl bootout gui/$(id -u)/com.ninaivu.mac.runner1
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ninaivu.mac.runner1.plist
 
 # Take the whole setup off the machine: stop both, delete the plists and the
 # two directories, then remove the runners from the repository (the Actions
-# page, or DELETE /repos/javajaga-usa/Ninaivu-Spectrum/actions/runners/<id>),
+# page, or DELETE /repos/javajaga-usa/Ninaivu-Mac/actions/runners/<id>),
 # and unset the MAC_RUNNER variable.
 ```
 
 To put them back: download the osx-arm64 tar.gz of the runner release from
 the repository's Actions → Runners page, unpack each into its directory,
-`./config.sh --url https://github.com/javajaga-usa/Ninaivu-Spectrum
---token <registration token> --labels ninaivu-spectrum-mac --unattended`,
+`./config.sh --url https://github.com/javajaga-usa/Ninaivu-Mac
+--token <registration token> --labels ninaivu-mac --unattended`,
 and write the two plists above (the runner release no longer ships a macOS
 service installer; the LaunchAgents are the service).
 

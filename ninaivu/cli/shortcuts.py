@@ -19,7 +19,7 @@ The Shortcuts are signed with ``shortcuts sign`` when this Mac can sign them,
 so they open on another device without the "untrusted Shortcut" setting; a
 copy that could not be signed is written unsigned, and says so.
 
-The Mac Studio has to be on and Spectrum running for any of them to answer.
+The Mac Studio has to be on and Ninaivu-Mac running for any of them to answer.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from typing import Any
 from . import use_utf8_output
 
 #: Where the family app and the console answer on the home network, by the
-#: names Spectrum gives itself over Bonjour.
+#: names Ninaivu-Mac gives itself over Bonjour.
 FAMILY_URL = "http://ninaivu.local"
 CONSOLE_URL = "http://ninaivu-admin.local:3000"
 

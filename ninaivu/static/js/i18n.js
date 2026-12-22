@@ -26,7 +26,7 @@ const STORE_KEY = 'ninaivu.lang';
 /**
  * What can be chosen, and what each is called *in itself*.
  *
- * The Spectrum edition is in English only: there is nothing to choose, so
+ * The Mac edition is in English only: there is nothing to choose, so
  * every switch that offers a language draws nothing (each already does when
  * there is one language), and a device or profile that chose another before
  * is shown English. The machinery stays, so a page still writes its words

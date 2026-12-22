@@ -1,4 +1,4 @@
-"""Apple's own on-device AI, for the Spectrum edition's Mac.
+"""Apple's own on-device AI, for the Mac.
 
 macOS carries two things a photo library can use without downloading a
 model: **Vision** (reading the words in a picture, and judging how well made

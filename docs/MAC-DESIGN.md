@@ -1,21 +1,21 @@
-# Ninaivu Spectrum — design for Mugil
+# Ninaivu-Mac — design for Mugil
 
-This document describes Ninaivu Spectrum so that Mugil, the Apple-native
+This document describes Ninaivu-Mac so that Mugil, the Apple-native
 private cloud on the same Mac Studio, can be designed to sit beside it
-without either one getting in the other's way. It covers what Spectrum is,
+without either one getting in the other's way. It covers what Ninaivu-Mac is,
 how it is built, where it keeps things, which ports and paths it owns, how it
 uses Apple's on-device AI, and its look. The last section says how the two
 fit together.
 
 **A note on the name.** Older Ninaivu code had a feature also called
 "Mugil": a second computer (a "Secondary") that kept the originals for the
-main one. Spectrum no longer has that feature, and the console page that was
+main one. Ninaivu-Mac no longer has that feature, and the console page that was
 called "Mugil" (the Google Drive copy) is now called "Cloud backup". "Mugil" below always means the new
 private-cloud project.
 
-## 1. What Spectrum is
+## 1. What Ninaivu-Mac is
 
-Ninaivu Spectrum is a family photo and video library that runs on one Mac
+Ninaivu-Mac is a family photo and video library that runs on one Mac
 Studio (Apple M5 Max, 36 GB, macOS 27.3). It is the Mac-only edition of
 Ninaivu.
 
@@ -24,7 +24,7 @@ Ninaivu.
 - **Python 3.15** (a `.venv`), with Flask serving two web apps.
 - **Apple frameworks** for on-device AI: Vision and Foundation Models, through
   a small Swift helper compiled on first use.
-- **Originals stay where they are.** Spectrum indexes library folders in
+- **Originals stay where they are.** Ninaivu-Mac indexes library folders in
   place, and never moves or rewrites an original without being asked.
 
 It is for a household: everyone browses, searches and shares the family's
@@ -42,12 +42,12 @@ separate console.
 
 - HTTPS is a switch on the console's Server page (`https`). A new install
   starts on HTTP. Turning HTTPS on moves the family app from 80 to 443
-  (`server/https_choice.py`), so **443 belongs to Spectrum too**.
-- Spectrum listens on every address (`0.0.0.0`), not only on loopback.
-- **Names on the network.** Spectrum advertises `ninaivu.local` and
+  (`server/https_choice.py`), so **443 belongs to Ninaivu-Mac too**.
+- Ninaivu-Mac listens on every address (`0.0.0.0`), not only on loopback.
+- **Names on the network.** Ninaivu-Mac advertises `ninaivu.local` and
   `ninaivu-admin.local` over Bonjour (the console is also served on port 80
   under the `-admin` name). It watches for another device claiming them.
-- **Tailscale.** With `tailnet_https` on (the default), Spectrum answers the
+- **Tailscale.** With `tailnet_https` on (the default), Ninaivu-Mac answers the
   Mac's own Tailscale name (`<mac>.<tailnet>.ts.net`) with the certificate
   `tailscale cert` gives it. It does not use Tailscale Serve.
 - **Cookies.** `ninaivu_session` (family app) and `ninaivu_admin_session`
@@ -121,7 +121,7 @@ ninaivu/
 
 | What | Where | Notes |
 |---|---|---|
-| **Originals** | The library folders (`roots`) the administrator chooses | Read in place. Spectrum adds files here only when asked: imports, phone backups, saved edits. |
+| **Originals** | The library folders (`roots`) the administrator chooses | Read in place. Ninaivu-Mac adds files here only when asked: imports, phone backups, saved edits. |
 | **State folder** | `~/.ninaivu` (`NINAIVU_STATE_DIR` overrides it; so does `XDG_DATA_HOME`, as `$XDG_DATA_HOME/ninaivu`) | Mode 0700. Holds everything below. |
 | Index | `index.db` in the state folder | SQLite in WAL mode. One writer at a time. |
 | Settings | `config.json` | Unknown keys are ignored, so an old file always loads. |
@@ -148,18 +148,18 @@ times, kind, EXIF, text read, description, `looks` score), `content_fingerprints
 
 ### Library folders on a network share
 
-Spectrum can index a folder on an SMB mount, and it checks names against SMB
+Ninaivu-Mac can index a folder on an SMB mount, and it checks names against SMB
 rules (`storage/fit.py`). Two things to know:
 
 1. **Changes made by other SMB clients are not seen by FSEvents.** They are
    found at the next rescan.
-2. When Spectrum looks for a library that has moved, it **never** picks a
+2. When Ninaivu-Mac looks for a library that has moved, it **never** picks a
    folder on a network share by itself, because a network share is where
    copies live, and a copy carries the same library id as the library.
 
 ## 5. Apple's on-device AI
 
-Spectrum calls Apple frameworks through one Swift helper
+Ninaivu-Mac calls Apple frameworks through one Swift helper
 (`runtime/apple_helper.swift`). Python starts it once, then sends it one JSON
 request per line on standard input and reads one JSON answer per line.
 
@@ -191,7 +191,7 @@ ArcFace (downloaded as ONNX) are converted to Core ML in Python
 
 ## 6. Copies and backup
 
-Spectrum keeps the household's photographs in more than one place. Every kind
+Ninaivu-Mac keeps the household's photographs in more than one place. Every kind
 of copy follows one contract (`copies/__init__.py`):
 
 | Copy | Kind | Encrypted | Engine |
@@ -239,8 +239,8 @@ missing from it. `static/js/api.js` is generated from that manifest.
 
 ## 8. Look and feel
 
-The Spectrum look is `static/css/spectrum.css`, applied when the page's
-`<html>` has `data-edition="spectrum"`. It sits on top of the shared tokens in
+The look is `static/css/mac-edition.css`, applied when the page's
+`<html>` has `data-edition="mac"`. It sits on top of the shared tokens in
 `static/css/style.css`.
 
 ### Colour
@@ -295,17 +295,17 @@ Rules the tests hold the look to:
 - At phone width (390 px) nothing scrolls sideways and the console's bar
   stays at the top.
 
-## 9. How Spectrum and Mugil fit together
+## 9. How Ninaivu-Mac and Mugil fit together
 
 They fit well as **two apps with separate jobs on the same Mac**: Mugil is the
-household's file cloud over the Linux SMB share, and Spectrum is its photo
+household's file cloud over the Linux SMB share, and Ninaivu-Mac is its photo
 library. They should not both become photo libraries.
 
 ### Recommended split
 
-| Area | Spectrum | Mugil |
+| Area | Ninaivu-Mac | Mugil |
 |---|---|---|
-| Photographs and family video | Owns it: gallery, faces, albums, stories, sharing | Shows the files as files; its Photos view links into Spectrum |
+| Photographs and family video | Owns it: gallery, faces, albums, stories, sharing | Shows the files as files; its Photos view links into Ninaivu-Mac |
 | Documents, music, everything else | — | Owns it |
 | Originals | Library folders on the Mac's own disks | Linux SMB share stays authoritative |
 | AI | Vision text reading, best shot, photo descriptions | Vision OCR for documents, optional Foundation Models search |
@@ -315,10 +315,10 @@ library. They should not both become photo libraries.
 The household wants **both cloud backup and a second copy**. The simplest fit:
 
 1. Mount the Linux share on the Mac through Finder (`smb://…`), as Mugil does.
-2. In Spectrum's console, point the **second disk** copy (`mirror_dir`) at a
-   folder on that mount, for example `Ninaivu-copy/`. Spectrum writes and reads
+2. In Ninaivu-Mac's console, point the **second disk** copy (`mirror_dir`) at a
+   folder on that mount, for example `Ninaivu-copy/`. Ninaivu-Mac writes and reads
    back every file there, and the ledger marks it verified.
-3. Keep Spectrum's **off-site copy** going to an S3-compatible bucket (or
+3. Keep Ninaivu-Mac's **off-site copy** going to an S3-compatible bucket (or
    Google Drive), encrypted. That is the cloud backup.
 
 Mugil should then **exclude** that folder from its write paths and treat it as
@@ -326,20 +326,20 @@ read-only, so nobody edits the copy through Mugil by mistake. Mugil can still
 list it and show its size in storage analytics.
 
 If the household would rather keep the **originals** on the Linux share, that
-also works: add the share's photo folder as a Spectrum library folder. The
-cost is that Spectrum does not hear about changes made through other SMB
+also works: add the share's photo folder as a Ninaivu-Mac library folder. The
+cost is that Ninaivu-Mac does not hear about changes made through other SMB
 clients until its next rescan, and browsing is only as fast as the network.
 
 ### Ports and addresses
 
-- Spectrum: 80 (family), 443 (family, once HTTPS is on), 3000 (console),
+- Ninaivu-Mac: 80 (family), 443 (family, once HTTPS is on), 3000 (console),
   8200 (TV, if on). Mugil should use 8443.
-- With Tailscale, turn on Spectrum's "only this Mac and Tailscale" and give
+- With Tailscale, turn on Ninaivu-Mac's "only this Mac and Tailscale" and give
   Mugil the same rule, so neither answers the internet.
 - On the home network Mugil can have its own Bonjour name. **Over Tailscale
-  it cannot**: the Mac has one ts.net name, which Spectrum already answers.
+  it cannot**: the Mac has one ts.net name, which Ninaivu-Mac already answers.
   Mugil on that same name at 8443 is fine as long as its cookie names differ
-  (cookies are not kept apart by port). Spectrum's cookies will reach Mugil
+  (cookies are not kept apart by port). Ninaivu-Mac's cookies will reach Mugil
   on that name; Mugil must ignore them and never log them.
 - No shared sign-in today.
 
@@ -348,21 +348,21 @@ clients until its next rescan, and browsing is only as fast as the network.
 Both apps will call Vision and Foundation Models on the same chip. To keep
 the Mac responsive:
 
-- Run background AI at **utility QoS** in both (Spectrum already does).
-- Mugil should **skip OCR and AI on Spectrum's folders** (the library folders
-  and the second copy). Spectrum has already read the text in those photos.
+- Run background AI at **utility QoS** in both (Ninaivu-Mac already does).
+- Mugil should **skip OCR and AI on Ninaivu-Mac's folders** (the library folders
+  and the second copy). Ninaivu-Mac has already read the text in those photos.
 - One Foundation Models session at a time per app. If both are busy, browsing
   in either app still comes first.
 
 ### Things for Mugil to leave alone
 
-- `~/.ninaivu` (Spectrum's state folder: index, settings, thumbnails, keys).
+- `~/.ninaivu` (Ninaivu-Mac's state folder: index, settings, thumbnails, keys).
 - `~/Library/Caches/Ninaivu/`.
 - The second-copy folder on the share, except to read it.
-- Spectrum's ports.
+- Ninaivu-Mac's ports.
 
 ### Possible later links
 
-- A "Open in Spectrum" action in Mugil's Photos view, by link.
-- A read-only Spectrum endpoint that tells Mugil which files are photographs it
+- A "Open in Ninaivu-Mac" action in Mugil's Photos view, by link.
+- A read-only Ninaivu-Mac endpoint that tells Mugil which files are photographs it
   already indexes, so Mugil can skip them. Not built yet.

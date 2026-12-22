@@ -218,7 +218,7 @@ def test_the_sheet_prints_in_english(household, admin):
 
 
 def test_a_sheet_asked_for_in_tamil_is_printed_in_english(household, admin):
-    """The Spectrum edition is in English only."""
+    """The Mac edition is in English only."""
     save(admin, household)
     page = admin.get("/api/admin/handover/sheet?lang=ta").get_data(as_text=True)
     assert "If something happens to me — our family photos" in page

@@ -1,6 +1,6 @@
 name: Release installers
 
-# On a version tag: Ninaivu-Spectrum for one Mac Studio, attached to the
+# On a version tag: Ninaivu-Mac for one Mac Studio, attached to the
 # GitHub release — macOS on Apple silicon (a zip: the Ninaivu folder with
 # Ninaivu.app). It is a portable folder: it carries its own Python and every
 # package, and ships Ninaivu as bytecode, not source.
@@ -440,7 +440,7 @@ jobs:
         run: |
           version=$VERSION
           {
-            echo "Ninaivu Mac Spectrum $version — your family's photographs, on a Mac at home."
+            echo "Ninaivu-Mac $version — your family's photographs, on a Mac at home."
             echo
             echo "**Mac (Apple silicon):** \`Ninaivu-$version-macos-arm64-portable.zip\` — open \`Ninaivu.app\`. **Ninaivu Viewer (Mac, optional):** \`Ninaivu-Viewer-$version-macos-arm64.zip\` — the family app in a Mac window that keeps its pictures on the Mac, for a laptop that reaches Ninaivu over the home network or Tailscale. Extract the portable folder somewhere you can write to. Updates bring the old library across when the new folder is opened beside the old one. Running from source is in the administrator guide."
             echo "Each one carries its own Python, so the computer needs none, and every package: nothing is downloaded when it runs. The checksums are in \`SHA256SUMS.txt\` (how to check one: the Security page of the docs); each \`*-packages.txt\` lists what that download carries."
@@ -471,7 +471,7 @@ jobs:
           token: ${{ env.PUBLISH_TO == github.repository && github.token || secrets.RELEASES_TOKEN }}
           tag_name: v${{ env.VERSION }}
           target_commitish: ${{ env.PUBLISH_TO == github.repository && github.sha || '' }}
-          name: Ninaivu Mac Spectrum ${{ env.VERSION }}
+          name: Ninaivu-Mac ${{ env.VERSION }}
           body_path: notes.md
           draft: true
           fail_on_unmatched_files: true

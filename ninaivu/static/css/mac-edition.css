@@ -1,15 +1,15 @@
 /* ==========================================================================
-   Spectrum Edition — a private look, made for one machine: jaga's Mac Studio.
+   Ninaivu-Mac — a private look, made for one machine: jaga's Mac Studio.
 
    This sheet is loaded last, on the family app and the console only, and only
-   where the page carries data-edition="spectrum" on its <html> element. It is
+   where the page carries data-edition="mac" on its <html> element. It is
    not a general theme: it is the one this household's own Mac Studio wears.
 
    Everything here is built on the tokens in style.css, so light, dark and the
-   explicit toggle keep working; the Spectrum layer sits on top of them the way
+   explicit toggle keep working; the edition layer sits on top of them the way
    premium.css does. Two rules carried over from the sheets below:
    - the bar at the top of a page stays solid (tests/test_solid_top_bars.py);
-     the Spectrum line under it is a decoration on a solid bar, not a window.
+     the spectrum line under it is a decoration on a solid bar, not a window.
    - no pure white in the dark look (tests/test_dark_theme.py).
 
    The spectrum itself is six Apple system hues — pink, orange, yellow, green,
@@ -19,7 +19,7 @@
    blue into purple — so the edition reads as one instrument, not a rainbow.
    ========================================================================== */
 
-html[data-edition="spectrum"] {
+html[data-edition="mac"] {
   /* The six hues of the edition. */
   --spec-pink:   #ff375f;
   --spec-orange: #ff9f0a;
@@ -88,7 +88,7 @@ html[data-edition="spectrum"] {
 /* The light look: porcelain with a breath of colour in the corners, so the
    page already feels lit before anything is drawn on it. This is the base;
    the dark looks below win over it the same way style.css arranges its own. */
-html[data-edition="spectrum"] {
+html[data-edition="mac"] {
   --bg:           #f3f4f8;
   --bg-elev:      #fbfbfd;
   --bg-sunken:    #e9ebf2;
@@ -112,7 +112,7 @@ html[data-edition="spectrum"] {
    Arranged exactly the way style.css arranges its dark: the explicit toggle
    wins in either direction, and the system follows when nothing is set. */
 @media (prefers-color-scheme: dark) {
-  html[data-edition="spectrum"]:not([data-theme="light"]) {
+  html[data-edition="mac"]:not([data-theme="light"]) {
     --bg:           #0b0d12;
     --bg-elev:      #12141b;
     --bg-sunken:    #07080c;
@@ -133,7 +133,7 @@ html[data-edition="spectrum"] {
   }
 }
 
-html[data-edition="spectrum"][data-theme="dark"] {
+html[data-edition="mac"][data-theme="dark"] {
   --bg:           #0b0d12;
   --bg-elev:      #12141b;
   --bg-sunken:    #07080c;
@@ -160,7 +160,7 @@ html[data-edition="spectrum"][data-theme="dark"] {
    than three: purple high on the right, blue low on the left, pink low on
    the right, a breath of green high on the left so the two top corners are
    not one note, and the page's own colour underneath it all. */
-html[data-edition="spectrum"] body {
+html[data-edition="mac"] body {
   background:
     radial-gradient(52rem 30rem at 108% -6%, color-mix(in srgb, var(--spec-purple) 9%, transparent), transparent 62%),
     radial-gradient(46rem 28rem at -8% 108%, color-mix(in srgb, var(--spec-blue) 9%, transparent), transparent 62%),
@@ -175,7 +175,7 @@ html[data-edition="spectrum"] body {
    are never letter-spaced (premium.css); the gradient does not space them
    either, it only colours them. The mark beside it takes the same hues as a
    glow, so the two read as one crest. */
-html[data-edition="spectrum"] .brand > span {
+html[data-edition="mac"] .brand > span {
   background: var(--spectrum);
   background-size: 300% 100%;
   -webkit-background-clip: text;
@@ -183,11 +183,11 @@ html[data-edition="spectrum"] .brand > span {
   color: transparent;
   font-weight: 700;
 }
-html[data-edition="spectrum"] .brand-mark {
+html[data-edition="mac"] .brand-mark {
   filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--spec-purple) 30%, transparent));
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-edition="spectrum"] .brand > span { animation: spectrum-drift 14s linear infinite; }
+  html[data-edition="mac"] .brand > span { animation: spectrum-drift 14s linear infinite; }
 }
 @keyframes spectrum-drift {
   from { background-position: 0% 50%; }
@@ -199,8 +199,8 @@ html[data-edition="spectrum"] .brand-mark {
    along its bottom edge, the way a highlight runs along the lip of a window.
    The bar also gains a soft shadow beneath it, so on the scrolled gallery it
    floats a breath above the photographs instead of butting against them. */
-html[data-edition="spectrum"] .topbar::after,
-html[data-edition="spectrum"] .admin-bar::after {
+html[data-edition="mac"] .topbar::after,
+html[data-edition="mac"] .admin-bar::after {
   content: "";
   position: absolute;
   left: 0; right: 0; bottom: 0;
@@ -210,12 +210,12 @@ html[data-edition="spectrum"] .admin-bar::after {
   opacity: .8;
   pointer-events: none;
 }
-html[data-edition="spectrum"] .topbar {
+html[data-edition="mac"] .topbar {
   box-shadow: 0 6px 24px -18px color-mix(in srgb, var(--spec-purple) 55%, transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-edition="spectrum"] .topbar::after,
-  html[data-edition="spectrum"] .admin-bar::after { animation: spectrum-drift 10s linear infinite; }
+  html[data-edition="mac"] .topbar::after,
+  html[data-edition="mac"] .admin-bar::after { animation: spectrum-drift 10s linear infinite; }
 }
 /* Where the console's bar is a bar across the top (under 1100 px), it sticks
    as the page scrolls. From 1100 px up it is the fixed sidebar admin.css
@@ -223,35 +223,35 @@ html[data-edition="spectrum"] .topbar {
    every panel below the length of the navigation, so the console opened on
    an empty screen. */
 @media (max-width: 1099px) {
-  html[data-edition="spectrum"] .admin-bar { position: sticky; }
+  html[data-edition="mac"] .admin-bar { position: sticky; }
 }
 
 /* ---- the sidebar: real glass -------------------------------------------
    On a Mac Studio there is room and a GPU to spare; the sidebar becomes the
    translucent panel the system draws, with the aurora showing through it.
    It is a look, not a layout: the width and the geometry are untouched. */
-html[data-edition="spectrum"] .sidebar {
+html[data-edition="mac"] .sidebar {
   background: var(--spec-glass);
   -webkit-backdrop-filter: var(--spec-glass-blur);
   backdrop-filter: var(--spec-glass-blur);
   border-right-color: color-mix(in srgb, var(--text) 8%, transparent);
 }
 @supports not (backdrop-filter: blur(1px)) {
-  html[data-edition="spectrum"] .sidebar { background: var(--bg-elev); }
+  html[data-edition="mac"] .sidebar { background: var(--bg-elev); }
 }
 
 /* The navigation rows become the pills the system draws around a chosen
    place: a wash of the accent under the pointer, and a chosen row keeps a
    gradient wash of its own with a hairline of light down its left edge. The
    indicator is an inset shadow, so no row changes size or position. */
-html[data-edition="spectrum"] .side-item {
+html[data-edition="mac"] .side-item {
   transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
               box-shadow var(--dur-2) var(--ease);
 }
-html[data-edition="spectrum"] .side-item:hover {
+html[data-edition="mac"] .side-item:hover {
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-html[data-edition="spectrum"] .side-item.active {
+html[data-edition="mac"] .side-item.active {
   background:
     linear-gradient(90deg, var(--accent-weak), transparent 78%);
   box-shadow: inset 2.5px 0 0 0 color-mix(in srgb, var(--accent) 75%, transparent);
@@ -260,14 +260,14 @@ html[data-edition="spectrum"] .side-item.active {
 /* The group titles sit quieter than the rows below them: the edition's type
    does the shouting with weight and colour, never with letter-spacing
    (the labels are translated, and Tamil is never spaced). */
-html[data-edition="spectrum"] .side-title {
+html[data-edition="mac"] .side-title {
   font-weight: 650;
   color: var(--text-3);
 }
 /* A face in the People list wears a thin ring of the accent while the row
    under it is chosen, the same language as the navigation. */
-html[data-edition="spectrum"] .person.active .avatar,
-html[data-edition="spectrum"] .side-item.active .avatar {
+html[data-edition="mac"] .person.active .avatar,
+html[data-edition="mac"] .side-item.active .avatar {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
 }
 
@@ -276,20 +276,20 @@ html[data-edition="spectrum"] .side-item.active .avatar {
    Under the pointer its hairline warms toward the accent; focused, it takes
    the two-hue ring and a breath of light inside the well, so the field reads
    as lit rather than as outlined. */
-html[data-edition="spectrum"] .searchbar input {
+html[data-edition="mac"] .searchbar input {
   transition: border-color var(--dur-2) var(--ease), background var(--dur-2) var(--ease),
               box-shadow var(--dur-2) var(--ease);
 }
-html[data-edition="spectrum"] .searchbar input:hover {
+html[data-edition="mac"] .searchbar input:hover {
   border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
 }
-html[data-edition="spectrum"] .searchbar input:focus {
+html[data-edition="mac"] .searchbar input:focus {
   border-color: color-mix(in srgb, var(--spec-blue) 55%, transparent);
   box-shadow: var(--ring), inset 0 1px 3px color-mix(in srgb, var(--text) 5%, transparent);
 }
 /* The AI badge in the field is the one small place the full band belongs:
    the mode the edition exists for, wearing the edition's own colours. */
-html[data-edition="spectrum"] .search-badge {
+html[data-edition="mac"] .search-badge {
   background: var(--spectrum);
   background-size: 300% 100%;
   -webkit-background-clip: text;
@@ -299,7 +299,7 @@ html[data-edition="spectrum"] .search-badge {
 }
 /* The suggestions list is a floating menu: the scale's 16 px corners, the
    page's glass, and rows that answer the pointer with the accent's wash. */
-html[data-edition="spectrum"] .suggestions {
+html[data-edition="mac"] .suggestions {
   background: var(--spec-glass);
   -webkit-backdrop-filter: var(--spec-glass-blur);
   backdrop-filter: var(--spec-glass-blur);
@@ -307,10 +307,10 @@ html[data-edition="spectrum"] .suggestions {
   box-shadow: var(--shadow-lg), 0 0 0 .5px color-mix(in srgb, var(--spec-purple) 18%, transparent);
 }
 @supports not (backdrop-filter: blur(1px)) {
-  html[data-edition="spectrum"] .suggestions { background: var(--surface); }
+  html[data-edition="mac"] .suggestions { background: var(--surface); }
 }
-html[data-edition="spectrum"] .suggestions li[aria-selected="true"],
-html[data-edition="spectrum"] .suggestions li:hover {
+html[data-edition="mac"] .suggestions li[aria-selected="true"],
+html[data-edition="mac"] .suggestions li:hover {
   background: linear-gradient(90deg, var(--accent-weak), transparent 85%);
 }
 
@@ -322,7 +322,7 @@ html[data-edition="spectrum"] .suggestions li:hover {
    test_buttons_sit_flat): the family found raised, glowing buttons heavy, so
    the colour is in the face and not in a glow around it. Hover brightens it;
    press puts it a hair down. */
-html[data-edition="spectrum"] .btn.primary:not(.danger) {
+html[data-edition="mac"] .btn.primary:not(.danger) {
   background: var(--spec-face);
   background-size: 100% 100%;
   color: var(--accent-fg);
@@ -331,28 +331,28 @@ html[data-edition="spectrum"] .btn.primary:not(.danger) {
   transition: background var(--dur-2) var(--ease), transform var(--dur-1) var(--spec-press),
               box-shadow var(--dur-2) var(--ease), filter var(--dur-2) var(--ease);
 }
-html[data-edition="spectrum"] .btn.primary:not(.danger):hover:not(:disabled) {
+html[data-edition="mac"] .btn.primary:not(.danger):hover:not(:disabled) {
   filter: brightness(1.07) saturate(1.08);
 }
-html[data-edition="spectrum"] .btn.primary:not(.danger):active:not(:disabled) {
+html[data-edition="mac"] .btn.primary:not(.danger):active:not(:disabled) {
   transform: translateY(1px) scale(.99);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, .2);
 }
 /* The danger button keeps its red identity but joins the same family: the
    press behaves the same way every button on the page behaves. */
-html[data-edition="spectrum"] .btn.danger {
+html[data-edition="mac"] .btn.danger {
   transition: background var(--dur-2) var(--ease), border-color var(--dur-2) var(--ease),
               box-shadow var(--dur-2) var(--ease), transform var(--dur-1) var(--spec-press);
 }
-html[data-edition="spectrum"] .btn.danger:active:not(:disabled) { transform: translateY(1px) scale(.99); }
+html[data-edition="mac"] .btn.danger:active:not(:disabled) { transform: translateY(1px) scale(.99); }
 /* The round icon buttons: a wash under the pointer, the accent's own tint
    when the button is on, and the same press as everything else. */
-html[data-edition="spectrum"] .icon-btn {
+html[data-edition="mac"] .icon-btn {
   transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
               transform var(--dur-1) var(--spec-press);
 }
-html[data-edition="spectrum"] .icon-btn:active:not(:disabled) { transform: scale(.92); }
-html[data-edition="spectrum"] .icon-btn.on {
+html[data-edition="mac"] .icon-btn:active:not(:disabled) { transform: scale(.92); }
+html[data-edition="mac"] .icon-btn.on {
   color: var(--accent);
   background: var(--accent-weak);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
@@ -362,7 +362,7 @@ html[data-edition="spectrum"] .icon-btn.on {
    A chosen chip takes the accent's wash; the console's tab rows are the
    segmented control macOS draws around a selection: a sunken track, the
    chosen chip raised out of it. */
-html[data-edition="spectrum"] .chip.active {
+html[data-edition="mac"] .chip.active {
   background: linear-gradient(115deg, var(--accent-weak), color-mix(in srgb, var(--accent-2) 10%, transparent));
   border-color: color-mix(in srgb, var(--accent) 40%, transparent);
   color: var(--text);
@@ -372,29 +372,29 @@ html[data-edition="spectrum"] .chip.active {
    a pill-shaped sunken track around a column 900 px tall drew an arch; there
    the rows take the same wash and hairline as the family app's navigation. */
 @media (max-width: 1099px) {
-  html[data-edition="spectrum"] .admin-groups,
-  html[data-edition="spectrum"] .admin-tabs {
+  html[data-edition="mac"] .admin-groups,
+  html[data-edition="mac"] .admin-tabs {
     background: var(--bg-sunken);
     border: 1px solid var(--border-soft);
     border-radius: var(--r-pill);
     padding: 3px;
     gap: 2px;
   }
-  html[data-edition="spectrum"] .admin-groups button,
-  html[data-edition="spectrum"] .admin-tabs button {
+  html[data-edition="mac"] .admin-groups button,
+  html[data-edition="mac"] .admin-tabs button {
     background: transparent;
     border: 0;
     border-radius: var(--r-pill);
     transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
                 box-shadow var(--dur-2) var(--ease);
   }
-  html[data-edition="spectrum"] .admin-groups button:hover,
-  html[data-edition="spectrum"] .admin-tabs button:hover {
+  html[data-edition="mac"] .admin-groups button:hover,
+  html[data-edition="mac"] .admin-tabs button:hover {
     background: color-mix(in srgb, var(--text) 7%, transparent);
     color: var(--text);
   }
-  html[data-edition="spectrum"] .admin-groups button.active,
-  html[data-edition="spectrum"] .admin-tabs button.active {
+  html[data-edition="mac"] .admin-groups button.active,
+  html[data-edition="mac"] .admin-tabs button.active {
     background: var(--surface);
     color: var(--accent);
     box-shadow: 0 0 0 .5px color-mix(in srgb, var(--accent) 22%, transparent),
@@ -402,14 +402,14 @@ html[data-edition="spectrum"] .chip.active {
   }
 }
 @media (min-width: 1100px) {
-  html[data-edition="spectrum"] .admin-tabs button {
+  html[data-edition="mac"] .admin-tabs button {
     transition: background var(--dur-2) var(--ease), color var(--dur-2) var(--ease),
                 box-shadow var(--dur-2) var(--ease);
   }
-  html[data-edition="spectrum"] .admin-tabs button:hover {
+  html[data-edition="mac"] .admin-tabs button:hover {
     background: color-mix(in srgb, var(--text) 6%, transparent);
   }
-  html[data-edition="spectrum"] .admin-tabs button.active {
+  html[data-edition="mac"] .admin-tabs button.active {
     background: linear-gradient(90deg, var(--accent-weak), transparent 78%);
     box-shadow: inset 2.5px 0 0 0 color-mix(in srgb, var(--accent) 75%, transparent);
   }
@@ -421,16 +421,16 @@ html[data-edition="spectrum"] .chip.active {
    the family app agree on what "ready for your words" looks like. The native
    controls — checkboxes, radios, sliders — take the accent through
    accent-color, which the tokens above already move to the edition's blue. */
-html[data-edition="spectrum"] .input:hover,
-html[data-edition="spectrum"] .modal-card select:hover,
-html[data-edition="spectrum"] .modal-card textarea:hover {
+html[data-edition="mac"] .input:hover,
+html[data-edition="mac"] .modal-card select:hover,
+html[data-edition="mac"] .modal-card textarea:hover {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
 }
-html[data-edition="spectrum"] .input:focus,
-html[data-edition="spectrum"] .input:focus-visible,
-html[data-edition="spectrum"] .modal-card input:focus-visible,
-html[data-edition="spectrum"] .modal-card select:focus-visible,
-html[data-edition="spectrum"] .modal-card textarea:focus-visible {
+html[data-edition="mac"] .input:focus,
+html[data-edition="mac"] .input:focus-visible,
+html[data-edition="mac"] .modal-card input:focus-visible,
+html[data-edition="mac"] .modal-card select:focus-visible,
+html[data-edition="mac"] .modal-card textarea:focus-visible {
   outline: none;
   border-color: color-mix(in srgb, var(--spec-blue) 55%, transparent);
   box-shadow: var(--ring);
@@ -442,14 +442,14 @@ html[data-edition="spectrum"] .modal-card textarea:focus-visible {
    selection reads at a glance across a wall of photographs. The ring is a
    shadow, so the grid's geometry — the gaps, the columns, the virtual scroll —
    is not touched. */
-html[data-edition="spectrum"] .cell:hover {
+html[data-edition="mac"] .cell:hover {
   box-shadow: var(--tile-lift),
               0 0 0 1.5px color-mix(in srgb, var(--spec-blue) 45%, transparent),
               0 0 18px -4px color-mix(in srgb, var(--spec-purple) 35%, transparent);
 }
-html[data-edition="spectrum"] .cell.picked,
-html[data-edition="spectrum"] .cell.selected,
-html[data-edition="spectrum"] .cell[data-selected] {
+html[data-edition="mac"] .cell.picked,
+html[data-edition="mac"] .cell.selected,
+html[data-edition="mac"] .cell[data-selected] {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--spec-blue) 65%, transparent),
               0 0 0 5px color-mix(in srgb, var(--spec-purple) 22%, transparent),
               0 0 26px -4px color-mix(in srgb, var(--spec-purple) 45%, transparent);
@@ -457,7 +457,7 @@ html[data-edition="spectrum"] .cell[data-selected] {
 /* The badge a stack of photographs wears counts in tabular figures and takes
    the glass the system draws over a photograph: blurred, tinted, legible on
    any picture. */
-html[data-edition="spectrum"] .cell .badge {
+html[data-edition="mac"] .cell .badge {
   background: color-mix(in srgb, #05070a 55%, transparent);
   -webkit-backdrop-filter: blur(10px) saturate(1.3);
   backdrop-filter: blur(10px) saturate(1.3);
@@ -469,15 +469,15 @@ html[data-edition="spectrum"] .cell .badge {
    place in the page never moves, so nothing behind it reflows. The scrim takes
    the edition's deepest cool rather than a neutral black, so the page behind
    it feels like it dimmed toward night rather than toward grey. */
-html[data-edition="spectrum"] .modal,
-html[data-edition="spectrum"] .sheet {
+html[data-edition="mac"] .modal,
+html[data-edition="mac"] .sheet {
   background: color-mix(in srgb, #05070a 58%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.25);
   backdrop-filter: blur(14px) saturate(1.25);
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-edition="spectrum"] .modal-card,
-  html[data-edition="spectrum"] .sheet-card {
+  html[data-edition="mac"] .modal-card,
+  html[data-edition="mac"] .sheet-card {
     animation: spec-pop var(--dur-3) var(--spec-spring);
   }
 }
@@ -493,30 +493,30 @@ html[data-edition="spectrum"] .sheet {
    is a transform, so the row's size in the page never changes and nothing
    reflows under the hand. */
 @media (hover: hover) {
-  html[data-edition="spectrum"] .home-card:hover,
-  html[data-edition="spectrum"] .moment-card:hover,
-  html[data-edition="spectrum"] .book-card:hover,
-  html[data-edition="spectrum"] .year-card:hover,
-  html[data-edition="spectrum"] .tn-card:hover,
-  html[data-edition="spectrum"] .ls-pick-card:hover,
-  html[data-edition="spectrum"] .album-card:hover {
+  html[data-edition="mac"] .home-card:hover,
+  html[data-edition="mac"] .moment-card:hover,
+  html[data-edition="mac"] .book-card:hover,
+  html[data-edition="mac"] .year-card:hover,
+  html[data-edition="mac"] .tn-card:hover,
+  html[data-edition="mac"] .ls-pick-card:hover,
+  html[data-edition="mac"] .album-card:hover {
     transform: translateY(-2px);
     box-shadow: var(--shadow-md), 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
   }
-  html[data-edition="spectrum"] .home-card,
-  html[data-edition="spectrum"] .moment-card,
-  html[data-edition="spectrum"] .book-card,
-  html[data-edition="spectrum"] .year-card,
-  html[data-edition="spectrum"] .tn-card,
-  html[data-edition="spectrum"] .ls-pick-card,
-  html[data-edition="spectrum"] .album-card {
+  html[data-edition="mac"] .home-card,
+  html[data-edition="mac"] .moment-card,
+  html[data-edition="mac"] .book-card,
+  html[data-edition="mac"] .year-card,
+  html[data-edition="mac"] .tn-card,
+  html[data-edition="mac"] .ls-pick-card,
+  html[data-edition="mac"] .album-card {
     transition: transform var(--dur-2) var(--spec-press), box-shadow var(--dur-2) var(--ease),
                 background var(--dur-2) var(--ease), color var(--dur-2) var(--ease);
   }
 }
 /* A chosen album in the sidebar keeps the accent's wash, the same language
    as the navigation rows above it. */
-html[data-edition="spectrum"] .album-card.active {
+html[data-edition="mac"] .album-card.active {
   background: linear-gradient(90deg, var(--accent-weak), transparent 85%);
 }
 
@@ -524,17 +524,17 @@ html[data-edition="spectrum"] .album-card.active {
    The big quiet titles the journey screens open with — the year in review, the
    life story, then and now — take the edition's weight: heavier, tighter, and
    balanced so the last line never stands alone. */
-html[data-edition="spectrum"] .year-head h1,
-html[data-edition="spectrum"] .ls-title,
-html[data-edition="spectrum"] .tn-head h1,
-html[data-edition="spectrum"] .home-heading h1 {
+html[data-edition="mac"] .year-head h1,
+html[data-edition="mac"] .ls-title,
+html[data-edition="mac"] .tn-head h1,
+html[data-edition="mac"] .home-heading h1 {
   font-weight: 750;
   letter-spacing: -.015em;
   text-wrap: balance;
 }
 /* The kickers above them — the small translated labels — sit a step quieter. */
-html[data-edition="spectrum"] .year-kicker,
-html[data-edition="spectrum"] .ls-kicker {
+html[data-edition="mac"] .year-kicker,
+html[data-edition="mac"] .ls-kicker {
   color: var(--text-3);
   font-weight: 600;
 }
@@ -543,15 +543,15 @@ html[data-edition="spectrum"] .ls-kicker {
    The first thing the household sees on a cold start is the spectrum filling
    in. The same band the wordmark wears; the mark above it breathes once in
    the edition's glow, so the wait feels like a light coming up. */
-html[data-edition="spectrum"] .boot-bar > i,
-html[data-edition="spectrum"] #boot-fill {
+html[data-edition="mac"] .boot-bar > i,
+html[data-edition="mac"] #boot-fill {
   background: var(--spectrum);
   background-size: 300% 100%;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-edition="spectrum"] .boot-bar > i,
-  html[data-edition="spectrum"] #boot-fill { animation: spectrum-drift 3s linear infinite; }
-  html[data-edition="spectrum"] .boot-mark { animation: spec-breathe 2.6s var(--ease) infinite; }
+  html[data-edition="mac"] .boot-bar > i,
+  html[data-edition="mac"] #boot-fill { animation: spectrum-drift 3s linear infinite; }
+  html[data-edition="mac"] .boot-mark { animation: spec-breathe 2.6s var(--ease) infinite; }
 }
 @keyframes spec-breathe {
   0%, 100% { filter: drop-shadow(0 0 0 transparent); }
@@ -562,7 +562,7 @@ html[data-edition="spectrum"] #boot-fill {
    When a folder or a card is dropped on the window, the zone takes the
    spectrum's own dashed light: the edition acknowledging the oldest gesture
    there is — bringing the photographs home. */
-html[data-edition="spectrum"] .dropzone.dragover {
+html[data-edition="mac"] .dropzone.dragover {
   border-color: color-mix(in srgb, var(--spec-blue) 60%, transparent);
   box-shadow: var(--ring), 0 0 40px -12px color-mix(in srgb, var(--spec-purple) 40%, transparent);
 }
@@ -572,12 +572,12 @@ html[data-edition="spectrum"] .dropzone.dragover {
    the same width, columns that line up without being asked to. A row under the
    pointer takes a breath of the page's own ink — enough to say which row is
    being read, never enough to shout. */
-html[data-edition="spectrum"] .tab-count,
-html[data-edition="spectrum"] .panel table td,
-html[data-edition="spectrum"] .panel table th {
+html[data-edition="mac"] .tab-count,
+html[data-edition="mac"] .panel table td,
+html[data-edition="mac"] .panel table th {
   font-variant-numeric: tabular-nums;
 }
-html[data-edition="spectrum"] .panel tbody tr:hover {
+html[data-edition="mac"] .panel tbody tr:hover {
   background: color-mix(in srgb, var(--text) 4%, transparent);
 }
 
@@ -586,7 +586,7 @@ html[data-edition="spectrum"] .panel tbody tr:hover {
    lets the eye follow where it went. Opacity only — a transform here would
    move the scroll position of whatever was just read. */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-edition="spectrum"] .panel.active { animation: panel-breathe .22s var(--ease-out); }
+  html[data-edition="mac"] .panel.active { animation: panel-breathe .22s var(--ease-out); }
 }
 @keyframes panel-breathe { from { opacity: 0; } }
 
@@ -595,18 +595,18 @@ html[data-edition="spectrum"] .panel tbody tr:hover {
    which is where a custom look lives or dies. The scrollbar's thumb is the
    purple mixed into the page's own third-colour text — visible, never loud —
    and it warms toward the accent under the thumb. */
-html[data-edition="spectrum"] ::selection {
+html[data-edition="mac"] ::selection {
   background: color-mix(in srgb, var(--spec-purple) 30%, transparent);
 }
-html[data-edition="spectrum"] ::-webkit-scrollbar-thumb {
+html[data-edition="mac"] ::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--spec-purple) 35%, var(--text-3));
 }
-html[data-edition="spectrum"] ::-webkit-scrollbar-thumb:hover {
+html[data-edition="mac"] ::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--spec-blue) 40%, var(--text-3));
 }
 
 /* The signature in the About window: this copy is made for one machine. */
-html[data-edition="spectrum"] .spectrum-sign {
+html[data-edition="mac"] .edition-sign {
   background: var(--spectrum);
   background-size: 300% 100%;
   -webkit-background-clip: text;
@@ -615,7 +615,7 @@ html[data-edition="spectrum"] .spectrum-sign {
   font-weight: 600;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-edition="spectrum"] .spectrum-sign { animation: spectrum-drift 12s linear infinite; }
+  html[data-edition="mac"] .edition-sign { animation: spectrum-drift 12s linear infinite; }
 }
 
 /* ---- when the machine is asked for less motion ------------------------------------------
@@ -624,32 +624,32 @@ html[data-edition="spectrum"] .spectrum-sign {
    this page flies, pops or drifts, and the gradients that drift under no-preference
    stand still as fine, quiet bands. */
 @media (prefers-reduced-motion: reduce) {
-  html[data-edition="spectrum"] .brand > span,
-  html[data-edition="spectrum"] .topbar::after,
-  html[data-edition="spectrum"] .admin-bar::after,
-  html[data-edition="spectrum"] .boot-bar > i,
-  html[data-edition="spectrum"] #boot-fill,
-  html[data-edition="spectrum"] .boot-mark,
-  html[data-edition="spectrum"] .modal-card,
-  html[data-edition="spectrum"] .sheet-card,
-  html[data-edition="spectrum"] .panel.active,
-  html[data-edition="spectrum"] .spectrum-sign {
+  html[data-edition="mac"] .brand > span,
+  html[data-edition="mac"] .topbar::after,
+  html[data-edition="mac"] .admin-bar::after,
+  html[data-edition="mac"] .boot-bar > i,
+  html[data-edition="mac"] #boot-fill,
+  html[data-edition="mac"] .boot-mark,
+  html[data-edition="mac"] .modal-card,
+  html[data-edition="mac"] .sheet-card,
+  html[data-edition="mac"] .panel.active,
+  html[data-edition="mac"] .edition-sign {
     animation: none;
   }
-  html[data-edition="spectrum"] .home-card:hover,
-  html[data-edition="spectrum"] .moment-card:hover,
-  html[data-edition="spectrum"] .book-card:hover,
-  html[data-edition="spectrum"] .year-card:hover,
-  html[data-edition="spectrum"] .tn-card:hover,
-  html[data-edition="spectrum"] .ls-pick-card:hover,
-  html[data-edition="spectrum"] .album-card:hover {
+  html[data-edition="mac"] .home-card:hover,
+  html[data-edition="mac"] .moment-card:hover,
+  html[data-edition="mac"] .book-card:hover,
+  html[data-edition="mac"] .year-card:hover,
+  html[data-edition="mac"] .tn-card:hover,
+  html[data-edition="mac"] .ls-pick-card:hover,
+  html[data-edition="mac"] .album-card:hover {
     transform: none;
   }
   /* The presses, at the same weight as the rules that move them (with their
      :not(:disabled)), or the press still moved under reduce. */
-  html[data-edition="spectrum"] .btn.primary:not(.danger):active:not(:disabled),
-  html[data-edition="spectrum"] .btn.danger:active:not(:disabled),
-  html[data-edition="spectrum"] .icon-btn:active:not(:disabled) {
+  html[data-edition="mac"] .btn.primary:not(.danger):active:not(:disabled),
+  html[data-edition="mac"] .btn.danger:active:not(:disabled),
+  html[data-edition="mac"] .icon-btn:active:not(:disabled) {
     transform: none;
   }
 }
@@ -659,23 +659,23 @@ html[data-edition="spectrum"] .spectrum-sign {
    edition softens is drawn a step firmer, so the look survives the setting
    without losing its colour. */
 @media (prefers-contrast: more) {
-  html[data-edition="spectrum"] .btn,
-  html[data-edition="spectrum"] .input,
-  html[data-edition="spectrum"] .chip,
-  html[data-edition="spectrum"] .suggestions {
+  html[data-edition="mac"] .btn,
+  html[data-edition="mac"] .input,
+  html[data-edition="mac"] .chip,
+  html[data-edition="mac"] .suggestions {
     border-color: color-mix(in srgb, var(--text) 35%, transparent);
   }
 }
 
 /* The cut-out sheet: the lifted people on a checkerboard, so transparency
    reads as transparency. */
-html[data-edition="spectrum"] .cutout-sheet .cutout-stage {
+html[data-edition="mac"] .cutout-sheet .cutout-stage {
   display: grid; place-items: center; min-height: 220px; border-radius: 12px;
   background: repeating-conic-gradient(rgba(127,127,127,.18) 0 25%, transparent 0 50%) 0 0 / 20px 20px;
 }
-html[data-edition="spectrum"] .cutout-sheet .cutout-stage img { max-width: 100%; max-height: 60vh; display: block; }
+html[data-edition="mac"] .cutout-sheet .cutout-stage img { max-width: 100%; max-height: 60vh; display: block; }
 
-html[data-edition="spectrum"] .shortcuts-made { display: grid; gap: 12px; justify-items: start; margin-top: 12px; }
-html[data-edition="spectrum"] .shortcuts-made[hidden] { display: none; }
-html[data-edition="spectrum"] .shortcuts-qr { width: 180px; height: 180px; image-rendering: pixelated; border-radius: 12px; background: #fff; padding: 10px; }
-html[data-edition="spectrum"] .shortcuts-list { margin: 0; padding-left: 1.2em; }
+html[data-edition="mac"] .shortcuts-made { display: grid; gap: 12px; justify-items: start; margin-top: 12px; }
+html[data-edition="mac"] .shortcuts-made[hidden] { display: none; }
+html[data-edition="mac"] .shortcuts-qr { width: 180px; height: 180px; image-rendering: pixelated; border-radius: 12px; background: #fff; padding: 10px; }
+html[data-edition="mac"] .shortcuts-list { margin: 0; padding-left: 1.2em; }

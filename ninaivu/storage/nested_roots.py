@@ -111,7 +111,7 @@ def bring_back_first(cfg, conn: sqlite3.Connection, root: str) -> int:  # noqa: 
     it under and its place there, and a fold moves the row to the other
     folder's name and place: folded while let go, it could never be sent for
     again, and the next scan found it missing and pruned its row."""
-    # The Spectrum edition has no Secondary to send for them from: an index
+    # The Mac edition has no Secondary to send for them from: an index
     # that still has some (from a pair this library once had) keeps them
     # let go, and the fold is refused for as many as there are.
     return let_go_in(conn, root)

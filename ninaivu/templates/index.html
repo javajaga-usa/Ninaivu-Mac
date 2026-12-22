@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="system" data-edition="spectrum" data-host="{{ host_os }}">
+<html lang="en" data-theme="system" data-edition="mac" data-host="{{ host_os }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -80,10 +80,10 @@
 <link rel="stylesheet" href="{{ asset('/static/css/moments.css') }}">
 <link rel="stylesheet" href="{{ asset('/static/css/premium.css') }}">
 <link rel="stylesheet" href="{{ asset('/static/css/family-home.css') }}">
-<!-- The Spectrum Edition: this copy of the library, made for one machine
-     (jaga's Mac Studio). Loaded last; see static/css/spectrum.css. -->
-<link rel="stylesheet" href="{{ asset('/static/css/spectrum.css') }}">
-<link rel="icon" type="image/svg+xml" href="{{ asset('/static/icons/mark-spectrum.svg') }}">
+<!-- Ninaivu-Mac: this copy of the library, made for one machine
+     (jaga's Mac Studio). Loaded last; see static/css/mac-edition.css. -->
+<link rel="stylesheet" href="{{ asset('/static/css/mac-edition.css') }}">
+<link rel="icon" type="image/svg+xml" href="{{ asset('/static/icons/mark-mac.svg') }}">
 {{ modules('/static/js/app.js') }}
 </head>
 <body{% if map_tiles %} data-map-tiles="1"{% endif %}>
@@ -101,7 +101,7 @@
      that it is on screen before app.js has even parsed. -->
 <div class="boot" id="boot" role="status" aria-live="polite">
   <div class="boot-inner">
-    <img class="boot-mark" src="{{ asset('/static/icons/mark-spectrum.svg') }}" alt="" width="80" height="80">
+    <img class="boot-mark" src="{{ asset('/static/icons/mark-mac.svg') }}" alt="" width="80" height="80">
     <div class="boot-bar"><i id="boot-fill"></i></div>
     <div class="boot-text"><span id="boot-step" data-i18n="Opening your library">Opening your library</span><b id="boot-percent">0%</b></div>
   </div>
@@ -113,7 +113,7 @@
   </button>
 
   <div class="brand">
-    <img class="brand-mark" src="{{ asset('/static/icons/mark-spectrum.svg') }}" alt="" width="44" height="44">
+    <img class="brand-mark" src="{{ asset('/static/icons/mark-mac.svg') }}" alt="" width="44" height="44">
     <span role="heading" aria-level="1" data-i18n="Ninaivu">Ninaivu</span>
   </div>
 
@@ -1371,7 +1371,7 @@
     <p class="about-blurb" data-i18n="Ninaivu keeps your family’s photographs and videos at home, on a computer you own, not in somebody else’s cloud. It finds faces, places and moments, and lets everyone search the library by simply describing what they remember. Each person sees what is meant for them, and the backup leaves the house only encrypted, where you choose.">Ninaivu keeps your family’s photographs and videos at home, on a computer you own, not in somebody else’s cloud. It finds faces, places and moments, and lets everyone search the library by simply describing what they remember. Each person sees what is meant for them, and the backup leaves the house only encrypted, where you choose.</p>
     <p><span data-i18n="Version">Version</span> {{ about.version }}</p>
     <p>{{ about.copyright }}</p>
-    <p class="hint spectrum-sign">Spectrum Edition · made for jaga, on his Mac Studio</p>
+    <p class="hint edition-sign">Ninaivu-Mac · made for jaga, on his Mac Studio</p>
     <p class="hint" data-i18n="Free software under the MIT licence.">Free software under the MIT licence.</p>
     <div class="modal-foot"><div class="spacer"></div><button class="btn primary" id="about-close" data-i18n="Got it">Got it</button></div>
   </div>

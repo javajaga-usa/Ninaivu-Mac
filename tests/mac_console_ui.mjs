@@ -1,14 +1,14 @@
 /**
- * The Spectrum edition's console, at the widths it is used at.
+ * The Mac edition's console, at the widths it is used at.
  *
- * spectrum.css is loaded last, so its rules win. One meant for the narrow
+ * mac-edition.css is loaded last, so its rules win. One meant for the narrow
  * window's bar made the sidebar sticky at every width: from 1100 px up the
  * sidebar went back into the page's flow and pushed every panel below the
  * length of the navigation, so the console opened on an empty screen, in
  * light and dark alike. This opens the console wide and narrow, in both
  * looks, and checks the page is where a person would look for it.
  *
- *   node tests/spectrum_console_ui.mjs   (wants the console up)
+ *   node tests/mac_console_ui.mjs   (wants the console up)
  */
 import { launch, ok, done, signInAtConsole } from './harness.mjs';
 

@@ -51,18 +51,18 @@ from . import extensions
 __version__ = "1.0.0"
 
 
-#: Spectrum counts its own versions from 1.0.0. It began from the original
+#: Ninaivu-Mac counts its own versions from 1.0.0. It began from the original
 #: Ninaivu at 6.0.0, so a state folder, an export or a backup stamped 6.x
-#: (or later, by the original) was made before Spectrum 1.0.0, not after it.
+#: (or later, by the original) was made before Ninaivu-Mac 1.0.0, not after it.
 ORIGINAL_FROM_MAJOR = 6
 
 
 def version_key(version: str | None) -> tuple[int, ...]:
     """A version as something to sort by: '1.11.0' as (1, 1, 11, 0).
 
-    The first number says whose numbering it is: 1 for Spectrum's own, 0 for
+    The first number says whose numbering it is: 1 for Ninaivu-Mac's own, 0 for
     the original Ninaivu's (a major of :data:`ORIGINAL_FROM_MAJOR` or more),
-    which comes before every Spectrum version. Anything unreadable sorts first.
+    which comes before every Ninaivu-Mac version. Anything unreadable sorts first.
     """
     import re                                              # noqa: PLC0415
     parts = tuple(int(part) for part in re.findall(r"\d+", str(version or ""))[:4])

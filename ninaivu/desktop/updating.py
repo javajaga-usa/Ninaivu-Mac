@@ -42,7 +42,7 @@ from . import theme
 #: which is the one a program asks to learn whether a newer version is out;
 #: Ninaivu never does, and tests/test_no_update_lookup.py keeps that address
 #: out of the program altogether.
-DOWNLOADS = "https://github.com/javajaga-usa/Ninaivu-Spectrum/releases"
+DOWNLOADS = "https://github.com/javajaga-usa/Ninaivu-Mac/releases"
 
 #: A step's state, and the mark it is drawn with.
 WAITING, DOING, DONE, FAILED, LATER = "waiting", "doing", "done", "failed", "later"

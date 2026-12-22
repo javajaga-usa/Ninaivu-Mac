@@ -43,7 +43,7 @@ VERSION = re.search(r'__version__ = "([^"]+)"', (ROOT / "ninaivu" / "__init__.py
 TAB_RUN = 253   # mm: the height of the right margin, A4's 297 less the top and bottom margins in guide_pdf.css
 
 SITE_URL = "https://javajaga-usa.github.io/Ninaivu/"
-REPO_URL = "https://github.com/javajaga-usa/Ninaivu-Spectrum"
+REPO_URL = "https://github.com/javajaga-usa/Ninaivu-Mac"
 
 PAGES = [
     ("index.md", "#e8590c"), ("install.md", "#0b7285"), ("first-day.md", "#2b8a3e"),

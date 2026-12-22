@@ -331,7 +331,7 @@ def restore_backup(archive_path: Path, progress: Progress | None = None, *,
 
     *progress* hears how far the unpacking and the checking have got.
     *arrive* is ``ninaivu restore`` bringing in a full export from another
-    computer; nothing more is settled for it since the Spectrum edition has no
+    computer; nothing more is settled for it since the Mac edition has no
     second computer to take over from."""
     if not archive_path.is_file():
         fail(f"Backup archive not found: {archive_path}")
