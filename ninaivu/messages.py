@@ -251,6 +251,7 @@ MESSAGES = (
     said('No model has that name.'),
     said('No photographs came from the iPhone.'),
     said('No picture'),
+    said('No pictures could be read from this video.'),
     said('No saved workflow has that id.'),
     said('No storage check is running'),
     said('No such person.'),

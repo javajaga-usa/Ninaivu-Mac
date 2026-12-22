@@ -199,3 +199,92 @@ def test_asking_for_a_photograph_is_a_404(app, people, scanned):
     client = app.test_client()
     login(client, *ADMIN)
     assert client.get(f"/api/proxy/{picture['id']}").status_code == 404
+
+
+# --- repackaged rather than encoded ---------------------------------------
+
+def _codec_and_size(path: Path) -> str:
+    return subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+         "stream=codec_name,height", "-of", "csv=p=0", str(path)],
+        capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _wait(store: ProxyStore, asset_id: int, source: Path, codecs: tuple[str, ...]):
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        if (path := store.ready_in(asset_id, source, codecs)) is not None:
+            return path
+        time.sleep(0.05)
+    return None
+
+
+def _picture(path: Path, *args: str, size: str = "1920x1080") -> Path:
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"testsrc=size={size}:rate=10:duration=1", *args, str(path)],
+                   check=True, capture_output=True)
+    return path
+
+
+@needs_ffmpeg
+def test_an_mkv_holding_h264_keeps_its_picture_and_its_size(tmp_path):
+    """It was encoded again at 720p, half a minute for a twenty-minute video,
+    when only the container was in the way."""
+    source = _picture(tmp_path / "film.mkv", "-c:v", "libx264", "-pix_fmt", "yuv420p")
+    store = ProxyStore(tmp_path / "state")
+    store.start(1, source, codec="hevc")
+    ready = _wait(store, 1, source, proxies.accepted("hevc"))
+    assert ready is not None and _codec_and_size(ready) == "h264,1080"
+
+
+@needs_ffmpeg
+def test_vp9_stays_vp9_only_for_a_browser_that_plays_it(tmp_path):
+    source = _picture(tmp_path / "film.mkv", "-c:v", "libvpx-vp9", "-b:v", "500k",
+                      "-pix_fmt", "yuv420p", size="640x480")
+    store = ProxyStore(tmp_path / "state")
+    store.start(1, source, plays=("vp9",))
+    ready = _wait(store, 1, source, ("vp9",))
+    assert ready is not None and _codec_and_size(ready).startswith("vp9")
+    assert store.ready_in(1, source, proxies.accepted("h264")) is None, \
+        "a browser without VP9 is not given that copy"
+    store.start(1, source)
+    ready = _wait(store, 1, source, ("h264",))
+    assert ready is not None and _codec_and_size(ready).startswith("h264")
+
+
+def test_an_interlaced_picture_is_encoded_and_unwoven():
+    camcorder = proxies.Source("h264", "yuv420p", "ac3", interlaced=True)
+    assert camcorder.repackages_as(("h264",)) is None
+    assert "bwdif" in " ".join(proxies._video_args(1, "veryfast", "23", found=camcorder))  # noqa: SLF001
+
+
+def test_a_picture_no_browser_shows_is_not_repackaged():
+    assert proxies.Source("h264", "yuv422p").repackages_as(("h264",)) is None
+    assert proxies.Source("h264", "yuv420p").repackages_as(("h264",)) == "h264"
+
+
+@needs_ffmpeg
+def test_one_that_cannot_be_repackaged_is_encoded_after_all(tmp_path, monkeypatch):
+    source = make_video(tmp_path / "odd.avi")
+    monkeypatch.setattr(proxies, "look_into",
+                        lambda _path: proxies.Source("h264", "yuv420p"))
+    monkeypatch.setattr(proxies, "_repackage_args", lambda _found: ["-c:v", "no-such-encoder"])
+    store = ProxyStore(tmp_path / "state")
+    store.start(1, source)
+    ready = wait_for(store, 1)
+    assert ready is not None and _codec_and_size(ready).startswith("h264")
+
+
+def test_the_copy_just_made_is_not_the_one_dropped(tmp_path):
+    store = ProxyStore(tmp_path / "state", cache_mb=1)
+    proxies.proxies_dir(tmp_path / "state").mkdir(parents=True)
+    store.path_for(1).write_bytes(b"x" * 400_000)
+    store.path_for(2).write_bytes(b"x" * 1_500_000)
+    store.evict(keep=store.path_for(2))
+    assert store.path_for(2).exists() and not store.path_for(1).exists()
+
+
+def test_an_old_phone_clip_is_not_given_a_camcorders_bitrate():
+    assert proxies._bitrate("5M", 200_000) == "800000"          # noqa: SLF001
+    assert proxies._bitrate("5M", 1_000_000) == "2000000"       # noqa: SLF001
+    assert proxies._bitrate("5M", 0) == "5M" == proxies._bitrate("5M", 9_000_000)  # noqa: SLF001

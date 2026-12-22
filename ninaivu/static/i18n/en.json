@@ -5688,5 +5688,7 @@
   "Opening a window on this Mac…": "Opening a window on this Mac…",
   "Take the photos in the Ninaivu window on this Mac.": "Take the photos in the Ninaivu window on this Mac.",
   "Use my iPhone": "Use my iPhone",
-  "No photographs came from the iPhone.": "No photographs came from the iPhone."
+  "No photographs came from the iPhone.": "No photographs came from the iPhone.",
+  "No pictures could be read from this video.": "No pictures could be read from this video.",
+  "This browser cannot play what is inside this file, so Ninaivu is making a copy it can. This happens once.": "This browser cannot play what is inside this file, so Ninaivu is making a copy it can. This happens once."
 }

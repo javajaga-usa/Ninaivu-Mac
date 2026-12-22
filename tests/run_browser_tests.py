@@ -572,6 +572,29 @@ def build_moments_fixture(root: Path) -> None:
     _clip(folder / "birthday.mp4", "2023-08-15T18:00:00Z", seconds=30)
 
 
+def build_playback_fixture(root: Path) -> None:
+    """Videos as an old library has them, for smooth_video_ui.mjs: one that
+    plays as it is, a VP9 MKV that only needs repackaging, an MPEG-4 AVI that
+    has to be encoded, and a MOV with MPEG-4 inside, which plays nowhere."""
+    folder = root / "2023/08/15"
+    folder.mkdir(parents=True, exist_ok=True)
+    _many_photos(root / "2022", 2)
+    _clip(folder / "plays.mp4", "2023-08-15T18:00:00Z", seconds=6)
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return
+    for name, codec, seconds, hour in (("repackage.mkv", "libvpx-vp9", 20, 17),
+                                       ("encode.avi", "mpeg4", 40, 16),
+                                       ("inside.mov", "mpeg4", 6, 15)):
+        subprocess.run(
+            [ffmpeg, "-v", "error", "-y",
+             "-f", "lavfi", "-i", f"testsrc=size=640x480:rate=24:duration={seconds}",
+             "-f", "lavfi", "-i", f"sine=duration={seconds}",
+             "-c:v", codec, "-b:v", "900k", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+             "-metadata", f"creation_time=2023-08-15T{hour}:00:00Z", str(folder / name)],
+            capture_output=True, check=False)
+
+
 def build_then_now_fixture(root: Path) -> None:
     """Drawn pairs years apart, for Then and now (then_and_now_ui.mjs): a
     temple tank in 1994 and 2021, a doorway in 1988 and 2019, Amma as a girl
@@ -731,6 +754,7 @@ FIXTURES = {
     "year": build_year_fixture,
     "decades": build_decades_fixture,
     "moments": build_moments_fixture,
+    "playback": build_playback_fixture,
     "thennow": build_then_now_fixture,
     "burst": build_burst_fixture,
     "olddates": build_old_dates_fixture,

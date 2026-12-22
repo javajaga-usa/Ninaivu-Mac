@@ -652,7 +652,8 @@ async function foldPlayConverted(stage, item) {
       return;
     }
     if (gone()) return;
-    if (response.ok) {
+    // Not `response.ok`: 202, "still being made", is ok too.
+    if (response.status === 200) {
       const media = document.createElement(item.kind === 'audio' ? 'audio' : 'video');
       media.src = url;
       media.controls = true;

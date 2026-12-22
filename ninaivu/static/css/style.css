@@ -2375,7 +2375,7 @@ body:has(.modal:not([hidden]), .sheet:not([hidden]), .viewer:not([hidden]),
 /* In the viewer: the clip sits in the photograph's own cell of the stage and
    fades in over it, so the photograph seems to move rather than a video
    opening on top of it. */
-.viewer-stage > img:not(.placeholder), .viewer-stage > .live-clip { grid-area: 1 / 1; }
+.viewer-stage > img:not(.placeholder), .viewer-stage > video { grid-area: 1 / 1; }
 .viewer-stage > .live-clip {
   pointer-events: none; opacity: 0; z-index: 1;
   transition: opacity .28s var(--ease);
@@ -2874,6 +2874,27 @@ body[data-role="guest"] #map-btn { display: none; }
 }
 
 /* Progress while a video is converted for the browser. */
+/* What the viewer says while a copy is made: on its dark stage whatever the
+   page's theme, and in the cell the video then takes. */
+.viewer-stage .unsupported {
+  grid-area: 1 / 1; max-width: 460px; padding: 0 20px;
+  text-align: center; color: rgba(255, 255, 255, .92);
+}
+.viewer-stage .unsupported[hidden] { display: none; }
+/* The moment under the finger while a video's seek bar is dragged. */
+.viewer-stage > .scrub-preview {
+  position: absolute; z-index: 15; transform: translateX(-50%);
+  padding: 4px; border-radius: 10px; pointer-events: none;
+  background: rgba(8, 10, 14, .82); color: #fff; text-align: center;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+  opacity: 0; transition: opacity .15s var(--ease);
+}
+.viewer-stage > .scrub-preview.on { opacity: 1; }
+.scrub-preview > div { border-radius: 7px; background-repeat: no-repeat; }
+.scrub-preview > span {
+  display: block; padding: 4px 0 2px;
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
 .proxy-bar {
   width: min(320px, 60vw); height: 4px; margin: 14px auto 0;
   background: var(--border); border-radius: 999px; overflow: hidden;

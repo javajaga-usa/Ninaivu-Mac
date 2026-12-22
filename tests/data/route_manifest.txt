@@ -606,6 +606,8 @@ admin | POST                 | /api/screening | family | writes | same origin | 
 home  | POST                 | /api/screening | family | writes | same origin | api.send_for_screening | screening
 admin | GET                  | /api/screening/<int:asset_id> | family | reads | - | api.screening_state | screening
 home  | GET                  | /api/screening/<int:asset_id> | family | reads | - | api.screening_state | screening
+admin | GET                  | /api/scrub/<int:asset_id> | guest | reads | - | api.scrub_sheet | -
+home  | GET                  | /api/scrub/<int:asset_id> | guest | reads | - | api.scrub_sheet | -
 admin | GET                  | /api/segments | guest | reads | - | api.segments | -
 home  | GET                  | /api/segments | guest | reads | - | api.segments | -
 admin | POST                 | /api/settings | admin | writes | same origin | api_admin.settings | -

@@ -34,7 +34,8 @@ async function converted(url, stillWanted) {
     } catch {
       return null;
     }
-    if (response.ok) return url;
+    // Not `response.ok`: 202, "still being made", is ok too.
+    if (response.status === 200) return url;
     if (response.status !== 202) return null;
     await new Promise((done) => { setTimeout(done, POLL_MS); });
   }

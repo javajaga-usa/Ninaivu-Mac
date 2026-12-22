@@ -330,10 +330,10 @@ class _IdleStore:
     def __init__(self):
         self.started = []
 
-    def ready(self, asset_id, source, codec="h264"):
+    def ready_in(self, asset_id, source, codecs):
         return None
 
-    def start(self, asset_id, source, duration=None, kind=None, codec="h264"):
+    def start(self, asset_id, source, duration=None, kind=None, codec="h264", plays=()):
         self.started.append(asset_id)
         return type("State", (), {"state": "working", "payload": lambda self: {"progress": 0}})()
 

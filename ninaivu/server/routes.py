@@ -108,6 +108,7 @@ OPEN: dict[str, tuple[str, str]] = {
     "api.still_preview": ("guest", GATE),
     "api.original": ("guest", GATE),
     "api.live_video": ("guest", GATE),
+    "api.scrub_sheet": ("guest", GATE),
     "api.story_audio": ("guest", GATE),
     "api.status": ("guest", "what the server is doing; more for an administrator"),
     "api.activity": ("guest", "what the server is doing; more for an administrator"),
