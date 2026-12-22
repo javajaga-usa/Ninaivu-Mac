@@ -569,7 +569,7 @@ def apply_pending(source: Path, *, starts: ExitStack | None = None,
 
 def index_folder_editable(cfg) -> bool:
     """Whether the index folder (``state_dir``) may be changed from Advanced
-    settings. Always, on the Spectrum edition: it has no read-only copy that
+    settings. Always, on the Mac edition: it has no read-only copy that
     follows another computer."""
     return True
 

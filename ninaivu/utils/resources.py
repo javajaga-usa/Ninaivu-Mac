@@ -1,6 +1,6 @@
 """The resource budget Ninaivu starts with: everything at its best.
 
-The Spectrum edition runs on one machine — a Mac Studio — and there are no
+The Mac edition runs on one machine — a Mac Studio — and there are no
 resource modes to choose. Every start asks this computer how many logical
 cores it has and takes every one of them for the background work: the scan's
 workers and the analysis threads get *count* each, the web server gets twice

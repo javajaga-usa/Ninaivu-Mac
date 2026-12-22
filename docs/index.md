@@ -65,6 +65,6 @@ for the household, [the console](site/guide-console.md) for whoever runs it. Eve
 screen, pictured: [a tour of the screens](screens.md).
 
 !!! note "Status"
-    Ninaivu-Spectrum 1.0.0 is the private edition of a server that has run one
+    Ninaivu-Mac 1.0.0 is the private edition of a server that has run one
     household's library for a year. It has about 8,000 tests. The
     [roadmap](ROADMAP.md) says what is open and what is not planned.

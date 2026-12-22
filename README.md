@@ -1,8 +1,8 @@
-# Ninaivu · Spectrum Edition
+# Ninaivu-Mac
 
-> **This is Ninaivu-Spectrum: a private, single-machine edition for one
-> Mac Studio.** It carries the Spectrum look (static/css/spectrum.css, the
-> spectral mark, the Spectrum theme on the gallery and console) and only the
+> **This is Ninaivu-Mac: a private, single-machine edition for one
+> Mac Studio.** It carries its own look (static/css/mac-edition.css, the
+> spectral mark, the theme on the gallery and console) and only the
 > macOS parts of the project: the Windows and Linux installers, the Docker
 > and systemd deployments and the Windows launcher scripts are gone, and the
 > tests that checked them went with them. Double-clicking
@@ -25,9 +25,9 @@ It has three parts, and each has a name:
 | **Cloud backup** (முகில், *cloud*) | Backup: an encrypted copy of the library on Google Drive, and your phone's photographs sent to the house |
 | **Sudar** (சுடர், *glow*) | The photo studio: adjustments, straightening, crops and suggestions, done in the browser without changing the original |
 
-> **Status: 1.0.0.** Ninaivu-Spectrum is the private edition of a server that has run one household's library for a year, built for one Apple-silicon Mac Studio. It has about 8,000 tests, and the launcher installs anything missing — Tk for Homebrew's Python, the tray's pystray — as part of its own setup; see [ROADMAP.md](docs/ROADMAP.md) for what comes next.
+> **Status: 1.0.0.** Ninaivu-Mac is the private edition of a server that has run one household's library for a year, built for one Apple-silicon Mac Studio. It has about 8,000 tests, and the launcher installs anything missing — Tk for Homebrew's Python, the tray's pystray — as part of its own setup; see [ROADMAP.md](docs/ROADMAP.md) for what comes next.
 
-[The repository](https://github.com/javajaga-usa/Ninaivu-Spectrum) · [Read the guide](https://javajaga-usa.github.io/Ninaivu/) · [What's changed](docs/CHANGELOG.md) · [Report a problem](https://github.com/javajaga-usa/Ninaivu-Spectrum/issues)
+[The repository](https://github.com/javajaga-usa/Ninaivu-Mac) · [Read the guide](https://javajaga-usa.github.io/Ninaivu/) · [What's changed](docs/CHANGELOG.md) · [Report a problem](https://github.com/javajaga-usa/Ninaivu-Mac/issues)
 
 ## A look
 
@@ -61,8 +61,8 @@ Ninaivu keeps running. Your library, settings and models stay in
 From a fresh clone:
 
 ```bash
-git clone https://github.com/javajaga-usa/Ninaivu-Spectrum.git
-cd Ninaivu-Spectrum
+git clone https://github.com/javajaga-usa/Ninaivu-Mac.git
+cd Ninaivu-Mac
 sh launcher/start.sh
 ```
 

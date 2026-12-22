@@ -7,7 +7,7 @@ by release, is the [changelog](CHANGELOG.md).
 
 ## Where it stands
 
-This is the Spectrum edition: one household, one machine — a Mac Studio.
+This is the Mac edition: one household, one machine — a Mac Studio.
 
 - One server with two faces: the family app and the administrator's console.
 - One machine: the portable download is for Apple silicon and carries its

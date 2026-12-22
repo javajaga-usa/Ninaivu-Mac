@@ -1,4 +1,4 @@
-"""Apple's own on-device AI on the Spectrum edition's Mac (runtime/apple.py).
+"""Apple's own on-device AI on the Mac (runtime/apple.py).
 
 Vision reads the words in photographs and judges which frame of a burst is
 the best; the on-device language model describes photographs. Each falls

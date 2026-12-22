@@ -177,7 +177,7 @@ launchctl load ~/Library/LaunchAgents/local.ninaivu.plist
 
 ### Caddy (Automatic HTTPS & LAN Isolation)
 
-Caddy automatically provisions Let's Encrypt certificates and supports HTTP/3. Use the supplied [installers/caddy/Caddyfile](https://github.com/javajaga-usa/Ninaivu-Spectrum/blob/main/installers/caddy/Caddyfile) as it is, with your own names in place of `photos.home.arpa` and `admin.photos.home.arpa`. It is not repeated here, because a copy drifts from the file; what it does, and why:
+Caddy automatically provisions Let's Encrypt certificates and supports HTTP/3. Use the supplied [installers/caddy/Caddyfile](https://github.com/javajaga-usa/Ninaivu-Mac/blob/main/installers/caddy/Caddyfile) as it is, with your own names in place of `photos.home.arpa` and `admin.photos.home.arpa`. It is not repeated here, because a copy drifts from the file; what it does, and why:
 
 - It serves only the names it lists and closes a connection for any other
   (`:443 { abort }`). A site label of `:443` on its own would answer every
@@ -195,7 +195,7 @@ Ninaivu takes every visitor for this computer (see *Why this is safe* below).
 
 ### Nginx (High-Performance Caching & HTTP/2 / HTTP/3)
 
-The supplied [installers/nginx/ninaivu.conf](https://github.com/javajaga-usa/Ninaivu-Spectrum/blob/main/installers/nginx/ninaivu.conf) optimizes static thumbnail delivery and disables buffering for real-time progress events:
+The supplied [installers/nginx/ninaivu.conf](https://github.com/javajaga-usa/Ninaivu-Mac/blob/main/installers/nginx/ninaivu.conf) optimizes static thumbnail delivery and disables buffering for real-time progress events:
 
 ```nginx
 # Critical for real-time SSE progress events: the archive's progress stream,
@@ -461,7 +461,7 @@ Run weekly via cron to optimize SQLite page layouts and reclaim unallocated disk
 
 ```bash
 # crontab -e
-0 3 * * 0 cd ~/Ninaivu-Spectrum && .venv/bin/python tools/db_maintenance.py --all >> ~/.ninaivu/maintenance.log 2>&1
+0 3 * * 0 cd ~/Ninaivu-Mac && .venv/bin/python tools/db_maintenance.py --all >> ~/.ninaivu/maintenance.log 2>&1
 ```
 
 Options:

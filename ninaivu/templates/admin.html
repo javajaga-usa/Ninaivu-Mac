@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="system" data-edition="spectrum" data-host="{{ host_os }}">
+<html lang="en" data-theme="system" data-edition="mac" data-host="{{ host_os }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -69,9 +69,9 @@
 <link rel="stylesheet" href="{{ asset('/static/css/admin.css') }}">
 <link rel="stylesheet" href="{{ asset('/static/css/archive.css') }}">
 <link rel="stylesheet" href="{{ asset('/static/css/premium.css') }}">
-<!-- The Spectrum Edition: made for one machine (jaga's Mac Studio). -->
-<link rel="stylesheet" href="{{ asset('/static/css/spectrum.css') }}">
-<link rel="icon" type="image/svg+xml" href="{{ asset('/static/icons/mark-spectrum.svg') }}">
+<!-- Ninaivu-Mac: made for one machine (jaga's Mac Studio). -->
+<link rel="stylesheet" href="{{ asset('/static/css/mac-edition.css') }}">
+<link rel="icon" type="image/svg+xml" href="{{ asset('/static/icons/mark-mac.svg') }}">
 {{ modules('/static/js/admin.js') }}
 </head>
 <body class="admin">
@@ -82,7 +82,7 @@
 
 <header class="admin-bar">
   <div class="brand">
-    <img class="brand-mark" src="{{ asset('/static/icons/mark-spectrum.svg') }}" alt="" width="44" height="44">
+    <img class="brand-mark" src="{{ asset('/static/icons/mark-mac.svg') }}" alt="" width="44" height="44">
     <span data-i18n="Ninaivu">Ninaivu</span>
     <span class="console-tag" data-i18n="Admin">Admin</span>
   </div>
@@ -2733,7 +2733,7 @@
     <h2 id="about-title" data-i18n="About Ninaivu">About Ninaivu</h2>
     <p><span data-i18n="Version">Version</span> {{ about.version }}</p>
     <p>{{ about.copyright }}</p>
-    <p class="hint spectrum-sign">Spectrum Edition · made for jaga, on his Mac Studio</p>
+    <p class="hint edition-sign">Ninaivu-Mac · made for jaga, on his Mac Studio</p>
     <div id="about-body"></div>
     <div class="modal-foot"><div class="spacer"></div><button class="btn primary" id="about-close" data-i18n="Got it">Got it</button></div>
   </div>

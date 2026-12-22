@@ -27,14 +27,14 @@ def test_both_apps_load_the_finish_last(template):
     sheets = _sheets(template)
     assert "style.css" in sheets
     # Family Home (5.5) restyles the sidebar and theme colours on purpose, so
-    # its own sheet follows the finish; nothing else may — except the Spectrum
-    # Edition's sheet (spectrum.css), this project's own finish on top of the
+    # its own sheet follows the finish; nothing else may — except the Mac
+    # edition's sheet (mac-edition.css), this project's own finish on top of the
     # premium one, which is always the last thing loaded.
     after = [s for s in sheets if s != "family-home.css"]
-    assert after[-1] in ("premium.css", "spectrum.css"), sheets
-    if "spectrum.css" in sheets:
-        assert sheets[-1] == "spectrum.css", sheets
-        assert sheets.index("spectrum.css") > sheets.index("premium.css"), sheets
+    assert after[-1] in ("premium.css", "mac-edition.css"), sheets
+    if "mac-edition.css" in sheets:
+        assert sheets[-1] == "mac-edition.css", sheets
+        assert sheets.index("mac-edition.css") > sheets.index("premium.css"), sheets
     elif "family-home.css" in sheets:
         assert sheets[-1] == "family-home.css", sheets
 
@@ -75,7 +75,7 @@ def test_buttons_sit_flat():
     found the raised, glowing buttons heavy. A focus ring, or a hairline drawn
     inside, is all a button's box-shadow may be."""
     sheets = [CSS / name for name in ("premium.css", "style.css", "creative-studio.css", "ai-playground.css",
-                                      "spectrum.css")]
+                                      "mac-edition.css")]
     sheets += [TEMPLATES / "share.html", TEMPLATES / "ask.html"]
     allowed = re.compile(r"none|var\(--ring\)|inset .*|0 0 0 [\d.]+px .*")
     for sheet in sheets:

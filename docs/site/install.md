@@ -6,7 +6,7 @@ folder with its own Python and packages: nothing else has to be installed.
 ## Download
 
 The download is on the Ninaivu download page,
-[github.com/javajaga-usa/Ninaivu-Spectrum/releases/latest](https://github.com/javajaga-usa/Ninaivu-Spectrum/releases/latest):
+[github.com/javajaga-usa/Ninaivu-Mac/releases/latest](https://github.com/javajaga-usa/Ninaivu-Mac/releases/latest):
 `Ninaivu-<version>-macos-arm64-portable.zip`. The same page has this guide as
 a PDF.
 

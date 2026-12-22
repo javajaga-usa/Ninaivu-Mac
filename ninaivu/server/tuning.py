@@ -1,6 +1,6 @@
 """How hard Ninaivu works this computer: everything at its best.
 
-The Spectrum edition runs on one machine — an Apple-silicon Mac Studio — and
+The Mac edition runs on one machine — an Apple-silicon Mac Studio — and
 there is no profile to choose. Every start plans the same way: every logical
 core of the processor goes to the background work (the scan's workers and the
 analysis threads), the web server gets twice that many threads (between 8 and

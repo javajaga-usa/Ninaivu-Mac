@@ -519,7 +519,7 @@ class NoBuildYet(Exception):
 
 def ai_models(portable: Portable, server: Server) -> bool:
     """The ONNX models, end to end; False, said and not failed, when ONNX
-    Runtime has no build for this Python yet (Spectrum runs Python 3.15, and
+    Runtime has no build for this Python yet (Ninaivu-Mac runs Python 3.15, and
     its own AI is Apple's, which needs no download)."""
     step("The AI models page: ONNX Runtime from Extras, a model, and a run")
     status, body = server.console.post("/api/admin/components/onnxruntime/install")

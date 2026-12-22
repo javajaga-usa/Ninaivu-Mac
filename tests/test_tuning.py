@@ -1,5 +1,5 @@
 """Tuning: Ninaivu's numbers sized to the machine it runs on — everything at
-its best. The Spectrum edition has one machine and no profile to choose: the
+its best. The Mac edition has one machine and no profile to choose: the
 plan is made from the machine's own facts, held under its memory, and a
 number set outright (config.json, the environment, the start command) still
 wins over the plan."""

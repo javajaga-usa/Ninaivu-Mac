@@ -243,7 +243,7 @@ def _helper(tmp_path, *args, tools, extra_env=None):
 def test_find_takes_only_a_python_new_enough(tmp_path):
     tools = tmp_path / "bin"
     _tool(tools, "python3.15", "exit 1\n")                   # one that will not run
-    _tool(tools, "python3.14", "exit 0\n")                   # not asked: Spectrum needs 3.15
+    _tool(tools, "python3.14", "exit 0\n")                   # not asked: Ninaivu-Mac needs 3.15
     newer = _tool(tools, "python3", "exit 0\n")
     result = _helper(tmp_path, "--find", tools=tools)
     assert result.returncode == 0, result.stderr
