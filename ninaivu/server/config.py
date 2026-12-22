@@ -790,6 +790,11 @@ class Config:
     #: Flag adult content as explicit: admins only, reviewed on the console's
     #: Folders screen. Screenshots and documents are hidden, never explicit.
     nsfw_filter: bool = setting(True, env="NINAIVU_NSFW_FILTER")
+    #: Let the search model flag more photographs as explicit by itself. Off,
+    #: it only scores them: what is flagged already stays flagged, and nothing
+    #: more is hidden from the family. On, everything scored is flagged at the
+    #: next scan. Needs ``nsfw_filter``.
+    explicit_auto: bool = setting(False, env="NINAIVU_EXPLICIT_AUTO")
     #: Put the photographs everybody may see into the Mac's Spotlight, so
     #: ⌘-Space finds them by what is in them. Off takes them all out again.
     spotlight: bool = setting(True, env="NINAIVU_SPOTLIGHT")

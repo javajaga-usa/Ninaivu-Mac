@@ -22,6 +22,8 @@
 //    "at": 1.0, "edge": 640, "out": "..."} the media engine (AVFoundation)
 //   {"op": "plan", "system": "...",       a search question read into
 //    "user": "..."}                       fields by the on-device model
+//   {"op": "portraits", "b64": "...",     how good a portrait of its person
+//    "boxes": [[x, y, w, h]]}             each of these faces is (Vision)
 //   {"op": "faces", "path": "..."}        every face in a photograph: its
 //    "b64": "..."}                        box, its five points, its identity
 //                                         fingerprint and its aligned crop,
@@ -99,6 +101,8 @@ struct Helper {
                                       request["user"] as? String ?? "")
             case "faces":
                 return try await faces(request)
+            case "portraits":
+                return try portraits(request)
             case "print":
                 return try featurePrint(request)
             case "qr":
@@ -173,7 +177,7 @@ struct Helper {
 
     static func hello() -> [String: Any] {
         var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "frame": true,
-                                  "faces": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true, "net": true]
+                                  "faces": true, "portraits": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true, "net": true]
         out["embed"] = NLEmbedding.sentenceEmbedding(for: .english) != nil
         let languages = RecognizeTextRequest().supportedRecognitionLanguages
         out["text_languages"] = languages.map { $0.maximalIdentifier }
@@ -356,9 +360,6 @@ struct Helper {
                 "landmarks": points,
                 "confidence": Double(face.confidence),
             ]
-            if let quality = face.faceCaptureQuality {
-                row["capture_quality"] = Double(quality)
-            }
             if printCount > 0 {
                 row["print"] = printData.base64EncodedString()
                 row["print_count"] = printCount
@@ -369,6 +370,59 @@ struct Helper {
             rows.append(row)
         }
         return ["ok": true, "faces": rows]
+    }
+
+    /// How good a portrait each of the *faces* already found is, by Vision's
+    /// own request for it: nothing but this request fills in
+    /// `faceCaptureQuality`, so without it the score was always missing.
+    static func captureQualities(_ handler: VNImageRequestHandler,
+                                 _ faces: [VNFaceObservation]) throws -> [VNFaceObservation] {
+        let request = VNDetectFaceCaptureQualityRequest()
+        request.inputFaceObservations = faces
+        try handler.perform([request])
+        return request.results ?? []
+    }
+
+    /// The score of the judged face that sits on *box* (at least half of
+    /// the two shared); nil when none does.
+    static func quality(of box: CGRect, in judged: [VNFaceObservation]) -> Double? {
+        var best: (shared: Double, score: Double)?
+        for face in judged {
+            guard let score = face.faceCaptureQuality else { continue }
+            let both = box.intersection(face.boundingBox)
+            if both.isNull { continue }
+            let common = both.width * both.height
+            let all = box.width * box.height
+                + face.boundingBox.width * face.boundingBox.height - common
+            let shared = all > 0 ? Double(common / all) : 0
+            if shared >= 0.5 && shared > (best?.shared ?? 0) { best = (shared, Double(score)) }
+        }
+        return best?.score
+    }
+
+    /// The capture quality of faces somebody else found: "boxes" are x, y,
+    /// width and height in the picture's pixels from the top left. One score
+    /// for each, in order; null where Vision gave none.
+    static func portraits(_ request: [String: Any]) throws -> [String: Any] {
+        let picture = try requestImage(request)
+        let width = Double(picture.width), height = Double(picture.height)
+        if width < 1 || height < 1 { throw Failure(description: "no picture") }
+        let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let boxes = (request["boxes"] as? [[Double]] ?? []).map { box -> CGRect in
+            guard box.count == 4 else { return .null }
+            return CGRect(x: box[0] / width, y: 1 - (box[1] + box[3]) / height,
+                          width: box[2] / width, height: box[3] / height).intersection(whole)
+        }
+        let faces = boxes.filter { !$0.isNull && !$0.isEmpty }
+            .map { VNFaceObservation(boundingBox: $0) }
+        if faces.isEmpty { return ["ok": true, "scores": boxes.map { _ in NSNull() }] }
+        let handler = VNImageRequestHandler(cgImage: picture, options: [:])
+        let judged = try captureQualities(handler, faces)
+        let scores: [Any] = boxes.map { box in
+            if box.isNull { return NSNull() }
+            return quality(of: box, in: judged) ?? NSNull()
+        }
+        return ["ok": true, "scores": scores]
     }
 
     /// The five points a face is aligned by, in whole pixels from the top

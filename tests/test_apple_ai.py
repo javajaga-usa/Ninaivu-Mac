@@ -270,6 +270,7 @@ def test_the_apple_engine_is_chosen_when_no_model_can_run(monkeypatch):
     ``clip`` resolves to, and its vectors carry its own model id."""
     from ninaivu import ai
     monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: False)
+    monkeypatch.setattr(ai, "siglip2_ready", lambda cfg: False)
     monkeypatch.setattr(ai, "apple_search_ready", lambda: True)
     monkeypatch.setattr(ai, "ClipEngine", lambda *a, **k: pytest.fail("torch was not needed"))
     monkeypatch.setattr(ai, "_engine", None)

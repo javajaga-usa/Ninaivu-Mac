@@ -723,9 +723,7 @@ class FaceEngine:
                 landmarks=landmarks,
                 det_score=score,
                 sharpness=sharpness,
-                quality=apple_face_quality(
-                    face_quality(min(w, h), score, sharpness, det_min=self.min_det_score),
-                    row.get("capture_quality")),
+                quality=face_quality(min(w, h), score, sharpness, det_min=self.min_det_score),
                 embedding=vector,
                 crop=crop,
             ))
@@ -836,7 +834,9 @@ def apple_face_quality(own: float, capture: Any) -> float:
     quality folded in when Vision gave one. Vision's score also weighs
     lighting, expression, eyes open and how square to the camera the face
     is, which the numbers above cannot see; it decides which face is a
-    person's portrait. Without it, *own* stands."""
+    person's portrait (media/clearest_face.py), and nothing else: how far a
+    face is trusted for recognising somebody stays *own*. Without it, *own*
+    stands."""
     try:
         value = float(capture)
     except (TypeError, ValueError):

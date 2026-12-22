@@ -393,7 +393,7 @@ def load_faces(conn: sqlite3.Connection, *, person_id: int | None = None,
         where.append("f.quality >= ?")
         params.append(float(min_quality))
     # ``hidden``: somebody hid the face from naming (:func:`hide_cluster`).
-    sql = ("SELECT f.id, f.asset_id, f.person_id, f.source, f.quality, "
+    sql = ("SELECT f.id, f.asset_id, f.person_id, f.source, f.quality, f.portrait, "
            "f.embedding, f.cluster_key, f.thumb, f.bbox, "
            f"{_IGNORED} AS hidden "
            "FROM faces f JOIN assets a ON a.id = f.asset_id "
@@ -423,6 +423,20 @@ def still_loose(conn: sqlite3.Connection, face_ids: "Sequence[int]",
             f"WHERE {' AND '.join(where)} AND a.trashed = 0 AND f.person_id IS NULL "
             f"AND NOT {_IGNORED}", params))
     return found
+
+
+def portrait_rank(face: Any) -> tuple[bool, float]:
+    """What a person's portrait is chosen by, the greatest first: a face
+    judged for it (media/clearest_face.py) before one that is not, whose
+    score is on another scale, then the score."""
+    portrait = face["portrait"]
+    if portrait is not None:
+        return True, float(portrait)
+    return False, float(face["quality"] or 0)
+
+
+#: :func:`portrait_rank`, for an ORDER BY over ``faces f``.
+PORTRAIT_ORDER = "f.portrait IS NULL, COALESCE(f.portrait, f.quality) DESC"
 
 
 def list_people(conn: sqlite3.Connection, roots: "Sequence[str] | str | None" = None, *,
@@ -508,7 +522,7 @@ def person_face_ids(conn: sqlite3.Connection, person_id: int,
         "SELECT f.id, f.asset_id, f.bbox, f.quality, f.source, f.confidence, f.thumb "
         "FROM faces f JOIN assets a ON a.id = f.asset_id "
         f"WHERE {guard} AND f.person_id = ? "
-        "ORDER BY f.quality DESC LIMIT ?",
+        f"ORDER BY {PORTRAIT_ORDER} LIMIT ?",
         (*params, int(person_id), int(limit)),
     ).fetchall()
     return [dict(r) for r in rows]
@@ -644,6 +658,17 @@ def save_person_centroid(conn: sqlite3.Connection, person_id: int,
             "WHERE id=?",
             (centroid, int(confirmed), int(total), cover_face_id,
              time.time(), int(person_id)))
+        conn.commit()
+
+
+def choose_cover(conn: sqlite3.Connection, person_id: int) -> None:
+    """Make a person's portrait the best of their faces as they are judged now."""
+    with _db._write_lock:
+        conn.execute(
+            "UPDATE people_clusters SET cover_face_id=COALESCE("
+            "(SELECT f.id FROM faces f JOIN assets a ON a.id = f.asset_id "
+            f"WHERE f.person_id = ? AND a.trashed = 0 ORDER BY {PORTRAIT_ORDER} LIMIT 1), "
+            "cover_face_id) WHERE id = ?", (int(person_id), int(person_id)))
         conn.commit()
 
 
