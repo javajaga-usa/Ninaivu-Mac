@@ -51,7 +51,9 @@ TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
             "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
             "frames": 180.0, "plan": 60.0, "faces": 120.0, "portraits": 60.0,
             "print": 60.0,
-            "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0}
+            "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0,
+            # A model is prepared for the Neural Engine the first time it is loaded.
+            "net-compile": 180.0, "net": 180.0}
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
@@ -92,7 +94,7 @@ def _cache_dir() -> Path:
     return Path.home() / "Library" / "Caches" / "Ninaivu" / "apple"
 
 
-def _swiftc() -> list[str]:
+def compilers() -> list[str]:
     """The Swift compilers to try, best first.
 
     The ``swiftc`` on the PATH is the one the active developer directory
@@ -134,21 +136,31 @@ def _compiler_arguments(compiler: str) -> list[str]:
 
 
 def binary() -> Path | None:
-    """The compiled helper, compiled now if it is not there yet; None when it
-    cannot be (no compiler, or the source would not compile)."""
+    """The compiled helper; see :func:`compiled`."""
+    return compiled(SOURCE, "ninaivu-apple")
+
+
+def built(source: Path, name: str = "") -> Path:
+    """Where *source* is, or would be, compiled to: one folder per version of
+    it, so an update is compiled anew."""
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()[:16]
+    return _cache_dir() / digest / (name or f"ninaivu-{source.stem.replace('_', '-')}")
+
+
+def compiled(source: Path, name: str = "") -> Path | None:
+    """The program in *source*, compiled now if it is not there yet; None when
+    it cannot be (no compiler, or the source would not compile)."""
     try:
-        source = SOURCE.read_bytes()
+        target = built(source, name)
     except OSError:
         return None
-    digest = hashlib.sha256(source).hexdigest()[:16]
-    folder = _cache_dir() / digest
-    target = folder / "ninaivu-apple"
+    folder = target.parent
     if target.is_file() and os.access(target, os.X_OK):
         return target
-    compilers = _swiftc()
-    if not compilers:
-        log.info("Apple's AI is not used: there is no Swift compiler "
-                 "(xcode-select --install puts one here)")
+    found = compilers()
+    if not found:
+        log.info("%s is not made: there is no Swift compiler "
+                 "(xcode-select --install puts one here)", source.stem)
         return None
     folder.mkdir(parents=True, exist_ok=True)
     # Several worker processes may want it at once: one compiles, the rest
@@ -158,12 +170,12 @@ def binary() -> Path | None:
         fcntl.flock(held, fcntl.LOCK_EX)
         if target.is_file() and os.access(target, os.X_OK):
             return target
-        partial = folder / f"ninaivu-apple.{os.getpid()}.partial"
+        partial = folder / f"{target.name}.{os.getpid()}.partial"
         errors: list[str] = []
-        for compiler in compilers:
+        for compiler in found:
             try:
                 done = subprocess.run(
-                    _compiler_arguments(compiler) + [str(SOURCE), "-o", str(partial)],
+                    _compiler_arguments(compiler) + [str(source), "-o", str(partial)],
                     capture_output=True, text=True, timeout=COMPILE_SECONDS)
             except (OSError, subprocess.SubprocessError) as exc:
                 errors.append(f"{compiler}: {exc}")
@@ -173,7 +185,7 @@ def binary() -> Path | None:
                 return target
             errors.append(f"{compiler}: {(done.stderr or '').strip()[-400:]}")
             partial.unlink(missing_ok=True)
-        log.warning("could not compile the Apple AI helper:\n%s", "\n".join(errors[-2:]))
+        log.warning("could not compile %s:\n%s", source.name, "\n".join(errors[-2:]))
         return None
 
 
@@ -294,7 +306,8 @@ def can(capability: str) -> bool:
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
     if capability in ("describe", "plan", "embed", "picture", "frame",
-                      "faces", "portraits", "prints", "lift", "rectangles", "listen", "qr"):
+                      "faces", "portraits", "prints", "lift", "rectangles", "listen", "qr",
+                      "net"):
         return bool(facts.get(capability))
     return False
 
@@ -556,6 +569,27 @@ def qr(text: str, out: str | Path) -> bool:
     """*text* as a QR code, written as a PNG at *out*."""
     answer = _ask("qr", text=str(text), out=str(out))
     return bool(answer and answer.get("ok"))
+
+
+def compile_net(source: str | Path, out: str | Path) -> None:
+    """The Core ML model file at *source* compiled for this Mac, as the
+    folder *out*. Raises ``RuntimeError`` with Core ML's reason."""
+    answer = _ask("net-compile", path=str(source), out=str(out))
+    if not answer or not answer.get("ok"):
+        raise RuntimeError(str((answer or {}).get("error") or "Core ML gave no answer"))
+
+
+def run_net(model: str | Path, b64: str, shape: tuple[int, ...], *, scale: float,
+            bias: float, units: str = "all") -> dict[str, tuple[bytes, list[int]]]:
+    """One picture (whole bytes, base64) through a compiled Core ML model:
+    each output's 32-bit floats and shape, by name. Raises ``RuntimeError``."""
+    import base64                                              # noqa: PLC0415
+    answer = _ask("net", path=str(model), b64=b64, shape=[int(n) for n in shape],
+                  scale=float(scale), bias=float(bias), units=units)
+    if not answer or not answer.get("ok"):
+        raise RuntimeError(str((answer or {}).get("error") or "Core ML gave no answer"))
+    return {name: (base64.b64decode(row["b64"]), [int(n) for n in row["shape"]])
+            for name, row in answer["outputs"].items()}
 
 
 def reset() -> None:

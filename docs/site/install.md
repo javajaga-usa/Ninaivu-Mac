@@ -1,42 +1,21 @@
 # Install
 
-Ninaivu runs on a computer that stays on: a desktop, mini PC, old laptop or Mac mini.
-Windows and Mac use portable folders. Linux uses a Debian installer for Debian
-and Ubuntu. All three include their own Python and application packages.
+This edition runs on a Mac with Apple silicon that stays on. It comes as one
+folder with its own Python and packages: nothing else has to be installed.
 
 ## Download
 
-The downloads are on the Ninaivu download page,
-[github.com/javajaga-usa/Ninaivu/releases/latest](https://github.com/javajaga-usa/Ninaivu/releases/latest).
-Pick the file for your computer:
+The download is on the Ninaivu download page,
+[github.com/javajaga-usa/Ninaivu-Spectrum/releases/latest](https://github.com/javajaga-usa/Ninaivu-Spectrum/releases/latest):
+`Ninaivu-<version>-macos-arm64-portable.zip`. The same page has this guide as
+a PDF.
 
-| Computer | File |
-| --- | --- |
-| Windows (64-bit) | `Ninaivu-<version>-windows-x64-portable.zip` |
-| Mac with Apple silicon (M1 and later) | `Ninaivu-<version>-macos-arm64-portable.zip` |
-| Linux PC (64-bit: Ubuntu, Debian and the like) | `Ninaivu-<version>-linux-x64.deb` |
-
-The same page has this guide as a PDF, in English and Tamil.
-
-On Windows and Mac, put the folder somewhere you can write to and that stays put — your
+Put the folder somewhere you can write to and that stays put — your
 Documents, or a second disk. Ninaivu keeps the index of your library, the
 settings and the AI models inside it, so moving or copying the folder takes
 them along. Your photographs are not copied into it: they stay where they are.
 
-## Windows
-
-Right-click the zip and choose **Extract All**, then open **Ninaivu.exe** in
-the folder it makes. The Control Panel opens and starts Ninaivu: Stop and
-Restart, the addresses to open, the computer's readings and the log, and
-*Start Ninaivu when I sign in*. Closing the window puts it in the system
-tray; Ninaivu keeps running, and a click on its icon brings the window back.
-
-If Ninaivu.exe is not signed (the release notes say), Windows SmartScreen
-says *Windows protected your PC*: choose **More info → Run anyway**.
-
-[More on the Control Panel and the tray.](../desktop-control.md)
-
-## macOS
+## Opening it
 
 Double-click the zip, move the **Ninaivu** folder it makes to your Documents
 (or a drive), and open **Ninaivu.app** inside it.
@@ -53,35 +32,15 @@ Restart, the addresses to open, the computer's readings and the log, and
 *Start Ninaivu when I sign in*. Closing the window puts it in the menu bar;
 Ninaivu keeps running, and its icon, or the Dock's, brings the window back.
 
-## Linux
-
-Open the `.deb` with your software installer, or install it in a terminal:
-
-```bash
-sudo apt install ./Ninaivu-<version>-linux-x64.deb
-```
-
-Open **Ninaivu** from the applications menu. It opens the Control Panel and
-starts Ninaivu. Your index, settings, models, logs and optional extras stay
-in `~/.ninaivu`; your original photographs stay where they are. Removing the
-package keeps this data. The package includes Python; the package manager
-installs any missing desktop libraries.
-
-Without a desktop, run `ninaivu --server ~/Pictures`. To start at boot, see
-"The Linux system service" in the technical administrator guide.
+[More on the Control Panel and the menu bar.](../desktop-control.md)
 
 ## Upgrading
 
 Ninaivu does not look on the internet for newer versions. When you want
 one, download the newer file from the same page.
 
-**Linux:** close Ninaivu and install the newer `.deb` with the same command.
-Your home-folder library and settings remain in place. If an older portable
-copy kept its index in `data/`, stop it and copy that state to `~/.ninaivu`
-first, or set `NINAIVU_STATE_DIR` to that existing state folder.
-
-**Windows and Mac:** unpack the newer version into a new folder **beside the old one, on the same
-drive**, and open it (`Ninaivu.exe` or `Ninaivu.app`). Its
+Unpack the newer version into a new folder **beside the old one, on the same
+drive**, and open its `Ninaivu.app`. Its
 Control Panel finds the older folder and asks whether to bring your library
 across. Say yes: it stops the older Ninaivu if it is running and moves the
 library, the settings and the AI models into the new folder. Nothing is
@@ -105,9 +64,9 @@ what **Go back** uses to give the older version its index as it left it (the
 version", says more).
 
 !!! note "Other ways to run Ninaivu"
-    Docker on a NAS, running it from the source code, and the command-line
-    options are for whoever looks after the technical side. They are in the
-    [technical administrator guide](../admin-guide.md), in English.
+    Running it from the source code, and the command-line options, are for
+    whoever looks after the technical side. They are in the
+    [technical administrator guide](../admin-guide.md).
 
 ## What you see first
 

@@ -6,13 +6,13 @@ from ninaivu.server import features, settings_groups
 from ninaivu.server.config import Config
 
 
-def test_the_page_shows_twenty_eight_switches():
-    """Thirty-four until 5.2 took seven more off the page; Spectrum adds three,
-    ``tailscale_only``, ``spotlight`` and ``explicit_auto``, and takes the two-computer pair's
+def test_the_page_shows_twenty_nine_switches():
+    """Thirty-four until 5.2 took seven more off the page; Spectrum adds four,
+    ``tailscale_only``, ``spotlight``, ``mac_widgets`` and ``explicit_auto``, and takes the two-computer pair's
     two away."""
     shown = [s for g in settings_groups.describe(Config())["groups"] for s in g["settings"]
              if s["kind"] == "bool"]
-    assert len(shown) == 28
+    assert len(shown) == 29
     assert "spotlight" in {s["name"] for s in shown}
     assert not {s["name"] for s in shown} & settings_groups.OFF_THE_PAGE
 

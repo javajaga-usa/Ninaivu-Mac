@@ -25,12 +25,9 @@
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact }
 body { margin: 0; color: var(--ink); font: 10.3pt/1.66 var(--sans); font-kerning: normal; orphans: 3; widows: 3 }
 p, li { text-wrap: pretty }
-:lang(ta) body { font-size: 10.6pt; line-height: 1.82 }
-:lang(ta) * { letter-spacing: 0 !important }          /* spacing pulls Tamil conjuncts apart */
 a { color: inherit; text-decoration: none }
 strong { color: #000; font-weight: 700 }
 em { font-style: italic }
-:lang(ta) em { font-style: normal; color: #55536a }   /* Tamil has no true italic */
 
 /* ───────────────────────────── Cover ───────────────────────────── */
 
@@ -78,7 +75,6 @@ em { font-style: italic }
 .toc .dots { flex: 1; align-self: flex-end; border-bottom: 1.2pt dotted #bdb9c8; margin-bottom: 1.6mm; min-width: 6mm }
 .toc .pg { flex: none; font: 700 12pt var(--serif); color: var(--c); min-width: 7mm; text-align: right }
 .toc .desc { margin: 1mm 0 0 14mm; font-size: 8.8pt; line-height: 1.45; color: var(--muted) }
-:lang(ta) .toc .desc { line-height: 1.6 }
 .toc ul { list-style: none; margin: 1.8mm 0 0 14mm; padding: 0; columns: 3; column-gap: 6mm }
 .toc ul li { font-size: 8.2pt; line-height: 1.4; padding: .35mm 0; break-inside: avoid; color: #3a3846 }
 .toc ul li a { display: flex; gap: 2mm; align-items: baseline }
@@ -106,19 +102,16 @@ em { font-style: italic }
 .opener .num img { width: 15mm; height: 15mm; border-radius: 22%; opacity: .95; display: block }
 .kicker { font-size: 8.8pt; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; opacity: .9; margin-bottom: 3mm }
 .opener h1 { font: 700 27pt/1.2 var(--serif); margin: 0; color: #fff; border: 0; padding: 0; max-width: 118mm; text-wrap: balance }
-:lang(ta) .opener h1 { font-size: 23pt; line-height: 1.4 }
 
 /* the bar over a section heading is its background, so a page can never end between the two */
 h2 { font: 700 17pt/1.28 var(--serif); color: color-mix(in srgb, var(--c) 22%, var(--ink)); margin: 11mm 0 3.4mm; padding-top: 4mm; letter-spacing: -.005em;
   background: linear-gradient(var(--c), var(--c)) no-repeat 0 0 / 10mm 1mm; break-after: avoid; break-inside: avoid }
-:lang(ta) h2 { font-size: 15pt; line-height: 1.45 }
 h3 { font: 700 11.6pt/1.4 var(--sans); color: color-mix(in srgb, var(--c) 55%, var(--ink)); margin: 6.5mm 0 1.6mm; break-after: avoid }
 h4 { font: 700 10.2pt/1.4 var(--sans); color: var(--muted); margin: 5mm 0 1mm; break-after: avoid }
 p { margin: 0 0 3.2mm }
 p.intro { break-after: avoid }
 .lead { font: 400 12.6pt/1.6 var(--serif); color: #34323f; margin-bottom: 6mm; padding-bottom: 5mm; border-bottom: .4pt solid var(--line) }
 .lead.drop::first-letter { float: left; font: 700 3.35em/.86 var(--serif); color: var(--c); margin: 1.2mm 2.2mm 0 0 }
-:lang(ta) .lead { font-size: 11.8pt; line-height: 1.8 }
 
 ul, ol { margin: 0 0 3.6mm; padding-left: 6.2mm }
 li { margin-bottom: 1.5mm; padding-left: 1mm }
@@ -143,13 +136,11 @@ pre code { padding: 0; background: none; border: 0; color: inherit; font: inheri
 pre .c { color: #8d8aa3 } pre .p { color: #ffa94d; user-select: none }
 
 table { width: 100%; border-collapse: collapse; margin: 3mm 0 6mm; font-size: 9.2pt; line-height: 1.5 }
-:lang(ta) table { line-height: 1.7 }
 thead { display: table-header-group }
 table.plain { border-top: 1pt solid var(--c) }   /* no heading row: the rule the heading would have drawn */
 tr { break-inside: avoid }
 th { text-align: left; padding: 2mm 3mm 1.8mm; font-size: 7.6pt; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
   color: color-mix(in srgb, var(--c) 78%, black); border-bottom: 1pt solid var(--c) }
-:lang(ta) th { font-size: 8.6pt; letter-spacing: 0 }
 td { padding: 2.4mm 3mm; border-bottom: .4pt solid var(--line); vertical-align: top }
 td.k { font-weight: 700; color: color-mix(in srgb, var(--c) 30%, var(--ink)) }
 table.plain td.k { width: 34% }

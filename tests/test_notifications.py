@@ -189,13 +189,8 @@ def test_only_events_a_person_would_act_on_exist():
         # Large files held back from the cloud until somebody says yes:
         # until somebody acts, they have no copy outside the house.
         "cloud_approval",
-        # With two computers: the one keeping the originals away a day, or
-        # its disk failing or nearly full.
-        "secondary_away", "secondary_disk",
-        # And a Primary that another computer took over from (its index was
-        # moved): it stopped sending, and somebody who did not move it
-        # should know at once.
-        "primary_replaced",
+        # The index's own backup, which holds every name and album.
+        "backup_failed",
         # Once a week, not every night: the week's damaged files, free
         # space, failed jobs and drives, in counts (server/health_week.py).
         "weekly_health"}

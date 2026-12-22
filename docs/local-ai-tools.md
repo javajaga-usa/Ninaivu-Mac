@@ -8,12 +8,12 @@ the machine for these tools.
 | Model | Used for | Download | Licence | Runs on |
 | --- | --- | --- | --- | --- |
 | LaMa | **Remove Object** in the Playground | 198 MB | Apache-2.0 | CPU (about 2 s) |
-| Real-ESRGAN ×4 | **Upscale** in the Playground's Enhance tools | 35 MB | BSD-3-Clause | Graphics card via DirectML, else CPU |
-| GFPGAN 1.4 | **Restore Faces** in the Enhance tools | 325 MB | Apache-2.0 | Graphics card via DirectML, else CPU |
+| Real-ESRGAN ×4 | **Upscale** in the Playground's Enhance tools | 35 MB | BSD-3-Clause | CPU |
+| GFPGAN 1.4 | **Restore Faces** in the Enhance tools | 325 MB | Apache-2.0 | CPU |
 | SigLIP 2 (ViT-B/16) | AI search, tags and the explicit-content check | 1.46 GB | Apache-2.0 | Graphics card through CUDA/ROCm when usable, else CPU |
 | MagicBrush | **Ask AI to Edit** (generative editing) | 5.48 GB | CreativeML Open RAIL-M | Graphics card in half precision when usable, else CPU |
-| RMBG-1.4 | Background removal and blur | 176 MB | BRIA community licence (non-commercial) | Graphics card via DirectML, else CPU |
-| SCRFD-10G and ArcFace (buffalo_l) | Finding and grouping faces, with `face_model` set to `arcface` | 289 MB (191 MB kept) | InsightFace model zoo (non-commercial) | CPU |
+| RMBG-1.4 | Background removal and blur | 176 MB | BRIA community licence (non-commercial) | CPU |
+| SCRFD-10G and ArcFace (buffalo_l) | Finding and grouping faces, with `face_model` set to `arcface` | 289 MB (191 MB kept) | InsightFace model zoo (non-commercial) | Neural Engine, through Core ML |
 
 Real-ESRGAN and GFPGAN come from ONNX conversions in `facefusion/models-3.0.0`,
 whose repository states no licence of its own; the licences above are those of
@@ -29,9 +29,8 @@ the upstream models.
    pip install -r requirements/requirements-ai.txt
    ```
 
-   The first line is enough for object removal, upscaling and face restoration.
-   On Windows it installs the DirectML build of ONNX Runtime, which also uses
-   the graphics card (AMD, Intel or NVIDIA). The other two are for search.
+   The first line is enough for object removal, upscaling and face restoration. The
+   other two are for search.
 
 2. **Download the models**, either:
 

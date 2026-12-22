@@ -60,12 +60,6 @@ Uploads** for the administrator to file or refuse. A family member's edit in
 Sudar waits the same way. Nothing a family member does changes the library
 without the administrator seeing it.
 
-## Language
-
-Ninaivu is in English and Tamil. Each person chooses on the language button
-(the sign-in and lock screens have it too), and the choice is saved on their
-profile, so it follows them to every device. In Tamil, the name is நினைவு.
-
 ## Dates
 
 A role can be limited to a window of time — guests see this year's

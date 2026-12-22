@@ -211,10 +211,10 @@ class Services(ScanPlanning):
         archive.database.init_db()
 
         from .storage import BackupKeeper                 # noqa: PLC0415
-        self.backups = BackupKeeper(cfg)
+        self.backups = BackupKeeper(cfg, notify=self._tell_somebody)
 
-        # Reads what Windows already records about failing drives, which until
-        # now somebody had to find in the event log by hand. See
+        # Reads what macOS already records about failing drives, which until
+        # now somebody had to go looking for. See
         # ninaivu/storage/disk_health.py.
         from .storage.disk_health import DiskWatch        # noqa: PLC0415
         self.disks = DiskWatch(cfg, lambda: db.connect(cfg.db_path),
@@ -368,6 +368,11 @@ class Services(ScanPlanning):
         # looks once a week (server/health_week.py).
         from .server.health_week import HealthWeek                # noqa: PLC0415
         self.health_week = HealthWeek(self, notify=self._tell_somebody)
+        # The Mac's desktop widgets, when Ninaivu.app has them
+        # (runtime/widgets.py).
+        from .runtime.widgets import WidgetKeeper                 # noqa: PLC0415
+        self.widgets = WidgetKeeper(cfg, lambda: db.connect(cfg.db_path),
+                                    self.health_week.report)
         self.scanner.workload = self.workload
         self.straightener = straighten.Straightener(cfg, self.scanner,
                                                     hold=self.workload.catchup_hold)
@@ -424,7 +429,7 @@ class Services(ScanPlanning):
         from .server.supervisor import Supervisor                 # noqa: PLC0415
         self.supervisor = Supervisor(self.scanner)
         for keeper in (self.digest, self.library_drives, self.index_copy, self.restore_tests,
-                       self.health_week, self.backup_drill):
+                       self.health_week, self.backup_drill, self.widgets):
             keeper.supervisor = self.supervisor
         # The backups, the drive watch and the archive guardian.
         for keeper in (self.backups, self.disks, self.guardian):
@@ -557,7 +562,7 @@ class Services(ScanPlanning):
             db.set_face_person(conn, face_id, person_id, source="confirmed", confidence=1.0)
 
     def _tell_somebody(self, event: str, summary: str, detail: str) -> None:
-        """A notification, if the household has set somewhere to send one."""
+        """A notification: on this Mac, and wherever else the household set."""
         from .utils import notify                                  # noqa: PLC0415
 
         try:
@@ -708,6 +713,7 @@ class Services(ScanPlanning):
         self.digest.start()
         self.disks.start()
         self.health_week.start()
+        self.widgets.start()
         self.library_drives.start()
         self.restore_tests.start()
         self.backup_drill.keep()
@@ -1380,6 +1386,9 @@ class Services(ScanPlanning):
         attempt("the index backup", self.backups.stop)
         attempt("the weekly photograph", self.digest.stop)
         attempt("the drive watch", self.disks.stop)
+        if getattr(self, "widgets", None) is not None:
+            attempt("the desktop widgets", self.widgets.stop)
+        attempt("the window for the iPhone's camera", _close_print_camera)
         attempt("the library drives", self.library_drives.stop)
         attempt("the test restore", self.restore_tests.stop)
         if getattr(self, "backup_drill", None) is not None:
@@ -1580,11 +1589,6 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
                 stamps[path] = seen
             return f"{path}?v={cache[path]}"
 
-        # Only the Windows and Linux builds carry the Tamil font file; every
-        # other build would ask for it and get a 404 on every page. Looked at per
-        # page rather than once, so a font dropped in later is picked up.
-        tamil_font = (Path(app.static_folder or "") / "fonts" / "NotoSansTamil.ttf").is_file()
-
         # `map_tiles` rides along here because the page needs it before any
         # JavaScript runs and there is no inline script to put it in — the
         # policy above forbids one, deliberately.
@@ -1597,7 +1601,7 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
         # Which computer this is, for the sample paths in the console's hints
         # (static/js/i18n.js samplePaths): the folders typed there are on it.
         return {"asset": asset, "map_tiles": bool(getattr(cfg, "map_tiles", False)),
-                "tamil_font": tamil_font, "about": about(), "modules": modules,
+                "about": about(), "modules": modules,
                 "host_os": sys.platform}
 
     @app.after_request
@@ -2063,6 +2067,11 @@ def _maintenance_gate(cfg, user, path: str):  # noqa: ANN001
 
 
 from .server.compress import gzip_text as _gzip_text  # noqa: E402,F401 - the old name
+
+
+def _close_print_camera() -> None:
+    from .runtime import print_camera                        # noqa: PLC0415
+    print_camera.stop()
 
 
 def _cancel_phone_inbox() -> None:

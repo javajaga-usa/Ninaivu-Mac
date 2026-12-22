@@ -1,12 +1,12 @@
-"""Reading what Windows already knows about failing drives.
+"""Reading what macOS already knows about failing drives.
 
-Every case here feeds the watcher a stand-in for what Windows reports — the
-System log's storage events, the physical disks, the volumes — shaped like
-the real thing seen on this household's machine, where a backup drive logged
-791 bad blocks and the library disk lost a journal write when it vanished for
-a moment. Nothing here touches a real drive.
+Every case feeds the watcher a stand-in for what macOS reports: the drives
+with their own SMART record, the volumes on them, and the reads and writes the
+kernel logged as failed. Nothing here touches a real drive.
 """
 
+import json
+import subprocess
 import time
 from types import SimpleNamespace
 
@@ -15,43 +15,42 @@ import pytest
 from ninaivu.storage import db, disk_health
 from ninaivu.storage.disk_health import CRITICAL, DiskWatch, WARNING
 
-NOW = 1_790_000_000.0
+NOW = 1_797_000_000.0
 TB = 1024 ** 4
 
-LIBRARY = {"n": 1, "name": "Seagate BUP RD", "serial": "NA9S8THX", "bus": "USB",
-           "health": "Healthy", "op": "OK"}
-BACKUP = {"n": 3, "name": "Seagate BUP Slim BL", "serial": "NA7Q5ZZZ", "bus": "USB",
-          "health": "Healthy", "op": "OK"}
-SYSTEM = {"n": 0, "name": "AirDisk 512GB SSD", "serial": "0000_0006", "bus": "NVMe",
-          "health": "Healthy", "op": "OK"}
+HEALTHY = {"MEDIA_ERRORS_0": 0, "AVAILABLE_SPARE": 100, "AVAILABLE_SPARE_THRESHOLD": 10,
+           "PERCENTAGE_USED": 1}
 
 
-def volume(letter, free=2 * TB, size=5 * TB, health="Healthy"):
-    return {"l": letter, "label": "", "health": health, "op": "OK",
-            "free": free, "size": size}
+def disk(number, name, key, smart="Verified", **counts):
+    return {"disk": number, "id": key, "name": name, "size": 4 * TB, "bus": "USB",
+            "smart": smart, "counts": {**HEALTHY, **counts}}
 
 
-def bad_block(record, at, disk=3):
-    return {"r": record, "p": "disk", "id": 7, "t": at,
-            "props": [f"\\Device\\Harddisk{disk}\\DR8"],
-            "msg": f"The device, \\Device\\Harddisk{disk}\\DR8, has a bad block."}
+def volume(number, mount, free=2 * TB, size=4 * TB):
+    return {"disk": number, "mount": mount, "free": free, "size": size,
+            "name": "Macintosh HD" if mount == "/" else mount.rsplit("/", 1)[1]}
 
 
-class Windows:
+def failed(number, at, message="I/O error."):
+    return {"disk": number, "at": at, "message": f"{number}s1: {message} {at}"}
+
+
+class Mac:
     """What the probe would have returned. Tests change it between looks."""
 
     def __init__(self):
+        self.disks = [disk("disk0", "Apple SSD", "own"), disk("disk7", "Library SSD", "lib"),
+                      disk("disk9", "Backup HD", "bak", smart="Not Supported")]
+        self.volumes = [volume("disk0", "/"), volume("disk7", "/Volumes/Library"),
+                        volume("disk9", "/Volumes/Backup")]
         self.events = []
-        self.disks = [SYSTEM, LIBRARY, BACKUP]
-        self.parts = [{"n": 0, "l": "C"}, {"n": 1, "l": "E"}, {"n": 3, "l": "F"}]
-        self.volumes = [volume("C", 100 * 1024 ** 3, 500 * 1024 ** 3), volume("E"),
-                        volume("F")]
         self.asked = []
 
     def __call__(self, since):
         self.asked.append(since)
-        return {"events": list(self.events), "disks": list(self.disks),
-                "parts": list(self.parts), "volumes": list(self.volumes)}
+        return {"disks": list(self.disks), "volumes": list(self.volumes),
+                "events": list(self.events)}
 
 
 @pytest.fixture()
@@ -59,202 +58,172 @@ def world(tmp_path):
     path = tmp_path / "index.db"
     db.init_db(path)
     clock = SimpleNamespace(now=NOW)
-    windows = Windows()
+    mac = Mac()
     told = []
-    cfg = SimpleNamespace(roots=[r"E:\MasterArchive"], state_dir=r"C:\Users\x\.ninaivu")
-    watch = DiskWatch(cfg, lambda: db.connect(path), probe=windows,
+    cfg = SimpleNamespace(roots=["/Volumes/Library/Photos"], state_dir="/Users/x/.ninaivu",
+                          mirror_enabled=True, mirror_dir="/Volumes/Backup/copy")
+    watch = DiskWatch(cfg, lambda: db.connect(path), probe=mac,
                       notify=lambda *a: told.append(a), clock=lambda: clock.now)
-    return watch, windows, clock, told
+    return watch, mac, clock, told
 
 
 def drive(report, name):
     return next(d for d in report["drives"] if d["name"] == name)
 
 
-# -- what an event means --------------------------------------------------------
+# -- what a drive says about itself -------------------------------------------
 
-def test_the_events_that_matter_are_named():
-    assert disk_health.classify("disk", 7)[:2] == ("bad_blocks", CRITICAL)
-    assert disk_health.classify("UASPStor", 129)[:2] == ("resets", WARNING)
-    assert disk_health.classify("Microsoft-Windows-Ntfs", 140)[0] == "writes_lost"
-    assert disk_health.classify("disk", 9999) is None
+@pytest.mark.parametrize("change, kind, severity", [
+    ({"smart": "Failing"}, "failing", CRITICAL),
+    ({"MEDIA_ERRORS_0": 3}, "media_errors", CRITICAL),
+    ({"AVAILABLE_SPARE": 4}, "spare_low", CRITICAL),
+    ({"PERCENTAGE_USED": 96}, "worn", WARNING),
+])
+def test_what_a_drive_says_is_wrong_with_it(world, change, kind, severity):
+    watch, mac, _, _ = world
+    mac.disks[1] = disk("disk7", "Library SSD", "lib", **change)
+    found = drive(watch.check(), "Library SSD")
+    assert [p["kind"] for p in found["problems"]] == [kind]
+    assert found["status"] == severity and found["problems"][0]["advice"]
 
 
-def test_a_volume_reported_healthy_is_not_a_problem():
-    assert disk_health.classify("Microsoft-Windows-Ntfs", 98,
-                                "Volume C: is healthy.  No action is needed.") is None
-    assert disk_health.classify("Microsoft-Windows-Ntfs", 98,
-                                "Volume F: needs to be taken offline to perform a "
-                                "Full Repair.") is not None
-
-
-# -- which drive ------------------------------------------------------------------
-
-def test_a_recent_error_is_filed_under_the_drive_by_serial(world):
-    watch, windows, clock, _ = world
-    windows.events = [bad_block(1, NOW - 60)]
+def test_healthy_drives_say_so_and_what_they_are_for(world):
+    watch, _, _, told = world
     report = watch.check()
-    backup = drive(report, "Seagate BUP Slim BL")
-    assert backup["status"] == CRITICAL
-    assert backup["problems"][0]["count"] == 1 and backup["letters"] == ["F"]
+    assert report["supported"] and report["worst"] == "ok" and told == []
+    assert drive(report, "Library SSD")["used_for"] == ["library"]
+    assert drive(report, "Backup HD")["used_for"] == ["second copy"]
+    assert drive(report, "Apple SSD")["used_for"] == ["Ninaivu's own records"]
+    # A drive whose box keeps its record to itself is not called healthy by it.
+    assert drive(report, "Library SSD")["tells"] and not drive(report, "Backup HD")["tells"]
 
 
-def test_a_week_old_error_from_before_watching_is_not_guessed_at(world):
-    """Disk numbers change as USB drives come and go: "Disk 3" last week need
-    not be the drive that is Disk 3 now."""
-    watch, windows, _, _ = world
-    windows.events = [bad_block(1, NOW - 3 * 86400)]
+def test_a_library_drive_that_is_away_is_not_taken_for_the_macs_own(world):
+    watch, mac, _, _ = world
+    mac.volumes = [volume("disk0", "/")]
+    assert drive(watch.check(), "Apple SSD")["used_for"] == ["Ninaivu's own records"]
+
+
+def test_only_a_drive_ninaivu_uses_is_called_nearly_full(world):
+    watch, mac, _, _ = world
+    mac.volumes[1] = volume("disk7", "/Volumes/Library", free=TB // 100)
+    mac.volumes.append(volume("disk9", "/Volumes/Other", free=0))
     report = watch.check()
-    assert drive(report, "Seagate BUP Slim BL")["status"] == "ok"
-    old = drive(report, "A drive Windows called Disk 3")
-    assert old["status"] == CRITICAL and not old["connected"]
+    assert drive(report, "Library SSD")["problems"][0]["kind"] == "low_space"
+    assert drive(report, "Backup HD")["status"] == "ok"
 
 
-def test_an_error_between_two_looks_is_filed_when_the_number_held(world):
-    watch, windows, clock, _ = world
-    watch.check()
-    clock.now += disk_health.EVERY
-    windows.events = [bad_block(2, clock.now - 120)]
-    report = watch.check()
-    assert drive(report, "Seagate BUP Slim BL")["problems"][0]["kind"] == "bad_blocks"
+# -- failed reads and writes ----------------------------------------------------
 
-
-def test_a_drive_replugged_between_looks_does_not_inherit_the_errors(world):
-    """Disk 3 was the backup drive at one look and a different drive at the
-    next; an error in between could have been either, so it is neither's."""
-    watch, windows, clock, _ = world
-    watch.check()
-    clock.now += disk_health.EVERY
-    other = {"n": 3, "name": "SanDisk Extreme", "serial": "SD55AE", "bus": "USB",
-             "health": "Healthy", "op": "OK"}
-    windows.disks = [SYSTEM, LIBRARY, other]
-    windows.events = [bad_block(3, clock.now - 120)]
-    report = watch.check()
-    assert drive(report, "SanDisk Extreme")["status"] == "ok"
-    assert drive(report, "A drive Windows called Disk 3")["status"] == CRITICAL
-
-
-def test_a_file_system_event_is_filed_by_the_serial_it_names(world):
-    watch, windows, _, _ = world
-    windows.events = [{"r": 5, "p": "Microsoft-Windows-Ntfs", "id": 140, "t": NOW - 86400,
-                       "props": ["2", "E:", "23", "\\Device\\HarddiskVolume8",
-                                 "-1073741810", "x", "8", "Seagate ", "16", "BUP RD",
-                                 "4", "0304", "8", "NA9S8THX"],
-                       "msg": "The system failed to flush data to the transaction log."}]
-    report = watch.check()
-    library = drive(report, "Seagate BUP RD")
-    assert library["used_for"] == ["library"]
-    assert "unplugged" in library["problems"][0]["advice"]
-    # One lost write is what a drive yanked mid-copy leaves: worth a look.
-    assert library["status"] == WARNING
-
-
-def test_a_drive_that_keeps_losing_writes_is_failing(world):
-    watch, windows, _, _ = world
-    windows.events = [{"r": 20 + n, "p": "Ntfs", "id": 50, "t": NOW - 3600 * n,
-                       "props": ["", r"F:\$Extend\$UsnJrnl:$J"], "msg": "Delayed Write Failed"}
-                      for n in range(3)]
-    assert drive(watch.check(), "Seagate BUP Slim BL")["status"] == CRITICAL
-
-
-def test_a_usb_reset_is_filed_with_the_disk_that_failed_at_that_moment(world):
-    watch, windows, _, _ = world
-    windows.events = [
-        {"r": 7, "p": "UASPStor", "id": 129, "t": NOW - 60,
-         "props": ["\\Device\\RaidPort5"], "msg": "Reset to device was issued."},
-        {"r": 8, "p": "disk", "id": 153, "t": NOW - 58,
-         "props": ["\\Device\\Harddisk3\\DR5", "0x12", "3"], "msg": "retried"},
-    ]
-    kinds = {p["kind"] for p in drive(watch.check(), "Seagate BUP Slim BL")["problems"]}
-    assert kinds == {"resets", "retried"}
-
-
-def test_the_same_event_seen_twice_is_counted_once(world):
-    watch, windows, clock, _ = world
-    windows.events = [bad_block(1, NOW - 60)]
-    watch.check()
-    clock.now += 60
-    report = watch.check()
-    assert drive(report, "Seagate BUP Slim BL")["problems"][0]["count"] == 1
-
-
-def test_later_looks_ask_only_for_what_is_new(world):
-    watch, windows, clock, _ = world
-    watch.check()
-    clock.now += disk_health.EVERY
-    watch.check()
-    assert windows.asked[0] == disk_health.WINDOW
-    assert windows.asked[1] < disk_health.EVERY + 300
-
-
-# -- what Windows says about health and space ----------------------------------------
-
-def test_a_volume_windows_calls_unhealthy_is_critical(world):
-    watch, windows, _, _ = world
-    windows.volumes[2] = volume("F", health="Warning")
-    assert drive(watch.check(), "Seagate BUP Slim BL")["status"] == CRITICAL
-
-
-def test_a_nearly_full_library_drive_is_worth_watching(world):
-    watch, windows, _, _ = world
-    windows.volumes[1] = volume("E", free=10 * 1024 ** 3)
-    library = drive(watch.check(), "Seagate BUP RD")
-    assert library["status"] == WARNING
-    assert library["problems"][0]["kind"] == "low_space"
-
-
-def test_a_nearly_full_drive_ninaivu_does_not_use_is_not(world):
-    watch, windows, _, _ = world
-    windows.volumes[2] = volume("F", free=1024 ** 3)
-    assert drive(watch.check(), "Seagate BUP Slim BL")["status"] == "ok"
-
-
-def test_quiet_drives_are_listed_as_healthy(world):
-    watch, _, _, _ = world
-    report = watch.check()
-    assert {d["status"] for d in report["drives"]} == {"ok"}
-    assert drive(report, "AirDisk 512GB SSD")["used_for"] == ["Ninaivu's own records"]
-
-
-# -- telling somebody --------------------------------------------------------------
-
-def test_a_failing_drive_is_reported_once_not_every_ten_minutes(world):
-    watch, windows, clock, told = world
-    windows.events = [bad_block(1, NOW - 60)]
-    watch.check()
+def test_a_few_failed_reads_are_worth_watching_and_many_are_not_a_cable(world):
+    watch, mac, clock, told = world
+    mac.events = [failed("disk7", NOW - n) for n in range(3)]
+    found = drive(watch.check(), "Library SSD")
+    assert found["status"] == WARNING and found["problems"][0]["count"] == 3 and told == []
+    clock.now += 600
+    mac.events = [failed("disk7", clock.now - n) for n in range(30)]
+    assert drive(watch.check(), "Library SSD")["status"] == CRITICAL
     assert len(told) == 1 and told[0][0] == "disk_health"
-    assert "Seagate BUP Slim BL may be failing" == told[0][1]
-    for _ in range(5):
-        clock.now += disk_health.EVERY
-        watch.check()
-    assert len(told) == 1
 
 
-def test_it_is_reported_again_only_for_something_new_and_not_within_a_day(world):
-    watch, windows, clock, told = world
-    windows.events = [bad_block(1, NOW - 60)]
+def test_the_same_error_read_twice_is_counted_once(world):
+    watch, mac, clock, _ = world
+    mac.events = [failed("disk7", NOW - 5)]
     watch.check()
-    clock.now += 2 * 86400                 # a day and more, nothing new
-    watch.check()
-    assert len(told) == 1
     clock.now += 60
-    windows.events = [bad_block(9, clock.now - 30)]
+    assert drive(watch.check(), "Library SSD")["problems"][0]["count"] == 1
+
+
+def test_an_error_stays_with_its_drive_when_the_numbers_change(world):
+    watch, mac, clock, _ = world
+    mac.events = [failed("disk9", NOW - 5)]
+    watch.check()
+    clock.now += 600
+    mac.events = []
+    mac.disks = [mac.disks[0], disk("disk9", "Library SSD", "lib")]     # another drive's number now
+    mac.volumes = [volume("disk0", "/"), volume("disk9", "/Volumes/Library")]
+    report = watch.check()
+    assert drive(report, "Library SSD")["status"] == "ok"
+    backup = drive(report, "Backup HD")
+    assert not backup["connected"] and backup["names"] == ["Backup"]
+
+
+def test_errors_of_a_drive_that_dropped_off_are_filed_under_it(world):
+    watch, mac, clock, _ = world
+    watch.check()
+    clock.now += 600
+    del mac.disks[2], mac.volumes[2]
+    mac.events = [failed("disk9", clock.now - 5), failed("disk22", clock.now - 5)]
+    report = watch.check()
+    assert drive(report, "Backup HD")["problems"][0]["count"] == 1
+    assert len(report["drives"]) == 3, "a disk image's error is nobody's"
+
+
+def test_the_first_look_goes_back_an_hour_and_later_ones_to_the_last(world):
+    watch, mac, clock, _ = world
+    watch.check()
+    clock.now += 600
+    watch.check()
+    assert mac.asked == [3600.0, 720.0]
+
+
+# -- telling somebody -------------------------------------------------------------
+
+def test_a_failing_drive_is_told_once_and_again_only_when_it_is_worse(world):
+    watch, mac, clock, told = world
+    mac.disks[1] = disk("disk7", "Library SSD", "lib", MEDIA_ERRORS_0=2)
+    for _ in range(3):
+        watch.check()
+        clock.now += 2 * 24 * 3600
+    assert len(told) == 1
+    event, summary, detail = told[0]
+    assert event == "disk_health" and summary == "Library SSD may be failing"
+    assert "library" in detail and "Copy anything irreplaceable" in detail
+    assert "/Volumes" not in detail, "a notice never says where files are"
+    mac.disks[1] = disk("disk7", "Library SSD", "lib", MEDIA_ERRORS_0=9)
+    watch.check()
     watch.check()
     assert len(told) == 2
 
 
-def test_it_is_written_to_the_log_for_the_problem_list(world, caplog):
-    import logging
-    watch, windows, _, _ = world
-    windows.events = [bad_block(1, NOW - 60), bad_block(2, NOW - 50)]
-    with caplog.at_level(logging.WARNING, logger="ninaivu.storage.disk_health"):
-        watch.check()
-    assert any("2 new bad blocks" in r.getMessage() for r in caplog.records)
+# -- asking macOS -------------------------------------------------------------------
+
+def test_macos_answers_are_read(monkeypatch):
+    """The shapes ``diskutil``, ``mount`` and ``log`` really answer with, an
+    external APFS drive's: its volume is on a made-up disk of its own."""
+    import plistlib
+    answers = {
+        ("list",): {"AllDisksAndPartitions": [{"DeviceIdentifier": "disk7", "Partitions": [
+            {"DeviceIdentifier": "disk7s1", "DiskUUID": "FE4A", "Size": 4000}]}]},
+        ("info",): {"MediaName": "Extreme 55AE", "Size": 4000, "BusProtocol": "USB",
+                    "SMARTStatus": "Verified",
+                    "SMARTDeviceSpecificKeysMayVaryNotGuaranteed": {"MEDIA_ERRORS_0": 0}},
+        ("apfs",): {"Containers": [{"ContainerReference": "disk8", "PhysicalStores": [
+            {"DeviceIdentifier": "disk7s1"}]}]}}
+    lines = [json.dumps({"timestamp": "2026-12-21 10:00:00.000000-0600",
+                         "eventMessage": "disk8s1: I/O error."}),
+             json.dumps({"count": 1, "finished": 1})]
+
+    def run(command, **_):
+        if command[0].endswith("diskutil"):
+            return SimpleNamespace(stdout=plistlib.dumps(answers[(command[1],)]), returncode=0)
+        if command[0].endswith("mount"):
+            return SimpleNamespace(stdout="/dev/disk8s1 on /Volumes/My Photos (x) (apfs, local)\n"
+                                          "//me@nas/N300 on /Volumes/N300 (smbfs)\n", returncode=0)
+        return SimpleNamespace(stdout="\n".join(lines), returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(disk_health.sys, "platform", "darwin")
+    monkeypatch.setattr(disk_health.shutil, "disk_usage",
+                        lambda path: SimpleNamespace(free=1000, total=4000))
+    found = disk_health.read_mac(600)
+    assert [(d["disk"], d["id"], d["name"]) for d in found["disks"]] == [
+        ("disk7", "FE4A", "Extreme 55AE")]
+    assert [(v["disk"], v["mount"]) for v in found["volumes"]] == [("disk7", "/Volumes/My Photos (x)")]
+    assert [e["disk"] for e in found["events"]] == ["disk7"]
 
 
-# -- where it cannot see ---------------------------------------------------------------
-
-def test_off_windows_it_says_it_cannot_see_rather_than_all_is_well(tmp_path):
+def test_off_a_mac_it_says_it_cannot_see_rather_than_all_is_well(tmp_path):
     db.init_db(tmp_path / "i.db")
     watch = DiskWatch(SimpleNamespace(roots=[], state_dir=""),
                       lambda: db.connect(tmp_path / "i.db"), probe=lambda since: None)
@@ -266,11 +235,10 @@ def test_a_probe_that_fails_is_reported_not_raised(world):
     watch, _, _, _ = world
 
     def broken(since):
-        raise RuntimeError("PowerShell is not available")
+        raise RuntimeError("diskutil did not answer")
 
     watch._probe = broken
-    report = watch.check()
-    assert "PowerShell" in report["error"]
+    assert "diskutil" in watch.check()["error"]
 
 
 # -- the console ------------------------------------------------------------------------
@@ -279,13 +247,12 @@ def test_the_console_shows_and_checks_the_drives(app, people):
     from conftest import ADMIN, FAMILY, login
 
     services = app.config["MV_SERVICES"]
-    windows = Windows()
-    windows.events = [bad_block(1, time.time() - 30)]
-    services.disks._probe = windows
-    services.disks.cfg = SimpleNamespace(roots=[r"E:\MasterArchive"], state_dir="")
+    mac = Mac()
+    mac.disks[2] = disk("disk9", "Backup HD", "bak", smart="Failing")
+    services.disks._probe = mac
     admin = login(app.test_client(), *ADMIN)
     report = admin.post("/api/admin/disks/check").get_json()
-    assert drive(report, "Seagate BUP Slim BL")["status"] == CRITICAL
-    assert admin.get("/api/admin/disks").get_json()["checked_at"]
+    assert drive(report, "Backup HD")["status"] == CRITICAL
+    assert admin.get("/api/admin/disks").get_json()["checked_at"] <= time.time()
     family = login(app.test_client(), *FAMILY)
     assert family.get("/api/admin/disks").status_code in (401, 403, 404)

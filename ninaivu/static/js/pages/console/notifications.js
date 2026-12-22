@@ -18,7 +18,7 @@ function describeNotifications(data) {
   if (!state) return;
   state.textContent = data.configured
     ? i18n.t('Notifications are on.')
-    : i18n.t('Nothing is being sent — add a webhook or an email address.');
+    : i18n.t('Nothing is being sent — turn on this Mac, or add a webhook or an email address.');
 }
 
 /** The settings the server sent: the events to tick, the form and the line. */
@@ -50,6 +50,8 @@ export function render(settings) {
 function fillNotificationForm(form) {
   if (!form) return;              // a server from before it said
   const set = (id, value) => { const input = $(id); if (input) input.value = value ?? ''; };
+  const mac = $('#notify-mac');
+  if (mac) mac.checked = form.mac !== false;
   set('#notify-webhook', form.webhook);
   set('#notify-smtp-host', form.smtp_host);
   set('#notify-smtp-port', form.smtp_port || 587);
@@ -74,6 +76,7 @@ export function wire(context) {
     const events = [...document.querySelectorAll('#notify-events input:checked')].map((i) => i.value);
     try {
       const result = await admin.postAdminNotifications({ body: {
+        mac: Boolean($('#notify-mac')?.checked),
         webhook: $('#notify-webhook')?.value || '',
         smtp_host: $('#notify-smtp-host')?.value || '',
         smtp_port: Number($('#notify-smtp-port')?.value || 587),
@@ -93,8 +96,8 @@ export function wire(context) {
     try {
       const result = await admin.postAdminNotificationsTest();
       toast(result.sent
-        ? i18n.t('Sent. Check wherever you pointed it.')
-        : i18n.t('Nothing was sent: {reason}', { reason: result.reason || result.webhook || result.email }),
+        ? i18n.t('Sent. Look at the corner of the Mac\'s screen, or wherever you pointed it.')
+        : i18n.t('Nothing was sent: {reason}', { reason: result.reason || result.mac || result.webhook || result.email }),
         !result.sent);
     } catch (exc) {
       toast(exc.message, true);

@@ -58,11 +58,6 @@ def test_check_boxes_are_drawn_at_no_weight():
         assert rule.strip().startswith(":where("), rule
 
 
-def test_tamil_is_not_tightened():
-    text = (CSS / "premium.css").read_text(encoding="utf-8")
-    assert ":lang(ta) .btn { letter-spacing: 0; }" in text
-
-
 def _layers(value: str) -> list[str]:
     """A box-shadow's layers: its commas outside brackets."""
     layers, depth, start = [], 0, 0

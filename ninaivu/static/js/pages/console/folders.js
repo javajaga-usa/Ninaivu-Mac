@@ -298,7 +298,7 @@ function renderFolderRule(data) {
 /** At the Ninaivu computer: open this folder in Finder or Explorer, where
  *  the files really are. Elsewhere the button is not shown at all. */
 function revealFolderButton(data) {
-  const button = el('button', 'btn ghost small', i18n.t('Show in Finder or Explorer'));
+  const button = el('button', 'btn ghost small', i18n.t('Show in Finder'));
   button.type = 'button';
   button.id = 'fold-reveal-folder';
   button.title = data.path || '';

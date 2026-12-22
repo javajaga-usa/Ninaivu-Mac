@@ -568,6 +568,14 @@ admin | POST                 | /api/portrait/analyse | family | writes | same or
 home  | POST                 | /api/portrait/analyse | family | writes | same origin | api.portrait_analyse | -
 admin | GET                  | /api/preview/<int:asset_id> | guest | reads | - | api.still_preview | -
 home  | GET                  | /api/preview/<int:asset_id> | guest | reads | - | api.still_preview | -
+admin | POST                 | /api/prints/camera | family | writes | same origin | api.prints_camera | scan_prints
+home  | POST                 | /api/prints/camera | family | writes | same origin | api.prints_camera | scan_prints
+admin | DELETE               | /api/prints/camera/<token> | family | writes | same origin | api.prints_camera_close | scan_prints
+home  | DELETE               | /api/prints/camera/<token> | family | writes | same origin | api.prints_camera_close | scan_prints
+admin | GET                  | /api/prints/camera/<token> | family | reads | - | api.prints_camera_state | scan_prints
+home  | GET                  | /api/prints/camera/<token> | family | reads | - | api.prints_camera_state | scan_prints
+admin | POST                 | /api/prints/camera/<token>/take | family | writes | same origin | api.prints_camera_take | scan_prints
+home  | POST                 | /api/prints/camera/<token>/take | family | writes | same origin | api.prints_camera_take | scan_prints
 admin | GET                  | /api/prints/capabilities | family | reads | - | api.prints_capabilities | scan_prints
 home  | GET                  | /api/prints/capabilities | family | reads | - | api.prints_capabilities | scan_prints
 admin | POST                 | /api/prints/detect | family | writes | same origin | api.prints_detect | scan_prints

@@ -39,6 +39,8 @@ export class PrintScan {
     this.toast = toast || (() => {});
     this.openFolder = openFolder || (() => {});
     this.batch = null;
+    /** The Mac's window being waited for: { id }, or null. */
+    this.window = null;
     this.busy = false;
     this.folder = '';
   }
@@ -52,6 +54,7 @@ export class PrintScan {
       if (event.key === 'Escape') this.close();
     });
     $('#prints-camera').addEventListener('click', () => $('#prints-camera-input').click());
+    $('#prints-iphone').addEventListener('click', () => this.iphone());
     $('#prints-choose').addEventListener('click', () => $('#prints-input').click());
     for (const id of ['#prints-camera-input', '#prints-input']) {
       $(id).addEventListener('change', (event) => {
@@ -94,6 +97,7 @@ export class PrintScan {
   }
 
   close() {
+    this.leaveIphone();
     if (this.busy) {
       this.toast(i18n.t('Keep this page open until the prints are saved.'));
       return;
@@ -102,6 +106,7 @@ export class PrintScan {
   }
 
   reset() {
+    this.leaveIphone();
     this.batch = null;
     this.folder = '';
     $('#prints-pick').hidden = false;
@@ -134,6 +139,8 @@ export class PrintScan {
     if (!caps.restore) faces.checked = false;
     bigger.disabled = !caps.upscale;
     if (!caps.upscale) bigger.value = '0';
+    // Only on the Mac Ninaivu runs on, where the window can open.
+    $('#prints-iphone').hidden = !caps.iphone;
     $('#prints-missing').hidden = caps.restore && caps.upscale;
   }
 
@@ -162,6 +169,65 @@ export class PrintScan {
       this.busy = false;
       $('#prints-progress').hidden = true;
     }
+  }
+
+  /** On the Mac itself: a window of the Mac's own opens the iPhone's camera
+   *  (ninaivu/runtime/print_camera.py), and what it took comes back here as
+   *  if it had been chosen. */
+  async iphone() {
+    if (this.busy || this.window) return;
+    const waiting = { id: '' };
+    this.window = waiting;
+    this.status(i18n.t('Opening a window on this Mac…'));
+    try {
+      waiting.id = (await call('/api/prints/camera', { method: 'POST' })).id;
+      if (this.window !== waiting) {                  // the page was closed meanwhile
+        this.closeWindow(waiting.id);
+        return;
+      }
+      this.status(i18n.t('Take the photos in the Ninaivu window on this Mac.'));
+      let state = 'open';
+      while (state === 'open') {
+        await sleep(1000);
+        if (this.window !== waiting) return;
+        ({ state } = await call(`/api/prints/camera/${waiting.id}`));
+      }
+      if (this.window !== waiting) return;
+      if (state !== 'done') {
+        this.status(i18n.t('No photos were taken.'));
+        this.closeWindow(waiting.id);
+        return;
+      }
+      this.busy = true;
+      this.status(i18n.t('Looking for prints…'));
+      this.progress(0, 0);
+      const batch = await call(`/api/prints/camera/${waiting.id}/take`, { method: 'POST' });
+      this.batch = batch;
+      this.capabilities(batch.capabilities);
+      this.review(batch);
+    } catch (err) {
+      if (this.window === waiting) {
+        this.status(i18n.t('Could not read the photo: {reason}', { reason: err.message }));
+      }
+    } finally {
+      if (this.window === waiting) {
+        this.window = null;
+        this.busy = false;
+        $('#prints-progress').hidden = true;
+      }
+    }
+  }
+
+  /** Stop waiting for the iPhone, and close the Mac's window. */
+  leaveIphone() {
+    if (!this.window || this.busy) return;
+    const { id } = this.window;
+    this.window = null;
+    if (id) this.closeWindow(id);
+  }
+
+  closeWindow(id) {
+    call(`/api/prints/camera/${id}`, { method: 'DELETE' }).catch(() => { /* closed already */ });
   }
 
   review(batch) {

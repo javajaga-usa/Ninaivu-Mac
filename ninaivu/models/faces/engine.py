@@ -19,7 +19,7 @@ engine reports itself unavailable and every caller carries on without faces —
 the same contract :mod:`ninaivu.ai` keeps.
 
 A second pair can take their place: InsightFace's SCRFD detector and ArcFace
-recogniser (:mod:`ninaivu.models.faces.arcface`, run by ONNX Runtime), chosen
+recogniser (:mod:`ninaivu.models.faces.arcface`, run by Core ML), chosen
 with the ``face_model`` setting once downloaded from the AI models page. The
 engine drives either through one shape — detector rows of a box, five
 landmarks and a score; a recogniser that aligns and embeds one row — so the
@@ -442,14 +442,9 @@ class FaceEngine:
         return True
 
     def _load_arcface(self) -> None:
-        """InsightFace's pair, through ONNX Runtime. One object serves as
+        """InsightFace's pair, through Core ML (or ONNX Runtime). One object serves as
         both detector and recogniser; the rest of the engine asks it through
         :meth:`_detect_rows` and :meth:`_align_and_embed`."""
-        import importlib.util                                 # noqa: PLC0415
-
-        if importlib.util.find_spec("onnxruntime") is None:
-            self.unavailable_reason = said("ONNX Runtime is not installed (the console's Extras page, or requirements/requirements-ai-local.txt)")
-            return
         from . import arcface                              # noqa: PLC0415
 
         directory = models_dir(self.state_dir)
@@ -463,6 +458,9 @@ class FaceEngine:
             self._waiting_for_files = True
             return
         self._waiting_for_files = False
+        if not arcface.runnable():
+            self.unavailable_reason = said("Core ML could not be used on this Mac: the ArcFace models need Apple's Command Line Tools (xcode-select --install)")
+            return
         try:
             pair = arcface.Recogniser(directory / Path(files["detector"]["file"]).parent,
                                       device=self.device)

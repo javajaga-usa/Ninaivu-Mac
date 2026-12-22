@@ -240,7 +240,7 @@ def test_the_app_intents_compile(tmp_path):
     """
     from ninaivu.runtime import apple                              # noqa: PLC0415
 
-    compilers = apple._swiftc()                                       # noqa: SLF001
+    compilers = apple.compilers()
     assert compilers, "no Swift compiler, though the test says there is one"
     out = tmp_path / "intents"
     done = None
@@ -368,7 +368,7 @@ def test_the_intents_client_talks_to_a_running_ninaivu(tmp_path, app, people,
     main.write_text(_SWIFT_PROBE_MAIN)
     probe = tmp_path / "probe"
 
-    compilers = apple._swiftc()                                       # noqa: SLF001
+    compilers = apple.compilers()
     done = None
     for compiler in compilers:
         arguments = [compiler, "-O", "-target", "arm64-apple-macos14.0"]

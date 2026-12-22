@@ -44,20 +44,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 world. Natural Earth, `ne_110m_admin_0_countries`, generalised. Public
 domain; no attribution required. <https://www.naturalearthdata.com>
 
-### Noto Sans Tamil (Windows build only)
-
-`ninaivu/static/fonts/NotoSansTamil.ttf` — the Tamil font of the Windows
-installer, fetched by `installers/windows/build.ps1` from
-[google/fonts](https://github.com/google/fonts/tree/main/ofl/notosanstamil)
-at a pinned commit and checked by SHA-256. Copyright 2022 The Noto Project
-Authors. SIL Open Font License 1.1; the licence travels beside the font as
-`NotoSansTamil-OFL.txt`. Other builds use the device's own Tamil font, and
-Apple devices prefer their own Tamil Sangam MN everywhere.
-
 ### Noto Serif, Noto Sans and their Tamil faces (the PDF guides only)
 
-The guide PDFs (`docs/Ninaivu-guide.pdf`, `docs/Ninaivu-guide-ta.pdf`,
-`docs/Ninaivu-admin-guide.pdf`) are printed from the Debian/Ubuntu package
+The guide PDFs (`docs/Ninaivu-guide.pdf`, `docs/Ninaivu-admin-guide.pdf`) are printed from the Debian/Ubuntu package
 `fonts-noto-core`, and the subset of each face they use is embedded in the PDF.
 The fonts are not part of any installer or of this repository. Copyright The
 Noto Project Authors. SIL Open Font License 1.1, which allows embedding in documents.

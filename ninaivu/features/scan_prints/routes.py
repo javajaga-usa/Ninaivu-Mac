@@ -32,10 +32,13 @@ import threading
 from pathlib import Path
 
 from flask import abort, jsonify, make_response, request
+from werkzeug.datastructures import FileStorage
 
 from ...media import jobs, print_scan
 from ...media.jobs import JobError
 from ...media.phone_backup import has_room
+from ...runtime import print_camera
+from ...server import auth
 from ...server.auth import current_user, require_family
 from ...utils.filenames import safe_filename
 from ...api._body import json_object
@@ -74,7 +77,14 @@ def _capabilities() -> dict:
         "max_photos": print_scan.MAX_PHOTOS,
         "max_photo_mb": print_scan.MAX_PHOTO_BYTES // (1024 * 1024),
         "folder": print_scan.FOLDER,
+        "iphone": _at_the_mac() and print_camera.available(),
     }
+
+
+def _at_the_mac() -> bool:
+    """Whether the browser is on the Mac Ninaivu runs on: the window for the
+    iPhone's camera opens there, in front of whoever sits at it."""
+    return auth.request_is_local(int(getattr(_cfg(), "trusted_proxies", 0) or 0))
 
 
 @bp.get("/api/prints/capabilities")
@@ -160,10 +170,73 @@ def prints_detect():
     if len(files) > print_scan.MAX_PHOTOS:
         abort(400, description=Said("Up to {max_photos} photographs at a time.", max_photos=print_scan.MAX_PHOTOS))
 
+    return jsonify(_found(files))
+
+
+def _found(files) -> dict:
+    """The photographs held and looked at, as the screen is told of them."""
     token, answer, seen = hold(files)
     guess = print_scan.guess_decade([item.image for item in seen][:24], _engine())
-    return jsonify({"session": token, "photos": answer, "guess": guess,
-                    "capabilities": _capabilities()})
+    return {"session": token, "photos": answer, "guess": guess,
+            "capabilities": _capabilities()}
+
+
+# ---------------------------------------------------------------------------
+# The iPhone's camera, from the Mac (runtime/print_camera.py)
+# ---------------------------------------------------------------------------
+
+def _window(token: str) -> print_camera.Window:
+    window = print_camera.find(token, current_user().id) if _at_the_mac() else None
+    if window is None:
+        abort(404)
+    return window
+
+
+@bp.post("/api/prints/camera")
+@require_family
+def prints_camera():
+    """Open the window that photographs prints with an iPhone."""
+    _where()
+    if not _at_the_mac() or not print_camera.available():
+        abort(404)
+    token = print_camera.start(Path(_cfg().state_dir), current_user().id, print_scan.MAX_PHOTOS)
+    if token is None:
+        return jsonify(error="The window for the iPhone's camera is open already."), 409
+    return jsonify(id=token), 202
+
+
+@bp.get("/api/prints/camera/<token>")
+@require_family
+def prints_camera_state(token: str):
+    return jsonify(state=_window(token).state())
+
+
+@bp.post("/api/prints/camera/<token>/take")
+@require_family
+def prints_camera_take(token: str):
+    """Look for the prints in what the iPhone sent, as if it had been chosen
+    on the page."""
+    _where()
+    window = _window(token)
+    if window.state() != print_camera.DONE:
+        abort(409, description="No photographs came from the iPhone.")
+    opened = []
+    try:
+        for path in window.photographs()[:print_scan.MAX_PHOTOS]:
+            opened.append(FileStorage(path.open("rb"), filename=f"iPhone {path.name}"))
+        return jsonify(_found(opened))
+    finally:
+        for upload in opened:
+            upload.close()
+        print_camera.close(window)
+
+
+@bp.delete("/api/prints/camera/<token>")
+@require_family
+def prints_camera_close(token: str):
+    """The page was closed: so is the window."""
+    print_camera.close(_window(token))
+    return jsonify(ok=True)
 
 
 def _picks(raw, meta) -> list[tuple[int, int]]:

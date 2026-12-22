@@ -8,14 +8,11 @@
 #
 #   pip install -r requirements/requirements-image-engine.txt
 #
-# The same ONNX Runtime as requirements-ai-local.txt (on Windows the DirectML
-# build, which answers to the same import), so the two files never put two
-# builds of it in one environment. The models themselves are downloaded from
+# The same ONNX Runtime as requirements-ai-local.txt. The models themselves are downloaded from
 # the AI models page, pinned by size and checksum.
 #
 # Then switch on `ai_runtime` (Settings → Advanced).
-onnxruntime-directml>=1.24,<2; sys_platform == 'win32'
 # No onnxruntime build for Python 3.15 yet (microsoft/onnxruntime#33271): left
 # out there, and back by itself once one ships and this marker is lifted.
-onnxruntime>=1.24,<2; sys_platform != 'win32' and python_version < '3.15'
+onnxruntime>=1.24,<2; python_version < '3.15'
 tokenizers>=0.23.3,<1

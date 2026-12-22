@@ -15,6 +15,8 @@ from PIL import Image
 # its Swift helper on a fresh runner. tests/test_apple_ai.py turns it on
 # where it is the subject.
 os.environ.setdefault("NINAIVU_APPLE_AI", "0")
+# No test puts a notification on the screen of whoever runs the tests.
+os.environ.setdefault("NINAIVU_MAC_NOTICES", "0")
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

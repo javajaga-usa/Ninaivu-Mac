@@ -1,19 +1,18 @@
 # Technical administrator guide
 
 This page is for whoever looks after the technical side of Ninaivu: the
-source code, Docker, running from a checkout, the command line, environment
+source code, running from a checkout, the command line, environment
 variables and where to report a problem. The [guide](index.md) tells a
-household how to set up Ninaivu with the download for their computer and
-use it. This page is in English only.
+household how to set up Ninaivu with the download and use it.
 
 ## Where things are
 
 | | |
 | --- | --- |
-| Source code | <https://github.com/javajaga-usa/Ninaivu> |
-| Downloads (the page the guide points to) | <https://github.com/javajaga-usa/Ninaivu/releases/latest> |
-| Reporting a problem | <https://github.com/javajaga-usa/Ninaivu/issues> |
-| Extensions (Creative Studio, Gemini and the rest) | <https://github.com/javajaga-usa/Ninaivu/tree/main/extensions> |
+| Source code | <https://github.com/javajaga-usa/Ninaivu-Spectrum> |
+| Downloads (the page the guide points to) | <https://github.com/javajaga-usa/Ninaivu-Spectrum/releases/latest> |
+| Reporting a problem | <https://github.com/javajaga-usa/Ninaivu-Spectrum/issues> |
+| Extensions (Creative Studio, Gemini and the rest) | <https://github.com/javajaga-usa/Ninaivu-Spectrum/tree/main/extensions> |
 | The docs site | <https://javajaga-usa.github.io/Ninaivu/> |
 
 When reporting a problem, say which version (**System → Home & extensions** shows it
@@ -21,84 +20,10 @@ under *This home*), what was done, and what the log said.
 
 ## More on the downloads
 
-Windows x64 and Apple-silicon Mac downloads are portable folders, each with
-its own Python and packages. Their index, settings and models are in `data/`,
+The download is a portable folder with its own Python and packages. Its index, settings and models are in `data/`,
 logs in `logs/`, and Control Panel files in `data/control/.ninaivu-control`.
 The Mac app moved alone into Applications instead uses `~/.ninaivu` and
 `~/Library/Application Support/Ninaivu`.
-
-Linux x64 uses `Ninaivu-<version>-linux-x64.deb`, tested on Ubuntu and Debian
-13. Install with `sudo apt install ./Ninaivu-<version>-linux-x64.deb`.
-The package owns `/opt/ninaivu`, `/usr/bin/ninaivu` and the applications-menu
-entry. Each user's index, settings, accounts, models, logs and optional extras
-stay in `~/.ninaivu`; package upgrades and removal preserve that folder.
-`NINAIVU_STATE_DIR` overrides this location. Extras use a writable private
-venv in the state folder; the bundled core runtime remains package-owned.
-
-Run `ninaivu` for the Control Panel, `ninaivu --tray` to start minimised,
-`ninaivu --server [PHOTOS] [options]` for the server alone, or
-`ninaivu --where` to print the folders. There is no arm64 release download.
-An older portable copy using `~/.ninaivu` shares that state after it is stopped.
-For an app-local `data/` index, stop the old copy and copy the state to
-`~/.ninaivu`, or set `NINAIVU_STATE_DIR` to the existing state location.
-
-### The Linux system service
-
-The Debian package does not enable a system service automatically. Install it,
-create a service account with a writable home, then adapt the example unit:
-
-```ini
-User=ninaivu
-Group=ninaivu
-WorkingDirectory=/opt/ninaivu
-Environment=NINAIVU_STATE_DIR=/var/lib/ninaivu/state
-ExecStart=/usr/bin/ninaivu --server /var/lib/ninaivu/photos --port 5000
-ReadWritePaths=/var/lib/ninaivu
-```
-
-```bash
-sudo apt install ./Ninaivu-<version>-linux-x64.deb
-sudo useradd --system --user-group --create-home --home-dir /var/lib/ninaivu --shell /usr/sbin/nologin ninaivu
-sudo cp installers/systemd/ninaivu.service /etc/systemd/system/   # edited as above
-sudo systemctl daemon-reload
-sudo systemctl enable --now ninaivu
-```
-
-A library elsewhere has to be readable and writable by that user, for
-example `sudo setfacl -R -m u:ninaivu:rwX -m d:u:ninaivu:rwX /srv/photos`, and
-named in `ReadWritePaths=`. Run the maintenance commands as that user too, so
-the files they write stay its own:
-`sudo -u ninaivu env NINAIVU_STATE_DIR=/var/lib/ninaivu/state /usr/bin/ninaivu --server reset-password`.
-
-`sudo systemctl stop ninaivu` lets Ninaivu finish what is in hand: the
-service allows 45 seconds (`TimeoutStopSec`), and the log names anything that
-had not stopped by then.
-
-## Docker
-
-For a NAS or a Linux box (built from the checkout; 5.0 publishes no Docker image):
-
-```bash
-git clone https://github.com/javajaga-usa/Ninaivu.git
-cd Ninaivu
-cp installers/docker/.env.example installers/docker/.env   # set MEDIA_DIR to your photo folder
-docker compose -f installers/docker/docker-compose.yml up -d
-```
-
-The family app answers on port 5000 to the whole network; the console on
-3000, published on the NAS itself only (`127.0.0.1:3000`). To make the
-administrator from another computer, open the console through an SSH tunnel
-or on the NAS, and give the **setup code** printed in `docker logs ninaivu`.
-The `.env` file is only for folders and ports: everything about how Ninaivu
-behaves is chosen in the console, and nothing in `.env` undoes it at the next
-restart. The image leaves out search by description unless built with
-`--build-arg WITH_AI=1`. Compose builds the image from the checkout; each
-release also publishes one, `ghcr.io/javajaga-usa/ninaivu:<version>` (and
-`:latest`), for x64 and arm64 alike, to use in `docker-compose.yml` instead of
-building.
-`docker stop` and `docker compose down` give it 45 seconds to finish what is
-in hand (`stop_grace_period`), rather than Docker's ten. The [operations guide](operations/production.md)
-covers systemd, reverse proxies, HTTPS and large libraries.
 
 ## From a checkout
 
@@ -106,8 +31,8 @@ Running from the source needs Python 3.15 or newer (the portable downloads
 bring their own).
 
 ```bash
-git clone https://github.com/javajaga-usa/Ninaivu.git
-cd Ninaivu
+git clone https://github.com/javajaga-usa/Ninaivu-Spectrum.git
+cd Ninaivu-Spectrum
 python -m pip install -e . -r requirements/requirements-desktop.txt
 python -m ninaivu ~/Pictures         # the server
 python -m ninaivu.desktop.app        # the Control Panel, with its tray icon
@@ -116,22 +41,14 @@ python -m ninaivu.desktop.app        # the Control Panel, with its tray icon
 Or let a starter in `launcher/` set it up:
 
 ```bash
-launcher\start.cmd ~/Pictures        # Windows: or double-click it
-sh launcher/start.sh ~/Pictures      # macOS and Linux
+sh launcher/start.sh ~/Pictures
 ```
 
 The launcher makes a virtual environment, installs what is missing (nothing
 large: search by description is added later, if you want it), serves HTTPS
-on port 443 — or 8443 on Linux, where an ordinary user may not use 443, the
-same port every time — finds free ports and opens your browser. `python -m ninaivu <folder>` runs
+on port 443, finds free ports and opens your browser. `python -m ninaivu <folder>` runs
 the server directly, on plain HTTP and port 80 (8080 without the right to
 use 80), unless given `--https`.
-
-On Windows, `launcher\start.cmd` needs no Python beforehand: when it finds no Python
-3.15 or newer, it installs Python 3.15 for the current user first (with
-winget, or from python.org when winget is missing), then carries on. No
-administrator rights are needed. **launcher\Start - Ninaivu Control
-Panel.vbs** opens the Control Panel once `launcher\start.cmd` has run.
 
 On a Mac, `sh launcher/start.sh` installs Python 3.15 if the Mac has no
 Python 3.15 or newer (after asking: with Homebrew when the Mac has it,
@@ -147,9 +64,8 @@ A checkout keeps its log in `.ninaivu-control/server.log` beside it.
 video was filmed into the file, and guests, share links and family members
 whose copies leave out the home location are given a copy without it, made by
 ffmpeg. Without ffmpeg on the computer Ninaivu runs on, those people are told
-the video cannot be shown rather than sent the original. The Docker image
-includes it; elsewhere, install ffmpeg from the system's packages (on Linux)
-or Homebrew (on a Mac).
+the video cannot be shown rather than sent the original. The download
+includes it; from a checkout, install ffmpeg with Homebrew.
 
 ## Running it from the command line
 
@@ -175,8 +91,7 @@ are the flags worth knowing:
 When the port is taken by another program, Ninaivu moves to the next free one
 and says so; `--port` chooses another, `--strict-port` refuses to move.
 
-And the maintenance commands, which work in a portable folder too (on Linux,
-`./ninaivu --server <command>`):
+And the maintenance commands, which work in a portable folder too:
 
 | Command | |
 | --- | --- |
@@ -208,9 +123,7 @@ half minute is shown again.
   Ninaivu then stepped to the next port and saved addresses stop working. It
   says whether Network access is on, the address phones at home use, and what
   the firewall does: the Mac's firewall (and *Block all incoming
-  connections*), Windows Firewall's rule for the port and a network marked
-  Public, and on Linux whether ufw or firewalld is on, with the command to
-  allow the port.
+  connections*).
 - **Drives.** Every folder Ninaivu keeps something in is there: the library
   folders, its own folder, the copies of the index, the second copy and, on a
   Secondary, the originals folder. A folder on a drive that is not plugged in
@@ -525,9 +438,8 @@ priority; ffmpeg must be installed (Extras). Deleting a profile deletes its
 films and songs.
 
 The Make a film screen can also **draft the chapters**: from dates and
-places, or written by the on-device writing model (**Writing in Tamil and
-English (Gemma 3 12B)** on the AI models page, 7.1 GB, with **Writing in Tamil
-and English** under Extras to run it, and `ai_runtime` on). Its answer is
+places, or written by the on-device writing model (**Writing
+(Gemma 3 12B)** on the AI models page, 7.1 GB, with **Writing** under Extras to run it, and `ai_runtime` on). Its answer is
 checked before it is shown, and every word can be changed. `tools/try_writing.py
 "a question"` tries the model on this computer. For a person, the screen
 offers two more kinds of film: **growing up** (the face held by the eyes
@@ -563,6 +475,25 @@ original as an edit is saved (a family member's waits for approval); the
 original is never changed. A colour copy offers **Before and after** at any
 time. Up to two photographs are coloured at once; one takes a few seconds.
 
+## Notices, and the drives' health
+
+**Notifications** on the console decides who is told when something needs a
+person: a backup that failed, a copy that cannot be reached, a file that
+changed on disk, a drive in trouble. Notices appear in this Mac's
+Notification Centre with nothing to set up (`notify_mac`; the box **Show them
+on this Mac** turns them off), and can also go to a webhook or by email. The
+installed app shows them under its own name and macOS asks once whether it
+may; started from a checkout, they come from Script Editor. A notice says
+what happened and never where a file is or what is in a photograph.
+
+**Drives** is read once an hour from macOS itself, and needs no administrator
+password: what each drive says about its own health (SMART: failing, worn,
+out of spare room, bytes lost), and the reads and writes macOS logged as
+failed. Many external boxes do not pass a drive's own record on; the page
+says so for each one, and then only failed reads and writes can be seen.
+A network drive such as a NAS keeps its health to itself and is not listed.
+Only an urgent change is told, once, and again only if it gets worse.
+
 ## A second pair of face models (a trial)
 
 Faces are found and told apart by OpenCV's YuNet and SFace unless `face_model`
@@ -570,9 +501,12 @@ on the console's **Advanced settings** page (under AI; `NINAIVU_FACE_MODEL`)
 is `arcface`: InsightFace's SCRFD detector and ArcFace recogniser, downloaded
 on the **AI models** page as **Finding and grouping faces, more accurate
 (ArcFace)** (289 MB from the project's GitHub release, of which the two
-models, 191 MB, are kept) and run through ONNX Runtime (the local AI tools'
-package, `requirements/requirements-ai-local.txt`). They are better at small
-and turned faces, at relatives, and at a child's face over the years. Their
+models, 191 MB, are kept). Ninaivu writes each out once as a Core ML model,
+which takes a few seconds, and runs it on the Neural Engine, so no package is
+needed: on a Mac Studio (M5 Max) about 16 ms a photograph to find the faces
+and 2 ms to tell one apart, against 53 and 24 on the processor. The numbers
+are the ones ONNX Runtime gives, so names and groups made with it before stay
+as they are. They are better at small and turned faces, at relatives, and at a child's face over the years. Their
 licence allows non-commercial use only; the page says so.
 
 Switching has the next scan look at every photograph again: the two
@@ -636,23 +570,21 @@ and one new, and a file that is gone keeps its fingerprint in the record.
   the whole library as before whenever the answer is not certain: the drive
   dropped events or keeps no record (exFAT, network shares), a different drive
   is mounted under the same name, more than 64 folders changed, or the whole
-  folder was last read more than 7 days ago. Windows and Linux walk as before.
+  folder was last read more than 7 days ago.
 
 ## Ask Ninaivu (a trial)
 
 `ask_ninaivu`, on by itself since 3.1 once the writing model is downloaded
 (`false` in `config.json`, or `NINAIVU_ASK=0`, turns it off), puts **Ask Ninaivu** in the family app's top bar for family
-members and administrators. A question in Tamil or English is read like a
-search ("Paati", "Ooty", "2019", "last year", "போன வருடம்"), the photographs
+members and administrators. A question is read like a
+search ("Paati", "Ooty", "2019", "last year"), the photographs
 it is about are found inside the asker's own limits, and the answer says how
 many, the first or most recent with where, the years, the places and who
 else is in them, with the photographs.
 
-With the on-device AI engine on (`ai_runtime`) and **Writing in Tamil and
-English** downloaded on the AI models page, the writing model also reads the
-question (better for Tamil, held to names and places the asker can see) and
-writes the answer in a few sentences in the question's language, from those
-facts only. It sees nothing of a photograph only administrators may see. The
+With the on-device AI engine on (`ai_runtime`) and **Writing** downloaded on the AI models page, the writing model also reads the
+question (held to names and places the asker can see) and writes the answer
+in a few sentences, from those facts only. It sees nothing of a photograph only administrators may see. The
 model host loads the model on the first question and lets it go after ten
 idle minutes; how long an answer takes on the Mac has not been measured yet
 (`tools/try_writing.py` times the model on its own). Without the model, the answer is the same facts as plain
@@ -661,8 +593,8 @@ sentences. Nothing is sent anywhere.
 ## Our Year (a trial)
 
 `our_year`, on by itself since 3.1 (`false` in `config.json`, or `NINAIVU_OUR_YEAR=0` for one launch, turns it off), puts **Our year** in the family app's **Create** menu for
-everybody who may open the gallery. It shows a year as a set of cards, in
-Tamil or English: the counts and the busiest month and day, who is in the most
+everybody who may open the gallery. It shows a year as a set of
+cards: the counts and the busiest month and day, who is in the most
 photographs and who appears for the first time, who is always together, the
 places and the furthest from home (set the home zone for that one), the trips,
 the family's favourite photograph, the voice stories, and the best photograph
@@ -673,7 +605,7 @@ It is counting over the index, nothing more: no pixel is read and nothing is
 sent anywhere, and every count goes through the viewer's own limits, so a
 hidden photograph or a folder somebody is kept out of never shows. A guest
 sees the counts, months and photographs but no names, places or stories. With
-the on-device AI engine on (`ai_runtime`) and **Writing in Tamil and English**
+the on-device AI engine on (`ai_runtime`) and **Writing**
 downloaded, the writing model also writes a few opening sentences from the
 year's counts and names; they are kept in memory until the library changes or
 Ninaivu restarts. How long that takes on the Mac has not been measured yet.
@@ -759,7 +691,7 @@ that person.
 The facts are counted on this computer from what the library already knows:
 dates, places, trips, named faces, the family tree and the stories. When the
 on-device writing model is downloaded (AI models page, with `ai_runtime` on),
-it writes each chapter's title and sentences in Tamil or English from those
+it writes each chapter's title and sentences from those
 facts only, while the page shows its own plain sentences. What it writes is
 kept in the index for exactly the facts it was written from, so the next visit
 opens with it, and someone who may see fewer photographs is never shown words
@@ -1039,10 +971,9 @@ like, or the answer says it cannot tell. A follow-up question carries the
 talk so far. A guest, who is never told who is in a photograph, does not get
 it.
 
-It needs `ai_runtime` on, the writing model (**Writing in Tamil and English
+It needs `ai_runtime` on, the writing model (**Writing
 (Gemma 3 12B)**, 7.1 GB) and its vision part (**Seeing photographs (Gemma 3
-12B's vision part)**, about 850 MB) from the AI models page, and **Writing in
-Tamil and English** under Extras to run them. The two are one model in memory,
+12B's vision part)**, about 850 MB) from the AI models page, and **Writing** under Extras to run them. The two are one model in memory,
 shared with Ask Ninaivu, the films' chapters and A life in photographs; the
 vision part adds about 1 GB while it is loaded.
 
@@ -1071,13 +1002,6 @@ read or written by an update, and neither is the state folder (the index,
 Ninaivu never looks on the internet for a newer version, and nothing is
 ever downloaded or installed by Ninaivu itself. Download the newer version
 from the releases page when you choose to.
-
-**Linux Debian package:** stop Ninaivu and install the newer `.deb` with
-`sudo apt install ./Ninaivu-<version>-linux-x64.deb`, then restart. The package
-manager replaces program files; your state folder stays in place.
-
-The following bring-across and Go back steps apply to Windows and Mac portable
-folders, and older Linux portable downloads.
 
 **A portable folder updates itself from the one beside it.** Unpack the newer
 download beside the folder in use, on the same drive, and open it. Its
@@ -1114,20 +1038,11 @@ opened. Each start that does reach serving is noted in `data/version.json`
 launcher's environment: `python -m ninaivu.desktop.portable --status`,
 `--bring FOLDER` and `--go-back` do the same.
 
-For the Linux service, `systemctl stop ninaivu` before updating; for Docker,
-the `pull` and `up -d` below do it.
-
 | How it was installed | How to update | What is replaced | What stays as it was |
 | --- | --- | --- | --- |
-| Windows | extract the newer zip beside the old folder, open its `Ninaivu.exe` and bring the library across | everything in the zip (`Ninaivu.exe`, `app\python`, `app\tools`) | `data` (index, settings, people, models, the Control Panel's settings), the library |
 | macOS | unzip the newer one beside the old folder, open its `Ninaivu.app` and bring the library across | `Ninaivu.app` | `data` (index, settings, people, models, the Control Panel's settings), the library |
-| Linux | stop Ninaivu, install the newer `.deb` with `sudo apt install ./Ninaivu-<version>-linux-x64.deb`, then restart | `/opt/ninaivu`, launcher and menu entry | `~/.ninaivu` (or `NINAIVU_STATE_DIR`), original photographs |
-| An installed Ninaivu from 1.10 or earlier | **Mac:** drag the new `Ninaivu.app` on its own over the old one in Applications: on its own it keeps to `~/.ninaivu` as before. **Windows, Linux:** the installed copy keeps working; to move to the portable folder, stop it and copy its state folder (`%USERPROFILE%\.ninaivu`, `~/.ninaivu` or `~/.local/state/ninaivu`) into the new folder as `data` | the program | the old state folder, until it is removed by hand |
-| Docker | `git pull`, then `docker compose -f installers/docker/docker-compose.yml build` and `up -d` (5.0 publishes no image; it is built from the checkout) | the image | the `ninaivu_state` volume and `MEDIA_DIR` |
+| An installed Ninaivu from 1.10 or earlier | drag the new `Ninaivu.app` on its own over the old one in Applications: on its own it keeps to `~/.ninaivu` as before. | the program | the old state folder, until it is removed by hand |
 | A checkout | `git pull`, then start it again | the source | the state folder, `.ai-models`, the library |
-
-In Docker, never add `-v` to `docker compose down`: that deletes the state
-volume, which is the index. The library itself is still untouched.
 
 **The first start of a new version** is the only time anything of the old
 setup changes: it adds what it needs to `index.db` and `archive.db`, in
@@ -1225,15 +1140,12 @@ Ninaivu starts anyway. The state directory (`~/.ninaivu`, or `$XDG_DATA_HOME/nin
 `NINAIVU_STATE_DIR`) holds the index, the thumbnails and `config.json`. The
 AI models live in `.ai-models` in a checkout; an installed copy keeps them in
 a folder of the user's own, which an upgrade does not replace
-(`%LOCALAPPDATA%\Ninaivu\ai-models` on Windows,
-`~/Library/Application Support/Ninaivu/ai-models` on a Mac,
-`~/.local/state/ninaivu/ai-models` on Linux). `NINAIVU_AI_MODELS_DIR` or the
-`ai_models_dir` setting moves them; the Docker image sets the former to
-`/data/state/ai-models`, on the state volume.
+(`~/Library/Application Support/Ninaivu/ai-models`). `NINAIVU_AI_MODELS_DIR`
+or the `ai_models_dir` setting moves them.
 
 ## Further reading
 
-- [Operations and production](operations/production.md) — Docker, systemd, reverse proxies, large libraries, backups.
+- [Operations and production](operations/production.md) — a start at boot, reverse proxies, large libraries, backups.
 - [The tray, the Control Panel and HTTPS](desktop-control.md)
 - [Backup and recovery](backup-recovery.md) and [encryption and the recovery file](encryption-files.md)
 - [Moving to another machine](moving-to-another-machine.md)

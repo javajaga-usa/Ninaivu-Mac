@@ -62,21 +62,18 @@ def _is_network_path(path: Path) -> bool:
 def _network_aware_reason(path: Path, exc: Exception) -> str:
     """Why a folder would not open, in terms of what to do about it.
 
-    A share refusing a program that the same share opens happily in Explorer
-    is almost never a broken path — it is credentials. Windows keeps network
-    logons per user and per session, so a Ninaivu running as a service, or as
-    a different account, holds none of the ones Explorer is using.
+    A share refusing a program that the Finder opens happily is almost never a
+    broken path — it is credentials. macOS connects a share for the account
+    that is signed in, and asks before a program reads one.
     """
     if not _is_network_path(path):
         return f"That folder could not be opened: {exc}"
     return (
         f"“{path}” is a network location and it refused this connection "
-        f"({exc}). Windows keeps network sign-ins per account: if Ninaivu runs "
-        f"as a service or as a different user than the one that mapped the "
-        f"drive, it holds none of your credentials and every folder on the "
-        f"share is denied. Open the share once in Explorer as the same "
-        f"account Ninaivu runs under, ticking “Remember my credentials”, or "
-        f"run Ninaivu as that account."
+        f"({exc}). Connect to it in the Finder first (Go → Connect to Server) "
+        f"as the account Ninaivu runs under, keeping the password in the "
+        f"keychain, and choose its folder under /Volumes. If macOS asks "
+        f"whether Ninaivu may use network volumes, say yes."
     )
 
 
@@ -292,7 +289,7 @@ def set_root():
         return jsonify({**refusal("“{raw}” could not be read.", raw=raw)}), 400
     if not target.exists():
         return jsonify({
-            **refusal("“{target}” does not exist. Check the spelling — on Windows use a path like C:\\Users\\you\\Pictures.", target=target)
+            **refusal("“{target}” does not exist. Check the spelling; a folder on a Mac looks like /Users/you/Pictures.", target=target)
         }), 400
     if not target.is_dir():
         return jsonify({**refusal("“{target}” is a file, not a folder.", target=target)}), 400

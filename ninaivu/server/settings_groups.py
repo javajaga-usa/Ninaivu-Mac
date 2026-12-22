@@ -43,6 +43,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
     said("People"): (
         "open_browsing", "lock_after_minutes", "nsfw_filter", "explicit_auto", "spotlight",
+        "mac_widgets",
         "phone_backup_trusted", "phone_upload_max_gb", "upload_quota_gb", "lock_roots",
         "first_day_done",
         "home_lat", "home_lon", "home_radius_m", "strip_location",
@@ -63,7 +64,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     ),
     said("Remote access"): (
         "network_access", "https", "console_on_network", "console_from_internet", "tailscale_only", "tailnet_https", "remote_access", "remote_networks",
-        "remote_hostname", "allowed_hosts", "notify_webhook", "notify_webhook_format",
+        "remote_hostname", "allowed_hosts", "notify_mac", "notify_webhook", "notify_webhook_format",
         "notify_smtp_host", "notify_smtp_port", "notify_smtp_user",
         "notify_smtp_password", "notify_smtp_to", "notify_smtp_tls", "notify_events",
         "notify_quiet_seconds", "digest_enabled", "digest_to", "digest_weekday",
@@ -131,7 +132,7 @@ TUNING_ONLY: tuple[str, ...] = (
     "watch", "southern_hemisphere", "letters_aloud", "video_moments", "debug",
     # 5.2: the device is chosen by the hardware tier, the backup's speed by its
     # hours and rate, and a mail or tailnet connection by its port and name.
-    "ai_gpu", "cloud_full_speed", "notify_smtp_tls", "tailnet_https",
+    "ai_gpu", "cloud_full_speed", "notify_mac", "notify_smtp_tls", "tailnet_https",
 )
 #: Not shown on the Advanced page at all.
 OFF_THE_PAGE: frozenset[str] = frozenset(

@@ -770,9 +770,11 @@ class Config:
     #: only). ``auto`` is Core ML for search on a Mac with Apple silicon,
     #: where an M4 Pro analysed photographs ten times faster than on the
     #: processor, and Core ML's processor and graphics processor for the
-    #: description model's image encoder, the colouring model and the ArcFace
-    #: face models (runtime/devices.py says what was measured); the best
-    #: graphics card there is elsewhere for search, the processor for the rest.
+    #: description model's image encoder and the colouring model
+    #: (runtime/devices.py says what was measured); the best graphics card
+    #: there is elsewhere for search, the processor for the rest. The ArcFace
+    #: face models go to the Neural Engine unless this says ``cpu`` or
+    #: ``coreml-gpu``.
     #: Core ML compiles a model once, a minute or two, and keeps it. Off
     #: (ai_gpu) means the processor whatever this says. Takes effect when
     #: Ninaivu next starts.
@@ -798,6 +800,11 @@ class Config:
     #: Put the photographs everybody may see into the Mac's Spotlight, so
     #: ⌘-Space finds them by what is in them. Off takes them all out again.
     spotlight: bool = setting(True, env="NINAIVU_SPOTLIGHT")
+    #: Keep the two widgets of Ninaivu.app fed: a photograph from this day in
+    #: an earlier year, and whether everything is safe. Small copies of up to
+    #: twelve photographs everybody may see are kept for them in this Mac
+    #: account's own Library folder; off takes them out again.
+    mac_widgets: bool = setting(True, env="NINAIVU_MAC_WIDGETS")
     #: How sure the screen must be before a photograph is held back as explicit (0–1).
     nsfw_threshold: float = 0.6
     #: How much a picture must look like people in only their underwear before
@@ -875,7 +882,9 @@ class Config:
     proxy_cache_mb: int = setting(4096, env="NINAIVU_PROXY_CACHE_MB", low=0)
 
     # --- Notifications ---------------------------------------------------
-    #: Off unless one of these is set. Nothing phones anywhere by default.
+    #: Show notices (a failed backup, a failing drive) in this Mac's Notification Centre.
+    notify_mac: bool = setting(True, env="NINAIVU_NOTIFY_MAC")
+    #: Nothing goes off this Mac unless one of these is set.
     notify_webhook: str = setting("", env="NINAIVU_NOTIFY_WEBHOOK")
     #: Shape of the webhook body: ``json`` (also read by Slack and Discord), ``ntfy`` or ``form``.
     notify_webhook_format: str = "json"     # json | ntfy | form
@@ -940,15 +949,15 @@ class Config:
     #: family until a date. Nobody sees inside before then, not even whoever
     #: sealed it. See ninaivu/features/capsules/storage.py.
     time_capsules: bool = True
-    #: Ask Ninaivu: questions about the family's photographs, in Tamil or
-    #: English, answered on this computer from what the library already
+    #: Ask Ninaivu: questions about the family's photographs,
+    #: answered on this computer from what the library already
     #: knows (people, places, dates, descriptions, words in photos and
     #: stories), with the photographs the answer comes from. Writes its
     #: answers with the on-device writing model when it is downloaded, and
     #: plainly without it. Nothing is sent anywhere. See ninaivu/ask.
     ask_ninaivu: bool = setting(True, env="NINAIVU_ASK")
-    #: Our Year: the family's year in photographs as a set of cards, in Tamil
-    #: or English: how many, the busiest month and day, who appears most and
+    #: Our Year: the family's year in photographs as a set of cards:
+    #: how many, the busiest month and day, who appears most and
     #: who for the first time, trips and the furthest place from home, the
     #: favourites and stories, a photograph for every month, then a book or a
     #: film of the year. Counted on this computer from what the library
@@ -1044,8 +1053,8 @@ class Config:
     #: yes. See ninaivu/media/young_faces.py.
     young_faces: bool = setting(True, env="NINAIVU_YOUNG_FACES")
     #: Easy view: for a grandparent, the family app with bigger photographs
-    #: and words, fewer buttons, and each photograph told aloud in Tamil or
-    #: English: who the family named in it, where and when it was taken and
+    #: and words, fewer buttons, and each photograph told
+    #: aloud: who the family named in it, where and when it was taken and
     #: how long ago that was, and a caption the family wrote. Turned on per
     #: profile, by the person in their profile or by an administrator on the
     #: console's People page. Said from what the index already knows (no

@@ -164,7 +164,7 @@ def test_the_setting_is_offered_with_its_two_values(cfg):
 def test_the_catalogue_pins_the_pack_and_takes_two_files_from_it():
     entry = model_catalog.MODELS["faces-arcface"]
     assert "non-commercial" in entry["licence"]
-    assert entry["requires"] == ["onnxruntime"]
+    assert entry["requires"] == ["cv2"], "Core ML runs it, not ONNX Runtime"
     (archive,) = entry["files"]
     assert archive["name"].endswith(".zip") and archive["sha256"]
     assert set(archive["take"]) == {"det_10g.onnx", "w600k_r50.onnx"}

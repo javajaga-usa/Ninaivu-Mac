@@ -1037,8 +1037,12 @@ class BackupKeeper:
     since the last bundle, and it never runs two at once.
     """
 
-    def __init__(self, cfg) -> None:
+    #: The notification event a scheduled bundle that failed is sent as.
+    EVENT = "backup_failed"
+
+    def __init__(self, cfg, *, notify: Any = None) -> None:
         self.cfg = cfg
+        self._notify = notify
         #: The supervisor its loop runs on; Ninaivu gives it its own.
         self.supervisor = None
         self._running = threading.Lock()
@@ -1115,10 +1119,26 @@ class BackupKeeper:
         try:
             if self.due():
                 self.run()
+                if self.last_error:
+                    self._tell()
         except Exception as exc:
             self.last_error = str(exc)
             self._failed()
+            self._tell()
             raise
+
+    def _tell(self) -> None:
+        """A scheduled bundle that failed, without the reason: that can name
+        a folder, and a notice never does (utils/notify.py)."""
+        if self._notify is None:
+            return
+        try:
+            self._notify(self.EVENT, "The backup of the library's index failed",
+                         "Names, albums and settings changed since the last good backup are not "
+                         "in one yet. It is tried again by itself; the console's Backups page "
+                         "says what went wrong.")
+        except Exception:                               # noqa: BLE001
+            log.debug("could not report the failed backup", exc_info=True)
 
     def _tidy_daily(self) -> None:
         """Run :func:`tidy_records` at most once a day, on this loop's thread.

@@ -1,7 +1,7 @@
 # Signing the downloads
 
-The release workflow (`.github/workflows/release.yml`) signs the Mac and
-Windows downloads when the repository has the secrets below, and builds them
+The release workflow (`.github/workflows/release.yml`) signs the Mac
+downloads when the repository has the secrets below, and builds them
 unsigned when it does not. The release notes say which: while a build is
 unsigned they tell the family how to open it anyway.
 
@@ -89,13 +89,3 @@ System Settings → Privacy & Security → Files and Folders.
 it is built and the launcher sets `PYTHONDONTWRITEBYTECODE`, because a signed
 app that changes is no longer the app Apple notarised.
 `tools/check_bring_across.py` checks that on every Mac build.
-
-## Windows: two secrets
-
-| Secret | What it is |
-| --- | --- |
-| `WINDOWS_SIGN_PFX_BASE64` | A code-signing certificate with its key, as a `.pfx` file written as base64 |
-| `WINDOWS_SIGN_PFX_PASSWORD` | The `.pfx` file's password |
-
-Without them SmartScreen says "Windows protected your PC" on the first open,
-and the release notes say to choose More info → Run anyway.

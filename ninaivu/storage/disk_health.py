@@ -1,46 +1,51 @@
 """Noticing a drive that is failing, before it takes the photographs with it.
 
-Everything this household knows about its failing drives it learned by reading
-the Windows event log by hand, after the fact: a backup disk that logged bad
-blocks for three days and then dropped off the bus, a USB SSD that reset
-itself hundreds of times mid-consolidation and made a run skip sixty-one
-folders, and the library disk itself failing to flush its journal the moment
-it vanished for a second. Windows wrote all of it down. Nothing read it.
+A drive rarely dies without saying so first. It counts the reads it could not
+correct and how much of itself is worn out (its SMART record), and macOS
+writes down every read or write that failed. All of it is there to be read,
+and nobody reads it: the first a household hears is the day the drive does not
+come up.
 
-This reads it. Every few minutes it asks Windows three things, none of which
-need administrator rights: the storage events in the System log since it last
-looked, each physical disk's own health, and each volume's health and free
-space. It files every event under the drive it happened on, keeps a week of
-them, and says so — on the console, in the problem list, and by notification
-for the ones that matter.
+This reads it. Every few minutes it asks macOS three things, none of which
+need an administrator: what each drive attached to this Mac says about itself
+(``diskutil``), how full its volumes are, and which reads and writes the
+system has logged as failed since the last look (``log show``). It keeps a
+week of those errors, and says so: on the console, in the problem list, and by
+notification for a drive that looks like it is failing.
 
-**Which drive.** Windows logs a disk error against a *number* ("Disk 3"), and
-numbers a USB drive afresh every time it is plugged in. So every check records
-which physical drive, by serial number, held each number, and an event is
-filed under a drive only when the number meant the same drive on both sides
-of it. Anything older than Ninaivu's own watching — the week before it started
-— is filed as "Disk 3, as Windows numbered it then" rather than guessed at.
-File-system events name the volume, and some the serial, and are filed by that.
+**Which drive.** macOS numbers drives afresh every time one is plugged in
+("disk7"), so nothing is filed by number. A drive is known by the identifier
+in its own partition table, which stays with it. An error is filed under the
+drive that held the number when it was read; the first look goes back only an
+hour, because further back the number may have been another drive's.
 
-**What it does not do.** It never runs anything that writes to a disk, needs
-elevation, or could stress a failing drive: no SMART self-tests, no reads of
-the disk itself. On other systems it reports that it cannot see drive health
-rather than pretending everything is fine.
+**What it does not do.** It never runs anything that writes to a disk or could
+stress a failing one: no self-tests, no reads of the disk itself. A drive in a
+box that does not pass its SMART record on is shown as not saying, rather than
+as healthy. A network share is a disk in another computer, and only that
+computer can say how it is.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import os
+import plistlib
 import re
+import shutil
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
+from datetime import datetime
 from typing import Any, Callable
 
 log = logging.getLogger(__name__)
 
-__all__ = ["DiskWatch", "classify", "CRITICAL", "WARNING"]
+__all__ = ["DiskWatch", "judge", "read_mac", "CRITICAL", "WARNING"]
 
 CRITICAL = "critical"
 WARNING = "warning"
@@ -52,57 +57,37 @@ KEEP = 30 * 24 * 3600
 #: How often the watcher looks.
 EVERY = 10 * 60
 
-#: Lost writes on one drive in a week before it counts as failing.
-LOST_WRITES_CRITICAL = 3
+#: How far back the first look asks the system's log.
+FIRST_LOOK = 3600.0
+
+#: Failed reads and writes on one drive in a week before it counts as failing
+#: rather than as a cable knocked once.
+IO_ERRORS_CRITICAL = 20
 
 #: A drive Ninaivu uses with less free than this is "nearly full".
 LOW_FRACTION = 0.05
 LOW_BYTES = 20 * 1024 ** 3
 
-#: What each Windows storage event means, in words a household can act on.
-#: (provider, event id) -> (kind, severity, what it counts)
-EVENTS: dict[tuple[str, int], tuple[str, str, str]] = {
-    ("disk", 7): ("bad_blocks", CRITICAL, "bad blocks"),
-    ("disk", 154): ("hardware_errors", CRITICAL,
-                    "reads or writes that failed with a hardware error"),
-    ("disk", 51): ("io_errors", WARNING, "errors while reading or writing"),
-    ("disk", 153): ("retried", WARNING, "reads or writes that had to be retried"),
-    ("disk", 11): ("controller_errors", WARNING, "controller errors"),
-    ("disk", 157): ("removed", WARNING, "times it vanished without being ejected"),
-    ("UASPStor", 129): ("resets", WARNING, "USB resets"),
-    ("storahci", 129): ("resets", WARNING, "resets"),
-    ("stornvme", 129): ("resets", WARNING, "resets"),
-    ("Ntfs", 50): ("writes_lost", CRITICAL, "writes Windows could not save"),
-    ("Microsoft-Windows-Ntfs", 140): ("writes_lost", CRITICAL,
-                                      "writes Windows could not save"),
-    ("Ntfs", 55): ("filesystem", CRITICAL, "file-system damage"),
-    ("Ntfs", 137): ("filesystem", WARNING, "file-system errors"),
-    ("Microsoft-Windows-Ntfs", 98): ("filesystem", CRITICAL,
-                                     "checks that found the file system needs repair"),
-}
+#: An SSD this worn (percent of the writing it was made for) is worth
+#: replacing before it is worth worrying about.
+WORN = 90
 
-#: What to do about each, said once per drive.
+#: What to do about each kind of trouble, said once per drive.
 ADVICE = {
-    "bad_blocks": "Copy anything irreplaceable off it now, with a verified copy, "
-                  "and stop using it for anything else.",
-    "hardware_errors": "Copy anything irreplaceable off it now and replace it.",
-    "writes_lost": "Something written to it did not arrive. If it was unplugged "
-                   "or lost power at that moment, that explains it; otherwise check "
-                   "the cable. Either way, check the files most recently copied there.",
-    "filesystem": "Run a file-system check on it once its contents are safe elsewhere.",
-    "resets": "Usually the cable, the USB port or hub, or the enclosure running "
-              "hot, before the drive itself. Try another port and cable.",
-    "retried": "Often the cable or port. Watch whether it gets worse.",
-    "io_errors": "Often the cable or port. Watch whether it gets worse.",
-    "removed": "It was unplugged or lost power while in use.",
-    "controller_errors": "Usually the cable or port.",
-    "unhealthy": "Windows itself reports this drive as unhealthy. Copy "
-                 "anything irreplaceable off it.",
+    "failing": "Copy anything irreplaceable off it now, and replace it.",
+    "media_errors": "It has lost data it was holding. Copy anything irreplaceable off it now, "
+                    "and replace it.",
+    "spare_low": "It has used up the spare room it repairs itself with. Copy anything "
+                 "irreplaceable off it now, and replace it.",
+    "worn": "It still works, but it has done nearly all the writing it was made for. "
+            "Plan to replace it.",
+    "io_errors": "Often the cable, the port or the box it is in, before the drive itself. Try "
+                 "another cable and port, and make sure its contents are safe elsewhere.",
     "low_space": "Free up space or move the library to a larger drive.",
 }
 
-_HARDDISK = re.compile(r"\\Device\\Harddisk(\d+)\\", re.I)
-_LETTER = re.compile(r"^([A-Za-z]):(?:\\|$)")
+#: The kernel's line for a read or write that failed: "disk7s1: I/O error."
+_IO_ERROR = re.compile(r"\b(disk\d+)(?:s\d+)*: (?:.*)I/O error", re.I)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS disk_events (
@@ -132,14 +117,131 @@ def init_schema(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def classify(provider: str, event_id: int, message: str = "") -> tuple[str, str, str] | None:
-    """(kind, severity, words) for a storage event, or None if it is not one."""
-    found = EVENTS.get((provider, int(event_id)))
-    if found is None:
+# ---------------------------------------------------------------------------
+# What macOS says
+# ---------------------------------------------------------------------------
+
+def _plist(*command: str) -> dict[str, Any]:
+    done = subprocess.run(["/usr/sbin/diskutil", *command], capture_output=True,
+                          timeout=60, check=False)
+    try:
+        found = plistlib.loads(done.stdout)
+    except Exception as exc:                                    # noqa: BLE001
+        raise RuntimeError(f"diskutil did not answer ({' '.join(command)})") from exc
+    return found if isinstance(found, dict) else {}
+
+
+def _logged(since: float) -> list[dict[str, Any]]:
+    """The reads and writes macOS logged as failed in the last *since*
+    seconds; none when this account may not read the system's log."""
+    minutes = max(1, int(since // 60) + 1)
+    try:
+        done = subprocess.run(
+            ["/usr/bin/log", "show", "--last", f"{minutes}m", "--style", "ndjson", "--predicate",
+             'process == "kernel" AND eventMessage CONTAINS "I/O error"'],
+            capture_output=True, text=True, timeout=180, check=False)
+    except (OSError, subprocess.SubprocessError) as exc:
+        log.debug("the system's log could not be read: %s", exc)
+        return []
+    events = []
+    for line in done.stdout.splitlines():
+        try:
+            row = json.loads(line)
+            message = str(row["eventMessage"])
+            at = datetime.strptime(str(row["timestamp"]), "%Y-%m-%d %H:%M:%S.%f%z").timestamp()
+        except (KeyError, TypeError, ValueError):
+            continue                             # the closing count, or a cut line
+        found = _IO_ERROR.search(message)
+        if found:
+            events.append({"disk": found.group(1), "at": at, "message": message})
+    return events
+
+
+def read_mac(since: float) -> dict[str, Any] | None:
+    """The drives attached to this Mac, the volumes on them and the errors
+    logged in the last *since* seconds. None off a Mac."""
+    if sys.platform != "darwin":
         return None
-    if (provider, int(event_id)) == ("Microsoft-Windows-Ntfs", 98) and \
-            "healthy" in (message or "").lower() and "not" not in (message or "").lower():
-        return None                       # "Volume C: is healthy"
+    disks: dict[str, dict[str, Any]] = {}
+    holds: dict[str, str] = {}                   # a partition -> the drive it is on
+    for whole in _plist("list", "-plist", "physical").get("AllDisksAndPartitions") or []:
+        number = str(whole.get("DeviceIdentifier") or "")
+        if not number:
+            continue
+        info = _plist("info", "-plist", number)
+        parts = whole.get("Partitions") or []
+        for part in parts:
+            holds[str(part.get("DeviceIdentifier"))] = number
+        # The largest partition's own identifier: the small ones beside it
+        # are made alike on some drives.
+        largest = max(parts, key=lambda p: int(p.get("Size") or 0), default={})
+        name = " ".join(str(info.get("MediaName") or info.get("IORegistryEntryName") or "").split())
+        disks[number] = {
+            "disk": number, "id": str(largest.get("DiskUUID") or whole.get("VolumeUUID") or ""),
+            "name": name or number, "size": int(info.get("Size") or 0),
+            "bus": str(info.get("BusProtocol") or ""), "smart": str(info.get("SMARTStatus") or ""),
+            "counts": info.get("SMARTDeviceSpecificKeysMayVaryNotGuaranteed") or {}}
+    volumes = []
+    synthesised: dict[str, str] = {}             # an APFS container -> the drive it is on
+    for container in _plist("apfs", "list", "-plist").get("Containers") or []:
+        for store in container.get("PhysicalStores") or []:
+            drive = holds.get(str(store.get("DeviceIdentifier")))
+            if drive:
+                synthesised[str(container.get("ContainerReference"))] = drive
+    for mount, device in _mounts():
+        whole_disk = re.match(r"disk\d+", device)
+        number = whole_disk.group(0) if whole_disk else ""
+        number = synthesised.get(number, number)
+        if number not in disks or mount == "/Volumes/Recovery":
+            continue                             # a disk image, or the Mac's own spare system
+        try:
+            room = shutil.disk_usage(mount)
+        except OSError:
+            continue
+        volumes.append({"disk": number, "mount": mount, "free": room.free, "size": room.total,
+                        "name": "Macintosh HD" if mount == "/" else os.path.basename(mount)})
+    events = [{**event, "disk": synthesised.get(event["disk"], event["disk"])}
+              for event in _logged(since)]
+    return {"disks": list(disks.values()), "volumes": volumes, "events": events}
+
+
+def _mounts() -> list[tuple[str, str]]:
+    """Each mounted disk a person would know: where it is, and its device."""
+    out = []
+    done = subprocess.run(["/sbin/mount"], capture_output=True, text=True, timeout=30, check=False)
+    for line in done.stdout.splitlines():
+        found = re.match(r"/dev/(\S+) on (.+) \([^()]*\)$", line)
+        if found and (found.group(2) == "/" or found.group(2).startswith("/Volumes/")):
+            out.append((found.group(2), found.group(1)))
+    return out
+
+
+def judge(disk: dict[str, Any]) -> list[dict[str, Any]]:
+    """What a drive's own record says is wrong with it."""
+    counts = disk.get("counts") or {}
+
+    def number(name: str) -> int | None:
+        try:
+            return int(counts[name])
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    found = []
+
+    def add(kind: str, severity: str, words: str, count: int = 1) -> None:
+        found.append({"kind": kind, "severity": severity, "words": words, "count": count})
+
+    if str(disk.get("smart") or "").strip().lower() == "failing":
+        add("failing", CRITICAL, "the drive itself reports that it is failing")
+    errors = number("MEDIA_ERRORS_0")
+    if errors:
+        add("media_errors", CRITICAL, "reads it could not correct", errors)
+    spare, least = number("AVAILABLE_SPARE"), number("AVAILABLE_SPARE_THRESHOLD")
+    if spare is not None and least is not None and spare < least:
+        add("spare_low", CRITICAL, f"{spare}% of its spare room is left")
+    used = number("PERCENTAGE_USED")
+    if used is not None and used >= WORN:
+        add("worn", WARNING, f"{used}% of the writing it was made for is done")
     return found
 
 
@@ -147,16 +249,11 @@ def classify(provider: str, event_id: int, message: str = "") -> tuple[str, str,
 # Watching
 # ---------------------------------------------------------------------------
 
-def _no_drive_log(_since_seconds: float) -> None:
-    """The default probe: this machine keeps no drive log for Ninaivu to read."""
-    return None
-
-
 class DiskWatch:
     """Looks every :data:`EVERY` seconds; files, keeps and reports."""
 
     def __init__(self, cfg, connect_db: Callable[[], sqlite3.Connection], *,
-                 probe: Callable[[float], dict[str, Any] | None] = _no_drive_log,
+                 probe: Callable[[float], dict[str, Any] | None] = read_mac,
                  notify: Callable[[str, str, str], None] | None = None,
                  clock: Callable[[], float] = time.time) -> None:
         self.cfg = cfg
@@ -167,9 +264,8 @@ class DiskWatch:
         #: The supervisor its loop runs on; Ninaivu gives it its own.
         self.supervisor = None
         self._lock = threading.Lock()
-        #: {disk number: drive key} at the previous look, and when.
-        self._numbers: dict[int, str] = {}
-        self._numbers_at = 0.0
+        #: {"disk7": drive key} at the previous look.
+        self._numbers: dict[str, str] = {}
         self._last_look = 0.0
         self.supported = False
         self.checked_at = 0.0
@@ -203,13 +299,12 @@ class DiskWatch:
         """Look now. Returns the report."""
         with self._lock:
             now = self._clock()
-            since = WINDOW if not self._last_look else max(60.0, now - self._last_look + 120)
+            since = (min(float(WINDOW), max(60.0, now - self._last_look + 120))
+                     if self._last_look else FIRST_LOOK)
             try:
                 data = self._probe(since)
             except Exception as exc:                        # noqa: BLE001
-                # Said once, and again only when the reason changes: a probe
-                # that cannot run (PowerShell blocked, say) wrote the same
-                # warning every ten minutes for as long as Ninaivu ran. The
+                # Said once, and again only when the reason changes: the
                 # console shows the reason all the while.
                 note = log.warning if str(exc) != self.error else log.debug
                 note("could not check the drives: %s", exc)
@@ -224,121 +319,88 @@ class DiskWatch:
             from . import db                                       # noqa: PLC0415
             conn = self._connect()
             init_schema(conn)
-            with db._write_lock:                                    # noqa: SLF001
-                numbers = self._remember_drives(conn, data, now)
-                fresh = self._file_events(conn, data.get("events") or [], numbers, now)
-                conn.execute("DELETE FROM disk_events WHERE at < ?", (now - KEEP,))
-                conn.commit()
-            self._numbers, self._numbers_at = numbers, now
-            self._last_look = now
-            self.checked_at = now
             self._disks = data.get("disks") or []
             self._volumes = data.get("volumes") or []
+            with db._write_lock:                                    # noqa: SLF001
+                numbers = self._remember_drives(conn, now)
+                fresh = self._file_events(conn, data.get("events") or [], numbers)
+                conn.execute("DELETE FROM disk_events WHERE at < ?", (now - KEEP,))
+                conn.commit()
+            self._numbers = numbers
+            self._last_look = now
+            self.checked_at = now
             report = self.report()
             self._speak(conn, report, fresh)
             return report
 
-    def _remember_drives(self, conn, data, now) -> dict[int, str]:
-        """Record who is who, and return {disk number: drive key} as of now."""
-        letters: dict[int, list[str]] = {}
-        for part in data.get("parts") or []:
-            letters.setdefault(int(part.get("n", -1)), []).append(str(part.get("l", "")).upper())
-        numbers: dict[int, str] = {}
-        for disk in data.get("disks") or []:
-            number = int(disk.get("n", -1))
+    def _remember_drives(self, conn, now) -> dict[str, str]:
+        """Record who is who, and return {"disk7": drive key} as of now."""
+        numbers: dict[str, str] = {}
+        for disk in self._disks:
             key = _drive_key(disk)
-            numbers[number] = key
+            numbers[disk["disk"]] = key
+            volumes = sorted(v["name"] for v in self._volumes if v["disk"] == disk["disk"])
             conn.execute(
                 "INSERT INTO disk_seen(drive, name, serial, bus, letters, seen_at) "
                 "VALUES(?,?,?,?,?,?) ON CONFLICT(drive) DO UPDATE SET "
                 "name=excluded.name, bus=excluded.bus, letters=excluded.letters, "
                 "seen_at=excluded.seen_at",
-                (key, str(disk.get("name") or ""), str(disk.get("serial") or ""),
-                 str(disk.get("bus") or ""), ",".join(sorted(letters.get(number, []))), now))
+                (key, disk["name"], disk.get("id") or "", disk.get("bus") or "",
+                 "\n".join(volumes), now))
         return numbers
 
-    def _file_events(self, conn, events, numbers, now) -> list[dict[str, Any]]:
-        """File each new event under the drive it happened on."""
-        serials = {r["serial"]: r["drive"] for r in conn.execute(
-            "SELECT drive, serial FROM disk_seen WHERE serial != ''")}
-        by_letter = {}
-        for row in conn.execute("SELECT drive, letters FROM disk_seen"):
-            for letter in filter(None, (row["letters"] or "").split(",")):
-                by_letter.setdefault(letter, row["drive"])
-        ordered = sorted(events, key=lambda e: float(e.get("t") or 0))
-        disk_times = [(float(e.get("t") or 0), _disk_number(e)) for e in ordered
-                      if e.get("p") == "disk" and _disk_number(e) is not None]
+    def _file_events(self, conn, events, numbers) -> list[dict[str, Any]]:
+        """File each new failed read or write under the drive it happened on."""
         fresh = []
-        for event in ordered:
-            provider, event_id = str(event.get("p") or ""), int(event.get("id") or 0)
-            meaning = classify(provider, event_id, str(event.get("msg") or ""))
-            if meaning is None:
-                continue
-            at = float(event.get("t") or 0)
-            drive, label = self._whose(event, at, numbers, serials, by_letter,
-                                       disk_times, now)
+        for event in events:
+            number, at = str(event["disk"]), float(event["at"])
+            # A drive that has gone since is the one that had the number at
+            # the last look: being unplugged is when these are logged.
+            drive = numbers.get(number) or self._numbers.get(number)
+            if drive is None:
+                continue                          # a disk image, or one never seen
+            record = int.from_bytes(hashlib.sha256(
+                f"{at}|{event.get('message')}".encode()).digest()[:7], "big")
             cur = conn.execute(
                 "INSERT OR IGNORE INTO disk_events(record_id, at, provider, event_id, "
-                "kind, severity, drive, label) VALUES(?,?,?,?,?,?,?,?)",
-                (int(event.get("r") or 0), at, provider, event_id, meaning[0],
-                 meaning[1], drive, label))
+                "kind, severity, drive) VALUES(?,?,'kernel',0,'io_errors',?,?)",
+                (record, at, WARNING, drive))
             if cur.rowcount:
-                fresh.append({"drive": drive, "label": label, "kind": meaning[0],
-                              "severity": meaning[1], "words": meaning[2], "at": at})
+                fresh.append(drive)
         return fresh
-
-    def _whose(self, event, at, numbers, serials, by_letter, disk_times, now):
-        """(drive key, label) for one event."""
-        props = [str(p) for p in event.get("props") or []]
-        for value in props:                    # an event that names the drive
-            if value.strip() in serials:
-                return serials[value.strip()], ""
-        for value in props:                    # one that names the volume
-            match = _LETTER.match(value.strip())
-            if match:
-                letter = match.group(1).upper()
-                return by_letter.get(letter, f"volume:{letter}"), f"Drive {letter}:"
-        number = _disk_number(event)
-        if number is None and event.get("p") != "disk":
-            # A USB reset names a port, not a disk. The disk it belongs to is
-            # the one Windows logged trouble on in the same few seconds.
-            near = [n for t, n in disk_times if abs(t - at) <= 10]
-            number = near[0] if near else None
-        if number is None:
-            return "unidentified", ""
-        # Trust the number only if it meant the same drive at both looks
-        # either side of the event — or, on a first look, if it is recent.
-        known_now = numbers.get(number)
-        if known_now:
-            if self._numbers_at and at >= self._numbers_at - EVERY:
-                if self._numbers.get(number) == known_now:
-                    return known_now, ""
-            elif not self._numbers_at and now - at <= EVERY:
-                return known_now, ""
-        return f"disk:{number}", f"A drive Windows called Disk {number}"
 
     # -- what it adds up to ---------------------------------------------------
 
-    def used_drives(self) -> dict[str, list[str]]:
-        """{drive letter: what Ninaivu uses it for}."""
-        used: dict[str, list[str]] = {}
-
-        def add(path: str | None, why: str) -> None:
-            letter = _letter_of(path)
-            if letter and why not in used.setdefault(letter, []):
-                used[letter].append(why)
-
-        for root in getattr(self.cfg, "roots", []) or []:
-            add(root, "library")
-        add(str(getattr(self.cfg, "state_dir", "") or ""), "Ninaivu's own records")
+    def _uses(self) -> list[tuple[str, str]]:
+        """The folders Ninaivu depends on, and what for."""
+        places = [(str(root), "library") for root in getattr(self.cfg, "roots", []) or []]
+        places.append((str(getattr(self.cfg, "state_dir", "") or ""), "Ninaivu's own records"))
+        if getattr(self.cfg, "mirror_enabled", False):
+            places.append((str(getattr(self.cfg, "mirror_dir", "") or ""), "second copy"))
+        places.append((str(getattr(self.cfg, "backup_dir", "") or ""), "index backups"))
         try:
             from ..archive import database as archive_db          # noqa: PLC0415
             settings = archive_db.load_settings()
-            add(settings.get("destination_dir"), "archive")
+            places.append((str(settings.get("destination_dir") or ""), "archive"))
             for source in settings.get("source_dirs") or []:
-                add(source.get("path"), "archive source")
+                places.append((str(source.get("path") or ""), "archive source"))
         except Exception:                                          # noqa: BLE001
             log.debug("could not read the archive's drives", exc_info=True)
+        return [(path, why) for path, why in places if path.startswith("/")]
+
+    def used_drives(self) -> dict[str, list[str]]:
+        """{where a volume is mounted: what Ninaivu uses it for}."""
+        used: dict[str, list[str]] = {}
+        mounts = sorted((v["mount"] for v in self._volumes), key=len, reverse=True)
+        for path, why in self._uses():
+            if path.startswith("/Volumes/"):
+                # A drive that is not plugged in is not a folder on the Mac's own.
+                mount = next((m for m in mounts if m != "/" and
+                              (path == m or path.startswith(m + "/"))), None)
+            else:
+                mount = "/" if "/" in mounts else None
+            if mount and why not in used.setdefault(mount, []):
+                used[mount].append(why)
         return used
 
     def report(self) -> dict[str, Any]:
@@ -347,73 +409,49 @@ class DiskWatch:
         now = self._clock()
         used = self.used_drives()
         seen = {r["drive"]: dict(r) for r in conn.execute("SELECT * FROM disk_seen")}
-        problems: dict[str, dict[str, dict[str, Any]]] = {}
-        for row in conn.execute(
-                "SELECT drive, MAX(label) AS label, kind, MIN(severity) AS severity, "
-                "COUNT(*) AS n, MIN(at) AS first, MAX(at) AS last FROM disk_events "
-                "WHERE at >= ? GROUP BY drive, kind", (now - WINDOW,)):
-            entry = problems.setdefault(row["drive"], {})
-            words = next((w for (k, s, w) in EVENTS.values() if k == row["kind"]), row["kind"])
-            severity = row["severity"]
-            if row["kind"] == "writes_lost" and int(row["n"]) < LOST_WRITES_CRITICAL:
-                # One lost write is what a drive yanked mid-copy leaves behind —
-                # worth a look, not an alarm. A drive that keeps losing them is.
-                severity = WARNING
-            entry[row["kind"]] = {"kind": row["kind"], "severity": severity,
-                                  "words": words, "count": int(row["n"]),
-                                  "first": row["first"], "last": row["last"],
-                                  "label": row["label"],
-                                  "advice": ADVICE.get(row["kind"], "")}
+        logged = {r["drive"]: r for r in conn.execute(
+            "SELECT drive, COUNT(*) AS n, MIN(at) AS first, MAX(at) AS last FROM disk_events "
+            "WHERE at >= ? AND kind = 'io_errors' GROUP BY drive", (now - WINDOW,))}
         connected = {_drive_key(d): d for d in self._disks}
-        volumes = {str(v.get("l", "")).upper(): v for v in self._volumes}
-        keys = list(dict.fromkeys([*connected, *problems]))
         drives = []
-        for key in keys:
+        for key in dict.fromkeys([*connected, *logged]):
             disk = connected.get(key)
             known = seen.get(key, {})
-            letters = sorted(filter(None, (known.get("letters") or "").split(","))) \
-                if key in seen else ([key.split(":")[1]] if key.startswith("volume:") else [])
-            found = list(problems.get(key, {}).values())
-            vols = [volumes[letter] for letter in letters if letter in volumes] if disk else []
-            for vol in vols:
-                if str(vol.get("health", "Healthy")) not in ("Healthy", ""):
-                    found.append({"kind": "unhealthy", "severity": CRITICAL,
-                                  "words": f"{vol['l']}: reports {vol['health']}"
-                                           f" ({vol.get('op', '')})",
-                                  "count": 1, "first": now, "last": now,
-                                  "advice": ADVICE["unhealthy"]})
-                free, size = int(vol.get("free") or 0), int(vol.get("size") or 0)
-                if (vol["l"] in used and size and
-                        (free < LOW_BYTES or free / size < LOW_FRACTION)):
+            volumes = [v for v in self._volumes if disk and v["disk"] == disk["disk"]]
+            names = [v["name"] for v in volumes] or \
+                [name for name in (known.get("letters") or "").split("\n") if name]
+            found = [{**p, "first": now, "last": now} for p in judge(disk or {})]
+            row = logged.get(key)
+            if row is not None:
+                found.append({"kind": "io_errors",
+                              "severity": CRITICAL if row["n"] >= IO_ERRORS_CRITICAL else WARNING,
+                              "words": "reads or writes that failed", "count": int(row["n"]),
+                              "first": row["first"], "last": row["last"]})
+            for volume in volumes:
+                free, size = int(volume.get("free") or 0), int(volume.get("size") or 0)
+                if volume["mount"] in used and size and \
+                        (free < LOW_BYTES or free / size < LOW_FRACTION):
                     found.append({"kind": "low_space", "severity": WARNING,
-                                  "words": f"{vol['l']}: has {_size(free)} free of "
-                                           f"{_size(size)}",
-                                  "count": 1, "first": now, "last": now,
-                                  "advice": ADVICE["low_space"]})
-            if disk and str(disk.get("health", "Healthy")) not in ("Healthy", ""):
-                found.append({"kind": "unhealthy", "severity": CRITICAL,
-                              "words": f"Windows reports the drive {disk['health']}",
-                              "count": 1, "first": now, "last": now,
-                              "advice": ADVICE["unhealthy"]})
+                                  "words": f"{volume['name']} has {_size(free)} free of {_size(size)}",
+                                  "count": 1, "first": now, "last": now})
+            for problem in found:
+                problem["advice"] = ADVICE.get(problem["kind"], "")
             status = (CRITICAL if any(p["severity"] == CRITICAL for p in found)
                       else WARNING if found else "ok")
-            label = next((p.get("label") for p in found if p.get("label")), "")
+            smart = str((disk or {}).get("smart") or "").strip().lower()
             drives.append({
                 "key": key,
-                "name": (disk or {}).get("name") or known.get("name") or label
-                        or ("A drive Windows could not name" if key == "unidentified"
-                            else key),
-                "serial": (disk or {}).get("serial") or known.get("serial") or "",
-                "bus": (disk or {}).get("bus") or known.get("bus") or "",
+                "name": (disk or known).get("name") or "A drive that is no longer here",
+                "bus": (disk or known).get("bus") or "",
                 "connected": disk is not None,
-                "letters": letters,
-                "used_for": sorted({why for letter in letters for why in used.get(letter, [])}),
-                "volumes": [{"letter": v["l"], "label": v.get("label", ""),
-                             "health": v.get("health", ""), "free": v.get("free"),
-                             "size": v.get("size")} for v in vols],
+                "names": sorted(names),
+                #: Whether the drive passes its own record on at all.
+                "tells": smart in ("verified", "failing"),
+                "used_for": sorted({why for v in volumes for why in used.get(v["mount"], [])}),
+                "volumes": [{"name": v["name"], "free": v.get("free"), "size": v.get("size")}
+                            for v in volumes],
                 "status": status,
-                "problems": sorted(found, key=lambda p: (p["severity"] != CRITICAL,
-                                                         -p["count"])),
+                "problems": sorted(found, key=lambda p: (p["severity"] != CRITICAL, -p["count"])),
             })
         order = {CRITICAL: 0, WARNING: 1, "ok": 2}
         drives.sort(key=lambda d: (order[d["status"]], not d["used_for"], d["name"]))
@@ -432,14 +470,10 @@ class DiskWatch:
     RETELL = 24 * 3600
 
     def _speak(self, conn, report, fresh) -> None:
-        if fresh:
-            counts: dict[tuple[str, str], int] = {}
-            for item in fresh:
-                counts[(item["drive"], item["words"])] = counts.get(
-                    (item["drive"], item["words"]), 0) + 1
-            names = {d["key"]: d["name"] for d in report["drives"]}
-            for (drive, words), n in counts.items():
-                log.warning("drive %s: %d new %s", names.get(drive, drive), n, words)
+        names = {d["key"]: d["name"] for d in report["drives"]}
+        for drive in dict.fromkeys(fresh):
+            log.warning("drive %s: %d new reads or writes that failed",
+                        names.get(drive, drive), fresh.count(drive))
         if self._notify is None:
             return
         from . import db                                           # noqa: PLC0415
@@ -449,31 +483,31 @@ class DiskWatch:
             told = {}
         now = self._clock()
         for drive in report["drives"]:
+            before = told.get(drive["key"])
             if drive["status"] != CRITICAL:
                 continue
-            newest = max(float(p.get("last") or 0) for p in drive["problems"])
-            before = told.get(drive["key"])
+            # What is wrong, without the numbers that only ever climb: a drive
+            # that has said the same thing for a month is not news each day.
+            wrong = sorted(p["kind"] for p in drive["problems"] if p["severity"] == CRITICAL)
+            errors = sum(p["count"] for p in drive["problems"] if p["severity"] == CRITICAL)
             if isinstance(before, dict):
-                # Said already: again only when there is something new, and
-                # not more than once a day however much a dying drive logs.
-                if newest <= float(before.get("last", 0)) or                         now - float(before.get("at", 0)) < self.RETELL:
+                same = before.get("wrong") == wrong and errors <= int(before.get("errors", 0))
+                if same or now - float(before.get("at", 0)) < self.RETELL:
                     continue
-            worst = drive["problems"][0]
-            letters = ", ".join(f"{letter}:" for letter in drive["letters"])
-            where = (letters if drive["connected"] else
-                     f"not connected; it was {letters}" if letters else "not connected")
+            where = ", ".join(drive["names"]) or "no volume mounted"
+            if not drive["connected"]:
+                where = f"not connected; it held {where}" if drive["names"] else "not connected"
             uses = f" Ninaivu uses it for: {', '.join(drive['used_for'])}." \
                 if drive["used_for"] else ""
-            detail = (f"{drive['name']} ({where}) — "
+            detail = (f"{drive['name']} ({where}): "
                       + "; ".join(f"{p['count']:,} {p['words']}" if p["count"] > 1
                                   else p["words"] for p in drive["problems"][:4])
-                      + f" in the last {report['window_days']} days.{uses} "
-                      + (worst.get("advice") or ""))
+                      + f".{uses} " + (drive["problems"][0].get("advice") or ""))
             try:
                 self._notify("disk_health", f"{drive['name']} may be failing", detail)
             except Exception:                                    # noqa: BLE001
                 log.debug("could not report a failing drive", exc_info=True)
-            told[drive["key"]] = {"at": now, "last": newest}
+            told[drive["key"]] = {"at": now, "wrong": wrong, "errors": errors}
         with db._write_lock:                                        # noqa: SLF001
             db.set_meta(conn, "disk_health_told", json.dumps(told))
             # set_meta leaves the transaction open, and on this thread's
@@ -482,24 +516,7 @@ class DiskWatch:
 
 
 def _drive_key(disk: dict[str, Any]) -> str:
-    serial = str(disk.get("serial") or "").strip()
-    if serial:
-        return serial
-    return f"disk:{int(disk.get('n', -1))}"
-
-
-def _disk_number(event: dict[str, Any]) -> int | None:
-    for value in event.get("props") or []:
-        match = _HARDDISK.search(str(value))
-        if match:
-            return int(match.group(1))
-    return None
-
-
-def _letter_of(path: str | None) -> str | None:
-    # From the text, not Path.anchor, which only knows drive letters on Windows.
-    match = re.match(r"^([A-Za-z]):", str(path or "").strip())
-    return match.group(1).upper() if match else None
+    return str(disk.get("id") or "") or f"{disk.get('name')}:{disk.get('size')}"
 
 
 def _size(n: int) -> str:
@@ -509,4 +526,3 @@ def _size(n: int) -> str:
             return f"{value:.0f} {unit}" if unit in ("B", "KB") else f"{value:.1f} {unit}"
         value /= 1024
     return f"{value:.1f} TB"
-

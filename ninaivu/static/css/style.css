@@ -4,14 +4,10 @@
    media query, so the explicit toggle wins in either direction.
    ========================================================================== */
 
-/* Tamil. Apple's Tamil Sangam MN wherever the device has it (Macs, iPhones,
-   iPads); otherwise the device's own Tamil font. The Windows and Linux
-   builds also bundle Noto Sans Tamil (installers/windows/build.ps1), and only there do
-   the pages link tamil-font.css, which redefines these two faces with that
-   file behind Sangam MN. Naming the file here instead had every other build
-   ask for a font it does not have, and log a 404 on every page.
-   The unicode-range keeps the family to Tamil letters, so English text never
-   asks for it. Two faces, because Sangam MN is two fonts, regular and bold. */
+/* Tamil, for the names and words a family writes in it: Apple's Tamil Sangam
+   MN wherever the device has it (Macs, iPhones, iPads), otherwise the
+   device's own Tamil font. The unicode-range keeps the family to
+   Tamil letters, so English text never asks for it. Two faces, because Sangam MN is two fonts, regular and bold. */
 @font-face {
   font-family: "Ninaivu Tamil";
   src: local("Tamil Sangam MN"), local("TamilSangamMN");
@@ -3369,11 +3365,6 @@ input[type=range], input[type=checkbox], input[type=radio] { accent-color: var(-
   -webkit-background-clip: text; background-clip: text;
   color: transparent; -webkit-text-fill-color: transparent; font-weight: 780; letter-spacing: -.055em;
 }
-
-/* Tamil is not set like Latin: negative tracking makes its vowel signs collide,
-   and its letters want a little more size to sit beside the mark. */
-:lang(ta) .brand > span:not(.console-tag), :lang(ta) .gate-brand h1 { letter-spacing: 0; font-weight: 700; }
-:lang(ta) .brand { font-size: 21px; }
 
 /* The selection bar has grown actions (Export, Delete and more); the timeline
    scrubber is a 50px overlay on the right edge, and the last of them ended up

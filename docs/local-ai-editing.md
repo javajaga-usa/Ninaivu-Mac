@@ -97,13 +97,13 @@ model fitting on disk would not imply that it can run efficiently here.
 ## Setup and restart
 
 1. Install the optional dependencies:
-   `.venv\Scripts\python.exe -m pip install -r requirements/requirements-ai-editing.txt -r requirements/requirements-ai-segmentation.txt`
+   `.venv/bin/python -m pip install -r requirements/requirements-ai-editing.txt -r requirements/requirements-ai-segmentation.txt`
    (skip the second file if you only want Generative AI, not background removal/blur;
    `opencv-python-headless` from the core `requirements.txt` already covers Remove object).
-2. Install Ollama for Windows if absent. Start it with `OLLAMA_MODELS` set to
+2. Install Ollama if absent. Start it with `OLLAMA_MODELS` set to
    the absolute `.ai-models/ollama` path, `OLLAMA_HOST=127.0.0.1:11434`, and
    `OLLAMA_NO_CLOUD=1`. Download `qwen3:4b` using `ollama pull qwen3:4b`.
-3. Run `.venv\Scripts\python.exe tools/setup_ai_models.py --download`.
+3. Run `.venv/bin/python tools/setup_ai_models.py --download`.
    This downloads the MagicBrush image-edit model and the segmentation model,
    and writes the local settings file. Without `--download`, the command only
    reports sizes and file count. Pass `--skip-segmentation` to skip the

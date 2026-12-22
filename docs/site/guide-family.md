@@ -62,13 +62,10 @@ shows every located photograph grouped by place.
 
 One search can say who, where and when together: "Amma at the temple, 2019"
 narrows to the photographs Amma is in, from 2019, and looks for a temple in
-them. It works the same typed in Tamil — "அம்மாவுடன் கோவிலில், 2019ல்" — with
-the endings Tamil puts on a name, a place or a year. A person the family
-named Amma is found as அம்மா or Mom too, Paati as பாட்டி or Grandma, as long
-as only one person is named by that word; the chips under the search box say
-what was understood. Tamil words for what is in a photograph (கோவில்,
-கடற்கரை, கல்யாணம், பொங்கல் and others) are given to the image model in
-English, which it reads better.
+them. A person the family named Amma is found as Mom or Mummy too, Paati as
+Grandma, as long as only one person is named by that word; the chips under
+the search box say what was understood. A name the family wrote in Tamil is
+found as it is written.
 
 **Selecting.** Click the circle on a tile, Shift-click for a range, `X` on
 the focused tile, or ⌘/Ctrl+A for everything shown. With a selection you can
@@ -208,7 +205,7 @@ The question-mark button beside **People** (family members and
 administrators) opens **Ask the family**. Choose up to 20 faces nobody has
 named and press **Make the link**; send the link by WhatsApp or e-mail to
 whoever might know — Paati does not need an account. The page it opens
-shows only those faces, in English or Tamil, with a box for a name and a
+shows only those faces, with a box for a name and a
 note ("my uncle Raman, at Chennai, around 1975"). It never shows the names
 the family already uses, and it shows the whole photograph only if you
 ticked **Show the whole photograph too** — never one only administrators
@@ -260,7 +257,7 @@ taken, how long ago that was, and a caption somebody in the family wrote:
 "In this photograph: Paati and Thatha. Taken in Madurai, India. On Thursday,
 10 January 1985. That was 41 years ago." Nothing is guessed: a photograph
 nobody has named or dated is just "A photograph". **Tell me** reads it
-aloud, in Tamil or English as the app is set, in the calm voice letters are
+aloud in the calm voice letters are
 read in when the home computer has it, or the phone's own voice when not.
 Tick **Tell me each one** to hear each photograph as it opens. Untick easy
 view in **Your profile** to have the usual app back.
@@ -381,6 +378,12 @@ choose photos you already took or scanned — up to ten at a time. Ninaivu
 finds each print, flattens it if the photo was taken at an angle, turns it
 the right way up and straightens it; if it cannot tell the prints apart, it
 uses the whole photo.
+
+On the Mac Ninaivu runs on, **Use my iPhone** opens a small window. Press
+**Use iPhone…** in it, choose your iPhone and **Take Photo**, and its camera
+opens by itself; **Scan Documents** does an album page. Take as many as ten,
+then press **Use these photos**. The iPhone has to be near, with Wi-Fi and
+Bluetooth on, and signed in to the same Apple Account as the Mac.
 
 Untick anything that is not a print, then choose:
 
@@ -575,12 +578,6 @@ What these tools do and do not do:
 Finding faces needs the face model (**AI models → Finding and grouping faces**,
 part of the essential set). Without it the panel says so, and the brush still
 works.
-
-## Language
-
-The language button switches between English and Tamil (the sign-in and lock
-screens have it too). It is saved on your profile, so every device you use
-follows it.
 
 ## The screen lock
 
