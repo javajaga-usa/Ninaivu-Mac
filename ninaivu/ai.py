@@ -1233,8 +1233,13 @@ def semantic_search(query_vector, ids: Sequence[int], blobs,
     """
     if np is None or query_vector is None or not ids:
         return []
+    query = np.asarray(query_vector, dtype="float32").reshape(-1)
+    if query.shape[0] != dim:
+        # The photographs' vectors are another model's, and are being made
+        # again or are about to be. Multiplying them was an error on the page.
+        return []
     matrix = _matrix(ids, blobs, dim)
-    scores = matrix @ np.asarray(query_vector, dtype="float32")
+    scores = matrix @ query
 
     if rows is None:
         order = _top(scores, top_k)
