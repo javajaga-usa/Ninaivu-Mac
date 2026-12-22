@@ -22,11 +22,13 @@
 // intents, and goes when the Control Panel goes.
 
 import AppIntents
+import AppKit
 import CoreSpotlight
 import Foundation
 import Photos
 import UniformTypeIdentifiers
 import UserNotifications
+import WidgetKit
 
 // ---------------------------------------------------------------------------
 // Talking to the running Ninaivu
@@ -337,9 +339,33 @@ enum Notice {
     }
 }
 
+/// What reaches the app while it is open: a click on a widget (ninaivu://family
+/// or ninaivu://console, installers/macos/ninaivu_widgets.swift), or Ninaivu
+/// opened again. The launcher does the rest, as it does for the Desktop
+/// shortcuts: one Control Panel, however often it is asked for.
+final class Opened: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApplication.shared.setActivationPolicy(.accessory)
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for page in ["family", "console"] where urls.contains(where: {
+            $0.scheme == "ninaivu" && $0.host == page
+        }) {
+            NinaivuMain.ask(["--open", page])
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication,
+                                       hasVisibleWindows flag: Bool) -> Bool {
+        NinaivuMain.ask([])
+        return false
+    }
+}
+
 @main
 enum NinaivuMain {
-    static func main() {
+    @MainActor static func main() {
         let arguments = Array(CommandLine.arguments.dropFirst())
         if arguments.count == 2, arguments[0] == "--spotlight" {
             // The photographs Ninaivu gives Spotlight (runtime/spotlight.py):
@@ -358,6 +384,14 @@ enum NinaivuMain {
             // that it carries Ninaivu's name and icon.
             exit(Notice.show(title: arguments[1], detail: arguments[2]))
         }
+        if arguments == ["--widgets"] {
+            // What the desktop widgets show has changed (runtime/widgets.py):
+            // only their own app may ask for them to be drawn again.
+            WidgetCenter.shared.reloadAllTimelines()
+            // The asking is a message to another process, sent on its way.
+            Thread.sleep(forTimeInterval: 1)
+            exit(0)
+        }
         if !arguments.isEmpty {
             // From Terminal, or from one of the tools that drive the launcher
             // (--where, --bring, --go-back): forwarded untouched, standard
@@ -368,9 +402,15 @@ enum NinaivuMain {
         // this process stays alive to answer Shortcuts and Siri. When the
         // Control Panel is stopped, so is this: what the user closed is
         // Ninaivu, and nothing lingers after it.
+        // An application in macOS's eyes, so that a click on a widget reaches
+        // it; without an icon of its own, the Control Panel having one.
+        let application = NSApplication.shared
+        application.delegate = opened
         spawnLauncher()
-        dispatchMain()
+        application.run()
     }
+
+    @MainActor static let opened = Opened()
 
     /// The shell launcher beside this executable, renamed at build time:
     /// Contents/MacOS/ninaivu-launcher.
@@ -404,6 +444,14 @@ enum NinaivuMain {
         }
         task.waitUntilExit()
         return task.terminationStatus
+    }
+
+    /// Asks the launcher for something while the Control Panel is open.
+    static func ask(_ arguments: [String]) {
+        let task = Process()
+        task.executableURL = launcher()
+        task.arguments = arguments
+        try? task.run()
     }
 
     /// Opens the Control Panel as a child of this process, detached, and

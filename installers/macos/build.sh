@@ -211,6 +211,47 @@ else
     echo "warning: no Swift compiler (xcode-select --install puts one here); the app ships without its App Intents" >&2
 fi
 
+# 2c. The desktop widgets (ninaivu_widgets.swift), an extension in the app's
+#     PlugIns. macOS loads one only from a sandbox, so it is signed here with
+#     its own entitlements even when the app is not: ad hoc, which is enough
+#     on this Mac. Without a compiler, or if it does not compile, the app has
+#     no widgets and nothing else changes.
+widgets="$app/Contents/PlugIns/NinaivuWidgets.appex"
+if [ -x "$app/Contents/MacOS/ninaivu-launcher" ]; then
+    mkdir -p "$widgets/Contents/MacOS"
+    # shellcheck disable=SC2086
+    if "$sn" -O -wmo -parse-as-library -application-extension \
+            -target arm64-apple-macos14.0 $sdk -module-name NinaivuWidgets \
+            -Xlinker -e -Xlinker _NSExtensionMain \
+            "$here/ninaivu_widgets.swift" -o "$widgets/Contents/MacOS/NinaivuWidgets" \
+            2>"$build/widgets-compile.log"; then
+        cat > "$widgets/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>NinaivuWidgets</string>
+  <key>CFBundleDisplayName</key><string>Ninaivu</string>
+  <key>CFBundleIdentifier</key><string>org.ninaivu.app.widgets</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleExecutable</key><string>NinaivuWidgets</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSExtension</key><dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string>
+  </dict>
+</dict></plist>
+PLIST
+        codesign --force --sign - --entitlements "$here/widgets.entitlements" "$widgets"
+        echo "the desktop widgets are in the app"
+    else
+        echo "warning: the desktop widgets did not compile; the app ships without them: $(head -1 "$build/widgets-compile.log")" >&2
+        rm -rf "$app/Contents/PlugIns"
+    fi
+fi
+
 # 3. The icon and the plist.
 if ! iconutil -c icns "$here/ninaivu.iconset" -o "$app/Contents/Resources/ninaivu.icns"; then
     python3 "$root/installers/macos/pack_icon.py" "$root/installers/macos/ninaivu.iconset" "$app/Contents/Resources/ninaivu.icns"
@@ -234,6 +275,11 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSUIElement</key><false/>
   <!-- Its executable shows notifications itself (ninaivu/runtime/mac_notice.py). -->
 $notices
+  <!-- A click on a desktop widget: ninaivu://family or ninaivu://console. -->
+  <key>CFBundleURLTypes</key><array><dict>
+    <key>CFBundleURLName</key><string>org.ninaivu.app</string>
+    <key>CFBundleURLSchemes</key><array><string>ninaivu</string></array>
+  </dict></array>
   <key>NSHumanReadableCopyright</key><string>Jagadeesh Rajendran · MIT licence</string>
   <key>NSLocalNetworkUsageDescription</key><string>Ninaivu answers to phones and tablets on the home network.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Ninaivu shows the family the photographs and videos in the library folders you choose, and keeps its own files in its folder.</string>
@@ -267,6 +313,14 @@ if [ -n "${NINAIVU_MAC_SIGN_IDENTITY:-}" ]; then
         done
     codesign --force --deep --options runtime --timestamp --sign "$NINAIVU_MAC_SIGN_IDENTITY" \
         --entitlements "$here/entitlements.plist" "$app"
+    if [ -d "$widgets" ]; then
+        # --deep gave the widgets the app's entitlements, and macOS loads them
+        # only with their own; then the app again, around them.
+        codesign --force --options runtime --timestamp --sign "$NINAIVU_MAC_SIGN_IDENTITY" \
+            --entitlements "$here/widgets.entitlements" "$widgets"
+        codesign --force --options runtime --timestamp --sign "$NINAIVU_MAC_SIGN_IDENTITY" \
+            --entitlements "$here/entitlements.plist" "$app"
+    fi
     codesign --verify --deep --strict "$app"
 else
     echo "warning: unsigned app; set NINAIVU_MAC_SIGN_IDENTITY for a release" >&2

@@ -800,6 +800,11 @@ class Config:
     #: Put the photographs everybody may see into the Mac's Spotlight, so
     #: ⌘-Space finds them by what is in them. Off takes them all out again.
     spotlight: bool = setting(True, env="NINAIVU_SPOTLIGHT")
+    #: Keep the two widgets of Ninaivu.app fed: a photograph from this day in
+    #: an earlier year, and whether everything is safe. Small copies of up to
+    #: twelve photographs everybody may see are kept for them in this Mac
+    #: account's own Library folder; off takes them out again.
+    mac_widgets: bool = setting(True, env="NINAIVU_MAC_WIDGETS")
     #: How sure the screen must be before a photograph is held back as explicit (0–1).
     nsfw_threshold: float = 0.6
     #: How much a picture must look like people in only their underwear before
