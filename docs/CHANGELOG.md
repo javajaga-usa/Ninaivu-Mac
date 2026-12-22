@@ -7,6 +7,7 @@
 - **The rest play while they are converted**, in Safari too, and the finished copy takes over at the same moment of the video.
 - **An MP4 or MOV the browser cannot play gets a copy** instead of a black picture.
 - **Quicker from one video to the next.** The grid's picture shows until the first frame, the next video is got ready while this one plays, and a video paged past stops downloading.
+- **Previews while dragging the seek bar.** In a video of ten seconds or more, a small picture and the time follow the drag, even before the video itself has caught up. The pictures are read once, about a second's work, when the video is first watched.
 - **Better copies.** Interlaced camcorder video (AVCHD) is unwoven, old phone clips are no longer given a camcorder's bitrate, and a copy larger than the cache is kept long enough to be watched.
 
 ## 1.0.0 — 20 December 2026

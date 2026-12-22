@@ -16,6 +16,7 @@ import * as i18n from './i18n.js';
 import { keepInApp } from './save-file.js';
 import { LIVE_ICON, liveVideo, mayAutoplay, releaseVideo } from './live.js';
 import { copyQuery, handOver, playStream } from './video-copy.js';
+import { scrubPreview } from './scrub-preview.js';
 import { calm, contentBox, fitInside, growFrom, shrinkTo } from './motion.js';
 
 const MAX_ZOOM = 8;
@@ -758,6 +759,7 @@ export class Viewer extends EventTarget {
       else video.addEventListener('loadedmetadata', looked, { once: true });
       this.media = video;
       this.stage.appendChild(video);
+      this.previewSeeks(video, item);
       // `autoplay` alone does not start one that loaded off the page.
       if (kept) video.play().catch(() => {});
       return;
@@ -1088,6 +1090,7 @@ export class Viewer extends EventTarget {
       this.startVideoAt(video, item);
       this.media = video;
       this.stage.appendChild(video);
+      this.previewSeeks(video, item);
       return;
     }
     video.autoplay = false;
@@ -1103,6 +1106,12 @@ export class Viewer extends EventTarget {
     this.media = video;
     live.onerror = null;
     releaseVideo(live);
+    this.previewSeeks(video, item);
+  }
+
+  /** Pictures of the moments while *video* is dragged through. */
+  previewSeeks(video, item) {
+    scrubPreview({ video, item, stage: this.stage, signal: this.staged.signal });
   }
 
   /** Start *video* where a search found the moment in it, once. */

@@ -2340,6 +2340,36 @@ def converted_stream(asset_id: int):
     return response
 
 
+@bp.get("/api/scrub/<int:asset_id>")
+def scrub_sheet(asset_id: int):
+    """Small pictures along a video on one sheet, for the viewer's seek bar
+    (media/scrub_sheet.py): ``X-Scrub-Frames`` of them, evenly spaced, in rows
+    of ``X-Scrub-Columns``. Whoever may see the video may see them; they carry
+    nothing of where it was filmed. 404 for a short video, or one ffmpeg
+    cannot read."""
+    refused = _refuse_cross_site_start()
+    if refused is not None:
+        return refused
+    from ..media import scrub_sheet as sheets                  # noqa: PLC0415
+    row = _gate(db.get_asset(_conn(), asset_id))
+    duration = float(row.get("duration") or 0)
+    count = sheets.frame_count(duration)
+    if row.get("kind") != "video" or not count:
+        abort(404)
+    source = _asset_file(row)
+    stat = source.stat()
+    sheet = (Path(_cfg().thumbs_dir) / "scrub"
+             / f"{asset_id}_{stat.st_size}_{stat.st_mtime_ns}_{count}.jpg")
+    if not sheet.is_file() and not sheets.make(source, duration, sheet):
+        abort(404, description="No pictures could be read from this video.")
+    response = send_file(sheet, mimetype="image/jpeg", conditional=True, max_age=86400)
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    response.headers["Vary"] = "Cookie"
+    response.headers["X-Scrub-Frames"] = str(count)
+    response.headers["X-Scrub-Columns"] = str(sheets.COLUMNS)
+    return response
+
+
 @bp.get("/api/live-video/<int:asset_id>")
 def live_video(asset_id: int):
     """Stream companion live photo video clip."""

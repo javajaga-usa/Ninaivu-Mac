@@ -66,7 +66,27 @@ if (vp9) {
   const seen = await state();
   ok('at its own size', seen.width === 640, seen.width);
   ok('without the live conversion', !asked.some((u) => u.includes(`/api/stream/${idOf('repackage.mkv')}`)));
-  await page.evaluate(() => { document.querySelector('.viewer-stage video').currentTime = 15; });
+  // As a drag along the bar does it: one moment after another.
+  await page.waitForFunction(() => performance.getEntriesByType('resource')
+    .some((e) => e.name.includes('/api/scrub/')), null, { timeout: 15000 });
+  await page.waitForTimeout(500);
+  const dragged = await page.evaluate(async () => {
+    const v = document.querySelector('.viewer-stage video');
+    const seen = [];
+    for (const at of [4.5, 9.5, 15]) {
+      v.currentTime = at;
+      await new Promise((r) => { setTimeout(r, 120); });
+      const b = document.querySelector('.scrub-preview.on');
+      seen.push(b && [b.lastChild.textContent, b.firstChild.style.backgroundPosition, parseFloat(b.style.left)]);
+    }
+    return seen;
+  });
+  ok('dragging shows the moment and its time', dragged.map((d) => d?.[0]).join() === '0:04,0:09,0:15', JSON.stringify(dragged));
+  ok('a different picture for each, further along', dragged.every(Boolean)
+    && new Set(dragged.map((d) => d[1])).size === 3 && dragged[0][2] < dragged[2][2]);
+  if (process.env.NINAIVU_SHOTS) await page.screenshot({ path: `${process.env.NINAIVU_SHOTS}/scrub-${process.env.PLAYWRIGHT_ENGINE || 'chromium'}.png` });
+  await page.waitForFunction(() => !document.querySelector('.scrub-preview.on'), null, { timeout: 5000 })
+    .then(() => ok('and goes afterwards', true), () => ok('and goes afterwards', false));
   await page.waitForFunction(() => document.querySelector('.viewer-stage video').currentTime > 15.2, null, { timeout: 8000 })
     .then(() => ok('it can be skipped through', true), () => ok('it can be skipped through', false));
   await close();
