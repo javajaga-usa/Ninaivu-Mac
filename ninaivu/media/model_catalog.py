@@ -150,8 +150,8 @@ MODELS: dict[str, dict[str, Any]] = {
         "used_for": said("The People page with InsightFace's SCRFD detector and ArcFace recogniser instead of YuNet and SFace: better at telling relatives apart and at a child's face over the years. Once downloaded, choose arcface for face_model on the console's Advanced settings page; the next scan looks at every photograph again and names already confirmed are kept."),
         "licence": "InsightFace model zoo - non-commercial research use only; for a household's own library",
         "source": "GitHub deepinsight/insightface release v0.7, buffalo_l (SCRFD-10G and ArcFace ResNet-50, WebFace600K)",
-        "runs_on": "CPU",
-        "requires": ["onnxruntime"],
+        "runs_on": "Neural Engine",
+        "requires": ["cv2"],
         "version": 1,
         "files": [
             {"url": ("https://github.com/deepinsight/insightface/releases/download/"

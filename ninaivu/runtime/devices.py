@@ -120,7 +120,8 @@ def apple_graphics_device(choice: str | None = None, *, platform: str | None = N
     accelerator was measured for these models). A choice the household made
     is kept, except ``accelerated``, which only a Mac can mean here.
 
-    Used by the face models and DDColor. Measured on a Mac Studio (M5 Max,
+    Used by DDColor and the orientation model, and by the face models where
+    ONNX Runtime runs them (Core ML itself does otherwise). Measured on a Mac Studio (M5 Max,
     2026-11-29, the same output as the processor to 1e-5, the recogniser's
     vectors at cosine 1.000000): the face recogniser 2.9 ms a face against
     18.7 on the processor (9 ms against 188 for eight), the face detector 27

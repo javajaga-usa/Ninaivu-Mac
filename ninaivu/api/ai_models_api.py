@@ -89,7 +89,9 @@ def _payload() -> dict[str, Any]:
     onnx_ready = ai.onnx_search_ready(cfg)
     engine_name = str(getattr(engine, "name", "") or "")
     from ..media import ocr as ocr_mod  # noqa: PLC0415
-    faces_ready = model_catalog.installed("faces") and not model_catalog.missing_packages("faces")
+    # The pair the setting names: with ArcFace chosen, YuNet being here says nothing.
+    face_pair = "faces-arcface" if (cfg.face_model or "").lower() == "arcface" else "faces"
+    faces_ready = model_catalog.installed(face_pair) and not model_catalog.missing_packages(face_pair)
     # An engine started with AI off still answers with a name ("none"); only a
     # real model means videos and photographs are being described.
     search_on = bool(running) and str(running).lower() not in ("none", "off", "loading", "heuristic-v1")
@@ -106,7 +108,7 @@ def _payload() -> dict[str, Any]:
         # it looked like a feature that was working.
         "readiness": {
             "faces_enabled": {"ready": faces_ready, "needs": "Finding and grouping faces",
-                              "model": "faces"},
+                              "model": face_pair},
             "video_keyframes": {"ready": search_on, "needs": "the AI search engine",
                                 "model": "siglip2" if not search_on else ""},
             "ocr_enabled": {"ready": ocr_mod.available(), "needs": "the text reader (Extras, on the Home & extensions page)",
