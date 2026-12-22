@@ -127,7 +127,7 @@ ninaivu/
 | Settings | `config.json` | Unknown keys are ignored, so an old file always loads. |
 | Thumbnails and previews | `thumbs/` and caches in the state folder | Rebuilt from the originals if lost. |
 | Swift helper build | `~/Library/Caches/Ninaivu/apple/<hash>/` | Rebuilt when the source changes. |
-| Models converted to Core ML | `~/Library/Caches/Ninaivu/…` | Made from the downloaded ONNX models; made again when either changes. |
+| Models converted to Core ML | `~/Library/Caches/Ninaivu/coreml/` | Made from the downloaded ONNX models; made again when either changes. |
 | Widget pictures | `~/Library/Application Support/Ninaivu/Widgets/` | Small copies of up to twelve photographs everybody may see. The only folder the widgets may read. |
 | Index backups | `backup_dir` | Copies of the index, not of the photographs. |
 

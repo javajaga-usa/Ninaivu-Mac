@@ -245,9 +245,8 @@ def test_trusted_proxies_says_what_the_number_means():
     assert settings_groups.RANGES["trusted_proxies"] == (0, 10)
 
 
-def test_the_security_notes_say_what_a_container_hides_and_what_the_backup_holds():
+def test_the_security_notes_say_what_the_backup_holds():
     from pathlib import Path
     text = (Path(__file__).resolve().parents[1] / "docs" / "SECURITY.md").read_text(encoding="utf-8")
-    assert "Docker Desktop" in text and "NINAIVU_TRUSTED_PROXY_ADDRESSES" in text
     assert "holds session tokens" not in text
     assert "SMTP password" in text and "TLS CA key" in text

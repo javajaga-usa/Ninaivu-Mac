@@ -85,5 +85,4 @@ await page.waitForTimeout(500);
 ok('closing the page closes the window', state.closed === before + 1 && await page.locator('#prints-modal').isHidden());
 
 ok('no page errors', errors.length === 0, errors.join(' | '));
-await browser.close();
-done();
+await done(browser);
