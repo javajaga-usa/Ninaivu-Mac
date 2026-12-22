@@ -3406,6 +3406,18 @@ class Scanner:
         from .. import ai as ai_mod                       # noqa: PLC0415
         return ai_mod.explicit_line(self.cfg, self.ai)
 
+    def search_model_changed(self, conn) -> bool:
+        """Whether the library's search vectors are another model's than the
+        one loaded now, so that the next tagging pass makes them all again."""
+        model_id = getattr(self.ai, "model_id", "")
+        if not model_id or not getattr(self.ai, "semantic", False):
+            return False
+        previous = db.get_meta(conn, "ai_model_id", "") or ""
+        if previous:
+            return previous != model_id
+        return conn.execute("SELECT 1 FROM embeddings WHERE model != ? LIMIT 1",
+                            (model_id,)).fetchone() is not None
+
     def _retag_if_the_model_changed(self, conn) -> None:
         """A different search model means every vector has to be made again.
 
@@ -3419,9 +3431,7 @@ class Scanner:
         if not model_id or not getattr(self.ai, "semantic", False):
             return
         previous = db.get_meta(conn, "ai_model_id", "") or ""
-        stale = conn.execute("SELECT 1 FROM embeddings WHERE model != ? LIMIT 1",
-                             (model_id,)).fetchone()
-        if previous == model_id or (not previous and not stale):
+        if not self.search_model_changed(conn):
             if previous != model_id:
                 with db._write_lock:
                     db.set_meta(conn, "ai_model_id", model_id)

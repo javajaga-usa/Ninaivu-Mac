@@ -221,6 +221,14 @@ def _rebuild_embeddings(conn: sqlite3.Connection, key: tuple[str, int, int, int]
                         index={a: i for i, a in enumerate(ids)})
 
 
+def vectors_are_from(conn: sqlite3.Connection, model_id: str) -> bool:
+    """Whether *model_id* made any of the search vectors. Two models' vectors
+    cannot be compared, not even when they are the same width. An engine that
+    does not name its model is taken at its word."""
+    return not model_id or conn.execute(
+        "SELECT 1 FROM embeddings WHERE model=? LIMIT 1", (model_id,)).fetchone() is not None
+
+
 def forget_embeddings() -> None:
     """Drop the held matrix — for tests, and for anything that rewrites vectors
     without going through :func:`store_embedding`."""

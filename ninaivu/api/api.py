@@ -545,7 +545,9 @@ def _semantic_ids(text: str, roots, conn) -> tuple[list[int] | None, dict[int, f
     if vector is None:
         return None, {}
     ids, buffer, dim, index = db.embedding_store(conn)
-    if not ids:
+    if not ids or not db.vectors_are_from(conn, getattr(engine, "model_id", "")):
+        # None yet, or all another model's (a new search model, before the
+        # library has been tagged with it): tags, names and words answer.
         return None, {}
     # The vectors are shared; which of them this viewer may be told about is
     # not. That question is an id-only query, and the answer picks rows out of

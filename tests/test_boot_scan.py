@@ -397,3 +397,116 @@ def test_only_the_folder_written_into_is_scanned_after_a_change(app):
         indexer = Indexer(resumes=True)                        # a scan it interrupted
         admin_api.resume_after(indexer, "approving", ["/x"])
         assert indexer.calls == [("resume", "approving")]
+
+
+# -- a new search model at start-up ------------------------------------------------
+
+class Tagger(Recorder):
+    """A scanner that says whether the search model changed, and what it was
+    asked to read."""
+
+    def __init__(self, changed):
+        super().__init__()
+        self.changed, self.scopes = changed, None
+
+    def search_model_changed(self, conn):
+        return self.changed
+
+    def start(self, roots, full=False, scopes=None):
+        super().start(roots, full)
+        self.scopes = scopes
+
+
+def test_a_new_search_model_tags_every_library_without_reading_the_folders(
+        services, cfg, tmp_path):
+    """Nothing on the drive had changed, so start-up scanned nothing and the
+    new model was left with the old one's vectors until somebody pressed
+    Rescan."""
+    second = second_library(cfg, tmp_path)
+    cfg.ai_enabled = True
+    services.scanner = Tagger(changed=True)
+
+    services._sort_for_the_new_search_model()
+
+    roots = [str(cfg.active_root), second]
+    assert services.scanner.started == [(roots, False)]
+    assert services.scanner.scopes == {Path(root): frozenset() for root in roots}
+
+
+def test_the_same_search_model_starts_nothing(services, cfg):
+    cfg.ai_enabled = True
+    services.scanner = Tagger(changed=False)
+    services._sort_for_the_new_search_model()
+    assert services.scanner.started == []
+
+
+def test_a_new_search_model_waits_for_an_unplugged_drive(services, cfg, tmp_path):
+    second = second_library(cfg, tmp_path)
+    Path(second).rmdir()
+    cfg.ai_enabled = True
+    services.scanner = Tagger(changed=True)
+    services._sort_for_the_new_search_model()
+    assert services.scanner.started == []
+
+
+def test_start_up_itself_notices_the_new_search_model(cfg, monkeypatch):
+    """The whole of start-up, with the real scanner: the old model's vectors
+    are gone and the library is marked for the new one."""
+    from types import SimpleNamespace
+
+    from ninaivu import ai
+
+    cfg.ai_enabled = True
+    services = Services(cfg)
+    conn = db.connect(cfg.db_path)
+    db.set_meta(conn, "ai_model_id", "old/model")
+    conn.commit()
+    engine = SimpleNamespace(model_id="new/model", semantic=True)
+    monkeypatch.setattr(ai, "build_engine", lambda cfg, **kw: engine)
+    monkeypatch.setattr(ai, "bind", lambda engine, cfg: engine)
+    asked = []
+    monkeypatch.setattr(services.scanner, "start",
+                        lambda roots=None, **kw: asked.append(kw.get("scopes")))
+    monkeypatch.setattr(services, "_scan_the_libraries", lambda rescan=False: [])
+    try:
+        services.start()
+        deadline = time.time() + 30
+        while not asked and time.time() < deadline:
+            time.sleep(0.05)
+    finally:
+        services.stop()
+    assert asked == [{Path(root): frozenset() for root in cfg.libraries}]
+
+
+def test_the_scan_start_up_asks_for_makes_the_new_vectors(scanned):
+    """With no folder to read, the real scanner still tags what it knows."""
+    import numpy as np
+
+    from ninaivu import ai
+
+    class New(ai.Engine):
+        name, model_id, semantic = "new", "new/model", True
+
+        def analyse(self, paths, **_):
+            return [{"tags": [], "embedding": np.ones(6, "float32").tobytes()} for _ in paths]
+
+    cfg, conn, _ = scanned
+    cfg.ai_enabled = True
+    asset_ids = [r[0] for r in conn.execute(
+        "SELECT id FROM assets WHERE thumb IS NOT NULL AND kind != 'audio'")]
+    assert asset_ids
+    for asset_id in asset_ids:
+        db.store_embedding(conn, asset_id, "old/model", 4, np.ones(4, "float32").tobytes())
+    conn.execute("UPDATE assets SET ai_version=99")
+    conn.commit()
+    services = Services(cfg)
+    services.scanner.ai = New()
+    try:
+        services._sort_for_the_new_search_model()
+        deadline = time.time() + 30
+        while services.scanner.running and time.time() < deadline:
+            time.sleep(0.05)
+    finally:
+        services.scanner.stop(join=True)
+    made = dict(conn.execute("SELECT asset_id, model FROM embeddings"))
+    assert {made.get(i) for i in asset_ids} == {"new/model"}

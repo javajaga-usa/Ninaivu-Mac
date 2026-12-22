@@ -385,6 +385,33 @@ def test_changing_the_search_model_reindexes_once(scanned):
     assert conn.execute("SELECT MAX(ai_version) FROM assets").fetchone()[0] == 2, "re-indexed twice"
 
 
+@pytest.mark.parametrize("width", [4, 6])
+def test_a_search_before_the_library_is_tagged_again_answers_by_name(
+        client, people, scanned, monkeypatch, width):
+    """The new model's words against the old one's vectors: another width was
+    an error on the page, and the same width an order that meant nothing."""
+    cfg, conn, _ = scanned
+    asset_id, filename = conn.execute("SELECT id, filename FROM assets LIMIT 1").fetchone()
+    db.store_embedding(conn, asset_id, "old/model", 4, np.ones(4, "float32").tobytes())
+    conn.commit()
+    engine = SimpleNamespace(model_id="new/model", semantic=True, search_floor=0.0)
+    from ninaivu.api import api as api_mod
+    monkeypatch.setattr(api_mod, "_engine", lambda: engine)
+    monkeypatch.setattr(api_mod, "_text_vector",
+                        lambda engine, text: np.ones(width, "float32"))
+    login(client, *ADMIN)
+    nonsense = client.get("/api/assets?q=zzqxv")
+    assert nonsense.status_code == 200
+    assert nonsense.get_json()["items"] == [], "the old model's vector was ranked"
+    named = client.get("/api/assets", query_string={"q": Path(filename).stem})
+    assert asset_id in [item["id"] for item in named.get_json()["items"]]
+
+
+def test_vectors_of_another_width_rank_nothing():
+    old = np.ones(4, "float32").tobytes()
+    assert ai.semantic_search(np.ones(6, "float32"), [1], old, 4) == []
+
+
 def test_an_existing_install_on_the_same_model_is_not_reindexed(scanned):
     from ninaivu.media.scanner import Scanner
     cfg, conn, _ = scanned
