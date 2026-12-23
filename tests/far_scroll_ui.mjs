@@ -7,7 +7,7 @@
  * (slow_link.mjs), as from a phone reaching the Mac mini from India. A fling is let go and slows to a stop the way a phone's
  * does. Checked on every frame of it: only a few pictures are on their way at
  * once, and tiles that will be gone before theirs could come ask for nothing;
- * once it stops, the screen fills, and then sharpens. Then the same at home,
+ * once it stops, the screen fills, with sharp pictures only. Then the same at home,
  * with nothing held back: no tile waits for its turn.
  *
  *   node tests/far_scroll_ui.mjs   (wants the family app up with a library of a
@@ -171,7 +171,7 @@ const sharpened = await page.waitForFunction(() => {
   const s = window.__screen();
   return s.tiles > 0 && s.sharp === s.tiles;
 }, null, { timeout: 12000, polling: 100 }).then(() => true).catch(() => false);
-ok('…and then the sharp one', sharpened, JSON.stringify(await page.evaluate(() => window.__screen())));
+ok('…and it is the sharp one', sharpened, JSON.stringify(await page.evaluate(() => window.__screen())));
 
 /* -- at home ------------------------------------------------------------- */
 

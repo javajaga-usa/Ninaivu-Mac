@@ -19,9 +19,11 @@ def test_three_hundred_each_way():
     assert re.search(r"const PREFETCH_COUNT = 300;", BASE)
     assert "PREFETCH_COUNT" in GRID[:GRID.index("export class Grid")]
     ready = GRID[GRID.index("  readyAround("):GRID.index("  settle() {")]
-    assert "this.nearestUrls(bottom, 1, count, sharp)" in ready
-    assert "this.nearestUrls(top, -1, count, sharp)" in ready
+    assert "this.nearestUrls(bottom, 1, count)" in ready
+    assert "this.nearestUrls(top, -1, count)" in ready
     assert "PREFETCH_COUNT / 2 : PREFETCH_COUNT" in ready
+    # All of them at home; fewer where they come slowly.
+    assert "linkNear() ? most : linkFar() ? FAR_PREFETCH" in ready
     # A lean link (Data Saver, 2G) gets a screen and a half on, nothing behind.
     assert "if (profile.lean)" in ready
     # Settling and the pointer both use it.
