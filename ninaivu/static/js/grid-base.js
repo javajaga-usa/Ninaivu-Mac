@@ -30,13 +30,13 @@ const TRAILING = 300;
 /** Faster than this (px/ms: 5,000 px a second) is flying past rather than
  *  looking: nothing is fetched ahead, and tiles left behind are let go. */
 const FLING = 5;
-/** No scroll for this long and it has stopped: sharpen, and look ahead. */
+/** No scroll for this long and it has stopped: look ahead. */
 const SETTLE_MS = 140;
 /** Thumbnails kept ready on each side of where the screen stopped, or of
  *  where the pointer is about to take it (the date rail, Jump to): counted in
  *  photographs, not screens, so small tiles get as many as large ones. Like a
  *  phone's own photo app, the next few hundred either way are already there.
- *  The small pictures, 256 px: 600 of them are a few megabytes. */
+ *  Fewer on a link where that many would take long (grid.js readyAround). */
 const PREFETCH_COUNT = 300;
 /** While scrolling: pictures fetched this far ahead of the band, in time. */
 const WARM_AHEAD_MS = 2000;
@@ -502,15 +502,6 @@ export class Grid extends EventTarget {
     return this.deferPictures();
   }
 
-  /** Whether a tile made now asks for the small picture rather than the sharp
-   *  one: while the scroll goes on (see paintCell, and grid.js). */
-  wantsSmall(cell) { // eslint-disable-line no-unused-vars
-    return this.scrolling;
-  }
-
-  /** A tile's picture has just arrived. */
-  pictureArrived(node) {} // eslint-disable-line no-unused-vars
-
   /* ---------------------------------------------------------------- */
 
   /** Speed and direction from this frame and the last, smoothed. */
@@ -566,10 +557,9 @@ export class Grid extends EventTarget {
   }
 
   /** Thumbnails for the tiles between two offsets that are not mounted yet,
-   *  top to bottom: the small ones, which is what a tile made in a fast
-   *  scroll will ask for (see paintCell), unless told otherwise. */
-  unmountedUrls(from, to, small = true) {
-    return this.unmountedCells(from, to).map((cell) => this.cellThumbUrl(cell, small));
+   *  top to bottom. */
+  unmountedUrls(from, to) {
+    return this.unmountedCells(from, to).map((cell) => this.cellThumbUrl(cell));
   }
 
   /** Those tiles themselves, the ones that have a picture. */
@@ -601,9 +591,7 @@ export class Grid extends EventTarget {
   }
 
   /**
-   * The scroll has stopped. Tiles that took the small thumbnail while flying
-   * past get the sharp one — drawn over the small one when it arrives, so
-   * nothing flickers — and pictures are fetched both ways: two screens on in
+   * The scroll has stopped. Pictures are fetched both ways: two screens on in
    * the direction it was going, then one back the other way, so carrying on
    * or turning round both find them ready.
    */
@@ -648,10 +636,9 @@ export class Grid extends EventTarget {
   }
 
   /** Up to *count* thumbnails of tiles not made yet, from *y* on in the
-   *  direction *step* (1 down, -1 up), nearest first; the
-   *  nearest *sharp* of them the sharp picture. The stretch looked at
+   *  direction *step* (1 down, -1 up), nearest first. The stretch looked at
    *  doubles until it holds enough or reaches the end of the grid. */
-  nearestUrls(y, step, count, sharp = 0) {
+  nearestUrls(y, step, count) {
     const height = this.layout.height || 0;
     let span = Math.max(this.scroller.clientHeight, 400);
     for (;;) {
@@ -661,7 +648,7 @@ export class Grid extends EventTarget {
       const reachedEnd = step > 0 ? to >= height : from <= 0;
       if (cells.length >= count || reachedEnd) {
         if (step < 0) cells.reverse();
-        return cells.slice(0, count).map((cell, i) => this.cellThumbUrl(cell, i >= sharp));
+        return cells.slice(0, count).map((cell) => this.cellThumbUrl(cell));
       }
       span *= 2;
     }

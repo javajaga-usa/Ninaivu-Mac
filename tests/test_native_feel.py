@@ -44,6 +44,11 @@ def test_the_viewer_never_stands_a_blur_in_for_a_photograph():
     assert "filter" not in rule and "grid-area: 1 / 1" in rule
 
 
+def test_a_tile_never_takes_a_picture_too_small_for_it():
+    assert "cellThumbUrl(cell) {" in GRID and "need > SMALL_THUMB ? LARGE_THUMB : SMALL_THUMB" in GRID
+    assert "wantsSmall" not in GRID and "swapIn" not in GRID
+
+
 def test_a_neighbour_let_go_of_is_warmed_again():
     assert "!this.warming.has(neighbour) && !this.warmed.has(neighbour)" in VIEWER
     assert "async warmPicture(id," in VIEWER

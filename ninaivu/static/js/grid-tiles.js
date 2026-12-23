@@ -26,6 +26,10 @@ const SHIMMER_DELAY = 120;
  *  flicker; the fade is kept for a tile that genuinely sat empty. */
 const INSTANT_MS = 90;
 
+/** The sizes thumbnails are made in (config.py thumb_sizes). */
+const SMALL_THUMB = 256;
+const LARGE_THUMB = 640;
+
 const KIND_NAMES = ['picture', 'video', 'audio'];
 
 /** Segment flags for a live photo and for a RAW+JPEG shot. */
@@ -88,56 +92,6 @@ export function formatSection(key, count) {
 
 /** Grid's methods for its tiles (grid-base.js puts them on Grid.prototype). */
 export const tileMethods = {
-  /**
-   * The sharp picture for a tile that took the small one while the scroll
-   * went on — once it has stopped, and only for tiles near the screen, so the
-   * ones being looked at are not queued behind ones a screen further on.
-   *
-   * Fetched and decoded on the side first, and only then put in the tile.
-   * Pointing a tile's <img> at a picture the browser does not have yet blanks
-   * it in Safari — WebKit drops the old picture the moment the address
-   * changes, where Chrome keeps it until the new one is ready — so after
-   * every brisk scroll the whole screen blinked and came back sharp. A
-   * picture already decoded is drawn in the same frame, in every browser.
-   */
-  sharpen(node, cell) {
-    if (this.scrolling && this.wantsSmall()) return;
-    const img = node.querySelector('img');
-    const full = this.cellThumbUrl(cell);
-    if (!full || !img || img.hidden || img.getAttribute('src') === full) return;
-    const { top, height: view } = this.viewport();
-    if (cell.y + cell.h < top - view / 2 || cell.y > top + view * 1.5) return;
-    this.swapIn(node, cell, full);
-  },
-
-  /** Fetch and decode `url` on the side, then show it in the tile — which
-   *  keeps the picture it has until then. See sharpen. */
-  swapIn(node, cell, url) {
-    if (node.pendingSrc === url) return;
-    node.pendingSrc = url;
-    const img = node.querySelector('img');
-    const sharp = new Image();
-    sharp.decoding = 'async';
-    if ('fetchPriority' in sharp) sharp.fetchPriority = this.onScreen(cell) ? 'high' : 'auto';
-    node.sideImage = sharp;
-    const swap = () => {
-      if (node.sideImage === sharp) node.sideImage = null;
-      if (node.pendingSrc !== url) return;            // recycled, or wanted elsewhere
-      node.pendingSrc = null;
-      if (img.hidden || node.dataset.id !== String(cell.id) || !this.mounted.has(cell.n)) return;
-      img.src = url;
-    };
-    sharp.onload = () => {
-      const decoded = sharp.decode ? sharp.decode() : Promise.resolve();
-      decoded.then(swap, swap);
-    };
-    sharp.onerror = () => {
-      if (node.sideImage === sharp) node.sideImage = null;
-      if (node.pendingSrc === url) node.pendingSrc = null;
-    };
-    sharp.src = url;
-  },
-
   render() {
     this.renderView = { top: this.scroller.scrollTop, height: this.scroller.clientHeight };
     this.shownView = this.renderView;
@@ -166,7 +120,6 @@ export const tileMethods = {
       // without the cell being remounted (selection, keyboard cursor).
       this.positionCell(node, cell);
       this.syncCellState(node, cell);
-      this.sharpen(node, cell);
     }
   },
 
@@ -248,7 +201,6 @@ export const tileMethods = {
       img.classList.add('ready');
       node.classList.remove('loading');
       this.prefetcher.pump();
-      this.pictureArrived(node);
     });
     img.addEventListener('error', () => {
       clearTimeout(node.shimmerTimer);
@@ -295,12 +247,18 @@ export const tileMethods = {
     return node;
   },
 
-  /** The smallest derivative that still covers the size this cell is drawn at —
-   *  or, with `small`, the smallest there is, for a tile only flying past. */
-  cellThumbUrl(cell, small = false) {
+  /** The picture that covers the size this cell is drawn at: the smallest that
+   *  does, or the largest there is. Never one that would be stretched while a
+   *  larger one exists: a tile waits in its colour instead. */
+  cellThumbUrl(cell) {
     if ((cell.flags & 2) === 0) return null;
     const need = Math.max(cell.w, cell.h) * (window.devicePixelRatio || 1);
-    return thumbUrl(cell.id, !small && need > 256 ? 640 : 256, cell.v);
+    return thumbUrl(cell.id, need > SMALL_THUMB ? LARGE_THUMB : SMALL_THUMB, cell.v);
+  },
+
+  /** The largest there is: right for the tile too, if it is already here. */
+  largeThumbUrl(cell) {
+    return (cell.flags & 2) === 0 ? null : thumbUrl(cell.id, LARGE_THUMB, cell.v);
   },
 
   /**
@@ -313,11 +271,9 @@ export const tileMethods = {
    * picture has nothing to decode and nothing to wait for.
    */
   takeCell(cell) {
-    // The sharp picture if a parked node holds it, else the small one: flying
-    // past it is all that is wanted, and otherwise it stays on screen while
-    // the sharp one comes in on the side (see paintCell), where a tile with
-    // neither sits on its colour until it does.
-    const urls = [this.cellThumbUrl(cell), this.cellThumbUrl(cell, true)];
+    // The picture it wants, or a larger one from before the tiles were made
+    // smaller.
+    const urls = [this.cellThumbUrl(cell), this.largeThumbUrl(cell)];
     for (const url of urls) {
       const kept = url && this.parked.get(url);
       if (kept) {
@@ -338,13 +294,6 @@ export const tileMethods = {
     this.stopLive(node);
     node.remove();
     clearTimeout(node.shimmerTimer);
-    node.pendingSrc = null;
-    // A sharper picture still on its way for a tile gone: stop it, as below.
-    if (node.sideImage) {
-      const side = node.sideImage;
-      node.sideImage = null;
-      if (!side.complete) side.removeAttribute('src');
-    }
     if (keep) {
       node.className = 'cell';
       const img = node.querySelector('img');
@@ -426,20 +375,14 @@ export const tileMethods = {
     node.retries = 0;
     if (hasThumb) {
       img.hidden = false;
-      // Already holding the sharp one: keep it. Made in a fling, or far from
-      // home: the small one, a quarter of the bytes, sharpened once it can be
-      // looked at (see grid.js wantsSmall). A tile made at an ordinary pace
-      // takes the sharp one straight away, so it is never seen soft first.
+      // Already holding the largest: keep it, though a smaller would do now.
       const full = this.cellThumbUrl(cell);
       const current = img.getAttribute('src');
-      const url = current === full || !this.wantsSmall(cell) ? full : this.cellThumbUrl(cell, true);
-      // Holding this very picture, sharp or small, and decoded: it stays on
-      // screen, and a sharper one comes in on the side (swapIn). Pointing the
-      // tile straight at the new address dropped the tile to its colour and
-      // faded the picture back in — in Safari, which blanks an image the
-      // moment its address changes, even when the browser had it already.
-      const holds = (current === full || current === this.cellThumbUrl(cell, true))
-        && img.complete && img.naturalWidth > 0;
+      const url = current && current === this.largeThumbUrl(cell) ? current : full;
+      // Holding this very picture, decoded: it stays on screen. One too small
+      // for the tile now (the tiles made larger) gives way to the tile's
+      // colour rather than being stretched until the larger one is here.
+      const holds = current === url && img.complete && img.naturalWidth > 0;
       // The date rail's handle is moving: a tile already holding its picture
       // shows it, any other shows its colour and waits until the handle stops
       // (see beginScrub). Its <img> keeps whatever picture it held, hidden, so
@@ -466,9 +409,7 @@ export const tileMethods = {
         // change, so an image that is already here and decoded is by definition
         // the right one. Only a different picture, or one that failed, is worth
         // fetching again.
-        if (holds) {
-          if (current !== url) this.sharpen(node, cell);
-        } else if (current !== url || (img.complete && !img.naturalWidth)) {
+        if (!holds && (current !== url || (img.complete && !img.naturalWidth))) {
           img.src = url;
         }
         // A picture that is already here and decoded is shown at once.

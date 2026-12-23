@@ -286,33 +286,10 @@ const ahead = await askedBefore(jumped);
 ok('carrying on down finds the pictures already asked for',
   ahead.total > 0 && ahead.early / ahead.total >= 0.8, JSON.stringify(ahead));
 
-/* -- small pictures while scrolling, sharpened at the stop ---------------- */
+/* -- the sharp picture at any speed ------------------------------------- */
 
-// Scroll on at a reading pace: every tile made meanwhile takes the sharp
-// picture, so none is seen soft first. In a fling they take the small one (a
-// quarter of the bytes). Stop, and watch the tiles sharpen: each must change its
-// picture only to one the browser already holds, or Safari blanks the tile
-// until the sharp one arrives.
-await page.evaluate(() => {
-  window.__swaps = [];
-  new MutationObserver((muts) => {
-    for (const m of muts) {
-      const img = m.target;
-      if (m.attributeName !== 'src' || !m.oldValue || !img.classList.contains('ready')) continue;
-      const to = img.getAttribute('src');
-      const asset = (url) => url.split('?')[0];
-      // The same photograph at another size (a recycled tile given a different
-      // photograph is the ordinary mount, not a swap). Brought in on the side
-      // already, in the browser's memory (complete at once), or being fetched
-      // by this very change of address?
-      if (asset(to) !== asset(m.oldValue)) continue;
-      const had = window.__sideLoaded.has(to) || (img.complete && img.naturalWidth > 0);
-      window.__swaps.push({ to, from: m.oldValue, had });
-    }
-  }).observe(document.querySelector('#grid'), {
-    subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['src'],
-  });
-});
+// At a reading pace and in a fling alike, a tile takes the picture that covers
+// it. A small one stretched over it, sharpened at the stop, was a blur.
 const sizesOnScreen = () => page.evaluate(() => {
   const box = document.querySelector('#scroller').getBoundingClientRect();
   const sizes = { small: 0, sharp: 0 };
@@ -326,8 +303,8 @@ const sizesOnScreen = () => page.evaluate(() => {
   return sizes;
 });
 // A busy runner can stall longer than the grid's settle time (140 ms) between
-// two notches; the grid then rightly takes that for a stop and sharpens what
-// is on screen, mid-scroll as far as this test knows (CI, 19 Oct 2026:
+// two notches; the grid then rightly takes that for a stop,
+// mid-scroll as far as this test knows (CI, 19 Oct 2026:
 // {"small":16,"sharp":4}). Such a scroll is no test of a scroll that never
 // stopped, so it is noticed and scrolled again, from further down, up to
 // three times.
@@ -346,7 +323,7 @@ const scrollOn = async (pace) => {
   });
   // Driven from inside the page, one notch per animation frame: a wall clock
   // between notches dispatched over CDP is what a loaded runner turns into a
-  // scroll that stops, and a stop sharpens what is on screen mid-scroll.
+  // scroll that stops.
   const [start, view] = await page.evaluate(() => {
     const scroller = document.querySelector('#scroller');
     return [scroller.scrollTop, scroller.clientHeight];
@@ -380,8 +357,7 @@ const reading = await scrollUnstopped(25);
 ok('tiles made at a reading pace take the sharp picture at once',
   reading.sharp > 0 && reading.small === 0, JSON.stringify(reading));
 await page.waitForTimeout(500);
-// Nothing fetched ahead: a tile whose sharp picture is already here takes that,
-// even in a fling, and this small library is soon all here.
+// Nothing fetched ahead, so each tile has to ask for its own.
 await page.evaluate(() => {
   const { prefetcher, scroller } = window.__grid;
   prefetcher.want = () => {};
@@ -393,16 +369,8 @@ await page.evaluate(() => {
 });
 await page.waitForTimeout(500);
 const flung = await scrollUnstopped(160);
-ok('tiles made in a fling take the small one', flung.small > 0, JSON.stringify(flung));
-await page.waitForTimeout(3500);
-const atRest = await sizesOnScreen();
-ok('and are sharpened once the scroll stops',
-  atRest.sharp > 0 && atRest.small === 0, JSON.stringify(atRest));
-const swaps = await page.evaluate(() => window.__swaps);
-ok('the sharpening changed the tiles\' pictures in place', swaps.length > 0, `${swaps.length} swaps`);
-const early = swaps.filter((swap) => !swap.had);
-ok('a tile only ever changes to a picture the browser already holds',
-  early.length === 0, `${early.length} of ${swaps.length} early: ${JSON.stringify(early.slice(0, 3))}`);
+ok('tiles made in a fling take the sharp picture too, never a stretched one',
+  flung.sharp > 0 && flung.small === 0, JSON.stringify(flung));
 
 /* -- no layer per tile ----------------------------------------------- */
 

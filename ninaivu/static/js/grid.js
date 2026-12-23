@@ -9,11 +9,9 @@
  *  - Fetches can be called off when the scroll really turns round, go two to
  *    three at a time (more over HTTP/2) and only while on-screen tiles have
  *    their pictures.
- *  - Sharpening after a stop starts with the tiles in the middle of the screen.
  *  - A tile waiting for its picture shows the photograph's own colour, never a
- *    blurred sketch of it, and at home a picture is sharp from the start: the
- *    small one, stretched and soft, is only for a fling, and is replaced as
- *    the fling slows (wantsSmall).
+ *    blurred sketch of it nor a small picture stretched over it, at any speed
+ *    and on any link. The sharp ones are asked for early enough instead.
  *  - Which photographs this viewer may see is asked a few hundred at a time,
  *    ahead of the scroll (placeholder.js), so the browser's own copies can be
  *    shown without asking about each one.
@@ -73,10 +71,10 @@ const FAR_AHEAD_SCREENS = 8;
 const COAST_MIN_MS = 120;
 const COAST_MAX_MS = 2000;
 const COAST_FRAMES = 3;
-/** At rest, this many photographs each way are fetched ahead sharp, and the
- *  rest of PREFETCH_COUNT small: enough for a scroll to set off on sharp
- *  pictures, without fetching hundreds of large ones at every stop. */
-const SHARP_AHEAD = 90;
+/** At rest, how many photographs each way are fetched ahead: PREFETCH_COUNT
+ *  at home, half where the link is not known to be quick, and this many far
+ *  from home, where they are paid for in seconds and mobile data. */
+const FAR_PREFETCH = 90;
 
 function now() {
   return performance.now();
@@ -86,8 +84,6 @@ export class Grid extends BaseGrid {
   constructor(scroller, container) {
     super(scroller, container);
     this.turning = 0;
-    this.sharpenQueue = new Map();
-    this.sharpenFrame = null;
     this.prefetcher = new AdaptivePreloader({
       idle: () => !this.tilesLoading(),
       profile: () => connectionProfile(),
@@ -240,10 +236,9 @@ export class Grid extends BaseGrid {
     const predicted = Math.abs(this.velocity) * predictionMs(this.velocity);
     const reach = Math.min(view * MAX_AHEAD_SCREENS, Math.max(view, predicted));
     const [top, bottom] = this.band();
-    const small = this.wantsSmall();
     const urls = this.direction >= 0
-      ? this.unmountedUrls(bottom, bottom + reach, small)
-      : this.unmountedUrls(top - reach, top, small).reverse();
+      ? this.unmountedUrls(bottom, bottom + reach)
+      : this.unmountedUrls(top - reach, top).reverse();
     this.prefetcher.want(urls, { cancel: reversed, priority: 'warm' });
   }
 
@@ -261,12 +256,10 @@ export class Grid extends BaseGrid {
         ? this.unmountedUrls(bottom, bottom + view * profile.aheadScreens)
         : this.unmountedUrls(Math.max(0, top - view * profile.aheadScreens), top).reverse();
     }
-    const count = profile.lowMemory ? PREFETCH_COUNT / 2 : PREFETCH_COUNT;
-    // The nearest sharp; all of them small far from home, where a large one
-    // would hold up the rest.
-    const sharp = linkFar() ? 0 : Math.min(SHARP_AHEAD, count / 2);
-    const below = this.nearestUrls(bottom, 1, count, sharp);
-    const above = this.nearestUrls(top, -1, count, sharp);
+    const most = profile.lowMemory ? PREFETCH_COUNT / 2 : PREFETCH_COUNT;
+    const count = linkNear() ? most : linkFar() ? FAR_PREFETCH : PREFETCH_COUNT / 2;
+    const below = this.nearestUrls(bottom, 1, count);
+    const above = this.nearestUrls(top, -1, count);
     const [ahead, behind] = down ? [below, above] : [above, below];
     return interleaveDirectional(ahead, behind, 2);
   }
@@ -285,7 +278,6 @@ export class Grid extends BaseGrid {
     this.jumped = false;
     this.container.classList.remove('scrolling');
 
-    // render() calls sharpen(); our override batches those calls center-first.
     this.render();
 
     const [top, bottom] = this.band();
@@ -317,9 +309,7 @@ export class Grid extends BaseGrid {
 
   paintCell(node, cell) {
     node.cell = cell;
-    const full = this.cellThumbUrl(cell);
-    const small = this.cellThumbUrl(cell, true);
-    this.prefetcher.markVisible([full, small]);
+    this.prefetcher.markVisible([this.cellThumbUrl(cell)]);
     return super.paintCell(node, cell);
   }
 
@@ -375,10 +365,9 @@ export class Grid extends BaseGrid {
       if ((cell.flags & 2) === 0) continue;
       const node = this.mounted.get(cell.n);
       if (node && !node.deferred) continue;           // has its picture, or is fetching it
-      const small = this.cellThumbUrl(cell, true);
-      const full = this.cellThumbUrl(cell);
-      if ((!node && (this.parked.has(small) || this.parked.has(full)))
-          || this.prefetcher.has(small)) {
+      const url = this.cellThumbUrl(cell);
+      if ((!node && (this.parked.has(url) || this.parked.has(this.largeThumbUrl(cell))))
+          || this.prefetcher.has(url)) {
         allowed.add(cell.n);                           // here already: no wait
         continue;
       }
@@ -400,43 +389,6 @@ export class Grid extends BaseGrid {
   holdPicture(cell) {
     if (super.holdPicture(cell)) return true;
     return this.allowed != null && !this.allowed.has(cell.n);
-  }
-
-  /**
-   * Whether a tile made now takes the small picture, which is soft stretched
-   * over a large tile. Not at home at any pace a photograph can be looked at,
-   * nor for a jump: only in a fling, whose tiles are gone in a moment. Far
-   * from home always, even at rest: a quarter of the bytes, so the screen
-   * fills sooner, and sharpened once the whole screen has its pictures (see
-   * pictureArrived). Never for a *cell* whose sharp one is already fetched.
-   */
-  wantsSmall(cell = null) {
-    if (cell && this.prefetcher.has(this.cellThumbUrl(cell))) return false;
-    if (linkFar()) return true;
-    if (!this.scrolling || (this.jumped && linkNear())) return false;
-    return this.fast || this.profile().lean;
-  }
-
-  /** Whether a tile on screen is still waiting for its picture. */
-  screenLoading() {
-    const { top, height } = this.viewport();
-    for (const node of this.mounted.values()) {
-      const cell = node.cell;
-      if (!cell || cell.y + cell.h <= top || cell.y >= top + height) continue;
-      const img = node.firstElementChild;
-      if (node.deferred) return true;
-      if (img && !img.hidden && img.getAttribute('src') && !img.complete) return true;
-    }
-    return false;
-  }
-
-  pictureArrived() {
-    // Far from home, the screen's last small picture in: sharpen them all.
-    if (this.scrolling || !linkFar() || this.screenLoading()) return;
-    for (const [n, node] of this.mounted) {
-      const cell = this.layout.cells[n];
-      if (cell && node.cell === cell) this.sharpen(node, cell);
-    }
   }
 
   /**
@@ -506,73 +458,13 @@ export class Grid extends BaseGrid {
     for (const id of ids) {
       const cell = this.previewCells.get(id);
       if (!cell) continue;
-      const full = this.cellThumbUrl(cell);
-      const small = this.cellThumbUrl(cell, true);
-      if (full) urls.push(new URL(full, location.href).href);
-      if (small && small !== full) urls.push(new URL(small, location.href).href);
+      const url = this.cellThumbUrl(cell);
+      if (url) urls.push(new URL(url, location.href).href);
     }
     if (urls.length) worker.postMessage({ type: 'ninaivu:checked', urls });
   }
 
-  swapIn(node, cell, url) {
-    this.prefetcher.markVisible([url]);
-    return super.swapIn(node, cell, url);
-  }
-
-  sharpen(node, cell) {
-    const img = node.querySelector('img');
-    const full = this.cellThumbUrl(cell);
-    if (!full || !img || img.hidden || img.getAttribute('src') === full) return;
-    // Not while the scroll is still too fast to see it; as a fling slows, yes.
-    if (this.scrolling && this.wantsSmall()) return;
-    // Far from home: not before every tile on screen has a picture at all,
-    // and only those on it.
-    if (linkFar() && (this.screenLoading() || !this.onScreen(cell))) return;
-
-    const { top, height } = this.viewport();
-    if (cell.y + cell.h < top - height / 2 || cell.y > top + height * 1.5) return;
-    this.sharpenQueue.set(cell.n, { node, cell, full });
-    if (this.sharpenFrame != null) return;
-    this.sharpenFrame = requestAnimationFrame(() => this.flushSharpen());
-  }
-
-  flushSharpen() {
-    this.sharpenFrame = null;
-    if ((this.scrolling && this.wantsSmall()) || !this.sharpenQueue.size) {
-      this.sharpenQueue.clear();
-      return;
-    }
-
-    const { top, height } = this.viewport();
-    const center = top + height / 2;
-    const jobs = [...this.sharpenQueue.values()];
-    this.sharpenQueue.clear();
-    jobs.sort((a, b) => {
-      const aCenter = a.cell.y + a.cell.h / 2;
-      const bCenter = b.cell.y + b.cell.h / 2;
-      const aOn = a.cell.y + a.cell.h > top && a.cell.y < top + height;
-      const bOn = b.cell.y + b.cell.h > top && b.cell.y < top + height;
-      if (aOn !== bOn) return aOn ? -1 : 1;
-      return Math.abs(aCenter - center) - Math.abs(bCenter - center);
-    });
-
-    const visible = jobs.filter(({ cell }) => cell.y + cell.h > top && cell.y < top + height);
-    const nearby = jobs.filter(({ cell }) => !(cell.y + cell.h > top && cell.y < top + height));
-    for (const { node, cell } of visible) BaseGrid.prototype.sharpen.call(this, node, cell);
-
-    const finishNearby = () => {
-      if (this.scrolling && this.wantsSmall()) return;
-      for (const { node, cell } of nearby) BaseGrid.prototype.sharpen.call(this, node, cell);
-    };
-    if (nearby.length) {
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(finishNearby, { timeout: 500 });
-      else setTimeout(finishNearby, 80);
-    }
-  }
-
   destroy() {
-    if (this.sharpenFrame != null) cancelAnimationFrame(this.sharpenFrame);
-    this.sharpenQueue.clear();
     this.prefetcher.destroy();
     this.previews.destroy();
     // Base destroy calls prefetcher.want(); keep a harmless compatible object
