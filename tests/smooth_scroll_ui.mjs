@@ -34,6 +34,14 @@ const page = await context.newPage();
 // the base grid's own with `new Image()` at low priority; the sharp picture fetched on the side for a tile is the same
 // element at a higher one) and whether a tile was still waiting for its
 // picture when it started.
+// Keep hold of the grid, to have it forget what it fetched ahead (below).
+await page.addInitScript(() => {
+  const add = EventTarget.prototype.addEventListener;
+  EventTarget.prototype.addEventListener = function addEventListener(...rest) {
+    if (!window.__grid && this && this.layout && this.mounted instanceof Map) window.__grid = this;
+    return add.apply(this, rest);
+  };
+});
 await page.addInitScript(() => {
   // A loaded runner lets the grid's own settle timer run out between wheel
   // notches dispatched from here: the grid stops 140 ms after the last one,
@@ -280,9 +288,9 @@ ok('carrying on down finds the pictures already asked for',
 
 /* -- small pictures while scrolling, sharpened at the stop ---------------- */
 
-// Scroll on at a reading pace: every tile made meanwhile takes the small
-// picture (a quarter of the bytes, the way Photos shows its small ones while
-// the finger moves). Stop, and watch the tiles sharpen: each must change its
+// Scroll on at a reading pace: every tile made meanwhile takes the sharp
+// picture, so none is seen soft first. In a fling they take the small one (a
+// quarter of the bytes). Stop, and watch the tiles sharpen: each must change its
 // picture only to one the browser already holds, or Safari blanks the tile
 // until the sharp one arrives.
 await page.evaluate(() => {
@@ -323,7 +331,7 @@ const sizesOnScreen = () => page.evaluate(() => {
 // {"small":16,"sharp":4}). Such a scroll is no test of a scroll that never
 // stopped, so it is noticed and scrolled again, from further down, up to
 // three times.
-const scrollOn = async () => {
+const scrollOn = async (pace) => {
   await page.evaluate(() => {
     window.__stops = 0;
     window.__stopWatch = new MutationObserver((muts) => {
@@ -343,7 +351,7 @@ const scrollOn = async () => {
     const scroller = document.querySelector('#scroller');
     return [scroller.scrollTop, scroller.clientHeight];
   });
-  await page.evaluate(() => window.__driveScroll(25));
+  await page.evaluate((px) => window.__driveScroll(px), pace);
   // Wait by distance, not by the clock: three screens of grid have gone past
   // by the time the test reads, so every tile on screen is one the drive
   // made. A fixed wait reads whatever was still on screen from before the
@@ -360,13 +368,32 @@ const scrollOn = async () => {
   return { ...sizes, stops };
 };
 await page.mouse.move(640, 400);
-let moving = await scrollOn();
-for (let tries = 1; moving.stops > 0 && tries < 3; tries++) {
-  await page.waitForTimeout(500);
-  moving = await scrollOn();
-}
-ok('tiles made while scrolling take the small picture',
-  moving.small > 0 && moving.sharp === 0, JSON.stringify(moving));
+const scrollUnstopped = async (pace) => {
+  let seen = await scrollOn(pace);
+  for (let tries = 1; seen.stops > 0 && tries < 3; tries++) {
+    await page.waitForTimeout(500);
+    seen = await scrollOn(pace);
+  }
+  return seen;
+};
+const reading = await scrollUnstopped(25);
+ok('tiles made at a reading pace take the sharp picture at once',
+  reading.sharp > 0 && reading.small === 0, JSON.stringify(reading));
+await page.waitForTimeout(500);
+// Nothing fetched ahead: a tile whose sharp picture is already here takes that,
+// even in a fling, and this small library is soon all here.
+await page.evaluate(() => {
+  const { prefetcher, scroller } = window.__grid;
+  prefetcher.want = () => {};
+  prefetcher.queue = [];
+  prefetcher.done.clear();
+  window.__grid.pool.length = 0;
+  window.__grid.parked.clear();
+  scroller.scrollTop = 0;
+});
+await page.waitForTimeout(500);
+const flung = await scrollUnstopped(160);
+ok('tiles made in a fling take the small one', flung.small > 0, JSON.stringify(flung));
 await page.waitForTimeout(3500);
 const atRest = await sizesOnScreen();
 ok('and are sharpened once the scroll stops',

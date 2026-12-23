@@ -43,10 +43,24 @@ const playing = (part, timeout = 15000) => page.waitForFunction((wanted) => {
 }, part, { timeout }).then(() => true, () => false);
 const close = () => page.keyboard.press('Escape');
 
+// Every poster a video is given, from the moment it is on the page.
+await page.evaluate(() => {
+  window.__posters = [];
+  new MutationObserver(() => {
+    for (const v of document.querySelectorAll('.viewer-stage video')) {
+      const poster = v.getAttribute('poster');
+      if (poster && !window.__posters.includes(poster)) window.__posters.push(poster);
+    }
+  }).observe(document.querySelector('#viewer-stage'), { childList: true, subtree: true, attributes: true });
+});
+
 // One that plays as it is.
 await tile('plays.mp4').click();
 ok('a video that plays as it is does', await playing('/api/file/'));
-ok('it shows its picture while it loads', Boolean((await state()).poster.includes('/api/thumb/')));
+const posters = await page.evaluate(() => window.__posters);
+ok('it shows its own colour while it loads, not a stretched thumbnail',
+  posters.length > 0 && posters.every((p) => p.startsWith('data:image/svg+xml')), JSON.stringify(posters));
+ok('…which its first frame replaces', !(await state()).poster);
 
 // The next one is got ready while this one is watched.
 await page.waitForTimeout(2500);

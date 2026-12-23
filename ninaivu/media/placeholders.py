@@ -15,9 +15,11 @@ SQLite file of their own (``placeholders.db``): nothing in it that cannot be
 made again, so it is neither in the index nor in a backup of it. Each is
 stamped with the thumbnail's version, so a turn or a re-index makes it again.
 
-Only opaque pictures are described (thumbnails have no transparency), which
-is the part of the format the gallery's decoder (static/js/placeholder.js)
-reads.
+Only opaque pictures are described (thumbnails have no transparency).
+
+The family app no longer draws them: people did not want a blur while a
+picture loads. It reads only which items were answered for, which are the ones
+the viewer may see (static/js/placeholder.js).
 """
 
 from __future__ import annotations

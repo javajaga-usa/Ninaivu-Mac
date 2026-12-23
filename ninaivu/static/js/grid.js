@@ -10,10 +10,13 @@
  *    three at a time (more over HTTP/2) and only while on-screen tiles have
  *    their pictures.
  *  - Sharpening after a stop starts with the tiles in the middle of the screen.
- *  - Every tile has a blurred preview of its photograph before the photograph
- *    itself (placeholder.js), asked for a few hundred at a time and further
- *    ahead the faster the scroll: on a slow link a fling outruns the pictures,
- *    but never the previews, so no tile goes by empty.
+ *  - A tile waiting for its picture shows the photograph's own colour, never a
+ *    blurred sketch of it, and at home a picture is sharp from the start: the
+ *    small one, stretched and soft, is only for a fling, and is replaced as
+ *    the fling slows (wantsSmall).
+ *  - Which photographs this viewer may see is asked a few hundred at a time,
+ *    ahead of the scroll (placeholder.js), so the browser's own copies can be
+ *    shown without asking about each one.
  *  - Far from home (thumbnails taking a third of a second each, a few at a
  *    time), pictures are asked for where the screen will be when they arrive,
  *    a few at a time, nearest first, rather than for every tile as it is made:
@@ -45,10 +48,10 @@ const WARM_EVERY_MS = 160;
 // A turn-round counts once it is this fast (px/ms) or has lasted two frames;
 // one frame of trackpad wobble no longer throws away pictures on their way.
 const REVERSE_PX_MS = 0.5;
-/** How often, at most, the previews wanted are worked out again. */
+/** How often, at most, what to ask about next is worked out again. */
 const PREVIEW_EVERY_MS = 100;
-/** Previews are asked for this far ahead, in time: two round trips on a slow
- *  link and the drawing, so a fling meets them already here… */
+/** Tiles are asked about this far ahead, in time: two round trips on a slow
+ *  link, so a fling meets the answers already here… */
 const PREVIEW_AHEAD_MS = 2500;
 /** …and at least this many screens ahead, and never more than this. */
 const PREVIEW_MIN_SCREENS = 4;
@@ -70,6 +73,10 @@ const FAR_AHEAD_SCREENS = 8;
 const COAST_MIN_MS = 120;
 const COAST_MAX_MS = 2000;
 const COAST_FRAMES = 3;
+/** At rest, this many photographs each way are fetched ahead sharp, and the
+ *  rest of PREFETCH_COUNT small: enough for a scroll to set off on sharp
+ *  pictures, without fetching hundreds of large ones at every stop. */
+const SHARP_AHEAD = 90;
 
 function now() {
   return performance.now();
@@ -88,7 +95,6 @@ export class Grid extends BaseGrid {
     this.previewAt = 0;
     this.previewCells = new Map();      // id -> cell, for the ids asked about
     this.previews = new Placeholders({
-      onReady: (ids) => this.showPreviews(ids),
       onConfirmed: (ids) => this.confirmThumbs(ids),
     });
     this.allowed = null;                // planPictures: the tiles whose turn it is
@@ -234,9 +240,10 @@ export class Grid extends BaseGrid {
     const predicted = Math.abs(this.velocity) * predictionMs(this.velocity);
     const reach = Math.min(view * MAX_AHEAD_SCREENS, Math.max(view, predicted));
     const [top, bottom] = this.band();
+    const small = this.wantsSmall();
     const urls = this.direction >= 0
-      ? this.unmountedUrls(bottom, bottom + reach)
-      : this.unmountedUrls(top - reach, top).reverse();
+      ? this.unmountedUrls(bottom, bottom + reach, small)
+      : this.unmountedUrls(top - reach, top, small).reverse();
     this.prefetcher.want(urls, { cancel: reversed, priority: 'warm' });
   }
 
@@ -255,8 +262,11 @@ export class Grid extends BaseGrid {
         : this.unmountedUrls(Math.max(0, top - view * profile.aheadScreens), top).reverse();
     }
     const count = profile.lowMemory ? PREFETCH_COUNT / 2 : PREFETCH_COUNT;
-    const below = this.nearestUrls(bottom, 1, count);
-    const above = this.nearestUrls(top, -1, count);
+    // The nearest sharp; all of them small far from home, where a large one
+    // would hold up the rest.
+    const sharp = linkFar() ? 0 : Math.min(SHARP_AHEAD, count / 2);
+    const below = this.nearestUrls(bottom, 1, count, sharp);
+    const above = this.nearestUrls(top, -1, count, sharp);
     const [ahead, behind] = down ? [below, above] : [above, below];
     return interleaveDirectional(ahead, behind, 2);
   }
@@ -294,8 +304,7 @@ export class Grid extends BaseGrid {
     if (this.scrolling) return;
     const view = this.scroller.clientHeight;
     const top = Math.max(0, Math.min(y, Math.max(0, (this.layout.height || 0) - view)));
-    // The previews first, even on a lean link: a few kilobytes, and the jump
-    // then lands on the photographs' shapes rather than on bare colour.
+    // Asked first, even on a lean link: a few kilobytes.
     this.wantPreviews({ resting: true, at: top });
     if (profile.lean) return;
     // The date rail under the mouse, a month in Jump to: the same 300 each way.
@@ -311,9 +320,7 @@ export class Grid extends BaseGrid {
     const full = this.cellThumbUrl(cell);
     const small = this.cellThumbUrl(cell, true);
     this.prefetcher.markVisible([full, small]);
-    const painted = super.paintCell(node, cell);
-    this.applyPreview(node, cell);
-    return painted;
+    return super.paintCell(node, cell);
   }
 
   render() {
@@ -330,7 +337,7 @@ export class Grid extends BaseGrid {
    * nothing, and one already on its way there is called off unless it is
    * nearly here; of the rest, those nearest where the screen will be go
    * first, a few at a time (FAR_AT_ONCE), and the others show their
-   * previews and wait their turn (holdPicture). Close to home, or at rest,
+   * colour and wait their turn (holdPicture). Close to home, or at rest,
    * every tile asks at once, as before.
    */
   planPictures() {
@@ -382,7 +389,7 @@ export class Grid extends BaseGrid {
     }
     waiting.sort((a, b) => a[0] - b[0] || (down ? a[1] - b[1] : b[1] - a[1]));
     // One more at a reading pace. A fling not yet slowing outruns any picture
-    // and needs every preview it can get: two then, for where it may stop.
+    // and wants the link kept clear: two then, for where it may stop.
     const coasting = this.slowing >= COAST_FRAMES;
     const most = this.fast && !coasting ? 2 : FAR_AT_ONCE + (this.fast ? 0 : 1);
     const room = nextHopConcurrency(most) - busy;
@@ -395,11 +402,19 @@ export class Grid extends BaseGrid {
     return this.allowed != null && !this.allowed.has(cell.n);
   }
 
-  /** Far from home, a tile with nothing asks for the small picture even at
-   *  rest: a quarter of the bytes, so the screen fills sooner, and sharpened
-   *  once the whole screen has its pictures (see pictureArrived). */
-  wantsSmall() {
-    return this.scrolling || linkFar();
+  /**
+   * Whether a tile made now takes the small picture, which is soft stretched
+   * over a large tile. Not at home at any pace a photograph can be looked at,
+   * nor for a jump: only in a fling, whose tiles are gone in a moment. Far
+   * from home always, even at rest: a quarter of the bytes, so the screen
+   * fills sooner, and sharpened once the whole screen has its pictures (see
+   * pictureArrived). Never for a *cell* whose sharp one is already fetched.
+   */
+  wantsSmall(cell = null) {
+    if (cell && this.prefetcher.has(this.cellThumbUrl(cell))) return false;
+    if (linkFar()) return true;
+    if (!this.scrolling || (this.jumped && linkNear())) return false;
+    return this.fast || this.profile().lean;
   }
 
   /** Whether a tile on screen is still waiting for its picture. */
@@ -425,36 +440,10 @@ export class Grid extends BaseGrid {
   }
 
   /**
-   * The tile's blurred preview behind its <img>, until the picture covers it
-   * (the picture fades in over it). None for a tile already holding its
-   * picture, nor for one with no thumbnail, which shows its sign instead.
-   */
-  applyPreview(node, cell) {
-    const img = node.firstElementChild;
-    const url = (cell.flags & 2) !== 0 && img && !img.hidden && !img.classList.contains('ready')
-      ? this.previews.get(cell.id) : '';
-    const shows = url ? cell.id : null;
-    if (node.previewOf === shows) return;
-    node.previewOf = shows;
-    node.style.backgroundImage = url ? `url("${url}")` : '';
-  }
-
-  /** Previews that have just arrived, onto the tiles already made for them. */
-  showPreviews(ids) {
-    const arrived = new Set(ids);
-    const cells = this.layout.cells;
-    for (const [n, node] of this.mounted) {
-      const cell = cells[n];
-      if (cell && arrived.has(cell.id) && node.dataset.id === String(cell.id)) this.applyPreview(node, cell);
-    }
-  }
-
-  /**
-   * The previews to have ready: the screen, then the stretch the scroll is
-   * heading into, as far as two round trips at its speed reach (at least a
-   * few screens), and a little behind. Once it has stopped, further both ways.
-   * A preview is a couple of dozen bytes, so a fling, which fetches no
-   * pictures ahead at all, still has them asked for well before it arrives.
+   * The tiles to ask about next (placeholder.js): the screen, then the
+   * stretch the scroll is heading into, as far as two round trips at its
+   * speed reach (at least a few screens), and a little behind. Once it has
+   * stopped, further both ways.
    */
   wantPreviews({ resting = false, at: place = null } = {}) {
     const at = now();
@@ -491,7 +480,7 @@ export class Grid extends BaseGrid {
       return behindIt ? gap * 3 : gap;
     };
     const cells = visibleRange(this.layout, from, to).cells
-      .filter((cell) => (cell.flags & 2) !== 0 && this.previews.get(cell.id) === undefined)
+      .filter((cell) => (cell.flags & 2) !== 0 && !this.previews.has(cell.id))
       .map((cell) => [distance(cell), cell])
       .sort((a, b) => a[0] - b[0]);
     if (this.previewCells.size > 20000) this.previewCells.clear();
@@ -504,7 +493,7 @@ export class Grid extends BaseGrid {
   }
 
   /**
-   * The server has just said, in answering for these previews, that this
+   * The server has just said, in answering about these tiles, that this
    * viewer may see these items: the service worker can show their thumbnails
    * from the browser's own copy without asking the server about each one
    * again (static/sw.js), which on a slow link was a round trip per tile even
@@ -531,10 +520,11 @@ export class Grid extends BaseGrid {
   }
 
   sharpen(node, cell) {
-    if (this.scrolling) return;
     const img = node.querySelector('img');
     const full = this.cellThumbUrl(cell);
     if (!full || !img || img.hidden || img.getAttribute('src') === full) return;
+    // Not while the scroll is still too fast to see it; as a fling slows, yes.
+    if (this.scrolling && this.wantsSmall()) return;
     // Far from home: not before every tile on screen has a picture at all,
     // and only those on it.
     if (linkFar() && (this.screenLoading() || !this.onScreen(cell))) return;
@@ -548,7 +538,7 @@ export class Grid extends BaseGrid {
 
   flushSharpen() {
     this.sharpenFrame = null;
-    if (this.scrolling || !this.sharpenQueue.size) {
+    if ((this.scrolling && this.wantsSmall()) || !this.sharpenQueue.size) {
       this.sharpenQueue.clear();
       return;
     }
@@ -571,7 +561,7 @@ export class Grid extends BaseGrid {
     for (const { node, cell } of visible) BaseGrid.prototype.sharpen.call(this, node, cell);
 
     const finishNearby = () => {
-      if (this.scrolling) return;
+      if (this.scrolling && this.wantsSmall()) return;
       for (const { node, cell } of nearby) BaseGrid.prototype.sharpen.call(this, node, cell);
     };
     if (nearby.length) {

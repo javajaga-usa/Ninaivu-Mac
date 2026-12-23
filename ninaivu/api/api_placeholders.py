@@ -5,8 +5,8 @@ one byte of length and that many bytes of preview (media/placeholders.py),
 or a zero for an item with none, or one the caller may not see — decided
 exactly as ``/api/thumb/<id>`` decides it, row by row, by the visibility
 gate. A page asks for the stretch of the grid a scroll is heading into, in
-blocks of a few hundred, so a tile always has something to show before its
-thumbnail arrives.
+blocks of a few hundred, and takes from the answer which items the viewer may
+see; the previews themselves are no longer drawn (static/js/placeholder.js).
 """
 
 from __future__ import annotations

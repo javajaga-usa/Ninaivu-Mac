@@ -5,7 +5,6 @@
  */
 
 import { api, thumbUrl } from './api.js';
-import { blurhashUrl } from './blurhash.js';
 import { lazyStyle } from './shell-cache.js';
 import { StoryPanel } from './stories.js';
 import { ColourPanel, EditComparison } from './colour.js';
@@ -17,7 +16,7 @@ import { keepInApp } from './save-file.js';
 import { LIVE_ICON, liveVideo, mayAutoplay, releaseVideo } from './live.js';
 import { copyQuery, handOver, playStream } from './video-copy.js';
 import { scrubPreview } from './scrub-preview.js';
-import { calm, contentBox, fitInside, growFrom, shrinkTo } from './motion.js';
+import { calm, contentBox, fitInside, flatPicture, growFrom, shrinkTo } from './motion.js';
 
 const MAX_ZOOM = 8;
 /** How long a photograph is held before its Live Photo plays. */
@@ -27,6 +26,13 @@ const LIVE_HOLD_MS = 260;
 const COPY_WAIT_MS = 1200;
 /** How long a video is watched before the one after it is got ready. */
 const NEXT_VIDEO_MS = 1200;
+
+/** How long opening a photograph waits for its full picture before it opens
+ *  without growing out of its tile. */
+const GROW_WAIT_MS = 160;
+
+/** A video still not loading or playing by itself after this is not going to. */
+const VIDEO_IDLE_MS = 1500;
 
 // Only ever given to textContent, which needs no escaping — so the name
 // says what it does and no more. It used to be called escapeText, and a
@@ -97,9 +103,10 @@ export class Viewer extends EventTarget {
     // The neighbours' pictures being fetched ahead (id -> Image), so the ones
     // paged past can be let go of.
     this.warming = new Map();
-    // Neighbours whose full picture has arrived, the most recent last: not
-    // asked for again while they are here. A few dozen, then the oldest go.
-    this.warmed = new Set();
+    // Those whose full picture has arrived (id -> Image): shown as they are
+    // when they are paged to, with nothing to wait for. Only the neighbours'
+    // (see coolDown); any other comes from the browser's own copy.
+    this.warmed = new Map();
     this.slideshow = null;
     this.slideshowDelay = 4000;
     this.slideshowLoop = true;
@@ -404,10 +411,33 @@ export class Viewer extends EventTarget {
     this.root.classList?.toggle('growing', growing);
     this.root.hidden = false;
     document.body.style.overflow = 'hidden';
-    const flight = growing ? growFrom({ tile: from, stage: this.stage, viewer: this.root }) : null;
-    await this.goTo(index);
+    const going = this.goTo(index);
+    const flight = growing
+      ? this.growSharp(from, index, going).then((flyer) => this.land(flyer)) : null;
+    await going;
     this.root.focus?.();
-    if (flight) this.land(await flight);
+    await flight;
+  }
+
+  /**
+   * Grow the photograph out of its tile, with its full picture: the tile's own
+   * is a few hundred pixels, and filled the screen as a blur. Pressing the
+   * tile has already asked for the full one (warmPicture), so it is usually
+   * here; when it is not within a moment, nothing flies and the viewer opens
+   * at once.
+   */
+  async growSharp(tile, index, going) {
+    const late = new Promise((resolve) => { setTimeout(resolve, GROW_WAIT_MS, null); });
+    const ready = going.then(async () => {
+      const img = this.media;
+      // One turned on screen by the viewer does not match its tile.
+      if (this.index !== index || img?.tagName !== 'IMG' || this.item?.rotation) return null;
+      await img.decode();
+      return img.currentSrc || img.src;
+    }).catch(() => null);
+    const src = await Promise.race([ready, late]);
+    if (!src || !this.isOpen || this.index !== index) return null;
+    return growFrom({ tile, stage: this.stage, viewer: this.root, src });
   }
 
   /** The picture in flight has arrived: the stage comes out from under it,
@@ -579,20 +609,10 @@ export class Viewer extends EventTarget {
       // nothing warming. So the picture is asked for whenever it is not on
       // its way or here already, whether or not its details are.
       if (neighbour != null && !this.warming.has(neighbour) && !this.warmed.has(neighbour)) {
-        this.fetchItem(neighbour).then((data) => {
-          if (data?.kind !== 'picture' || !this.isOpen || this.warming.has(neighbour)) return;
-          if (this.ids[this.index] !== id) return;      // paged on meanwhile
-          const image = new Image();
-          const finished = () => {
-            if (this.warming.get(neighbour) !== image) return;
-            this.warming.delete(neighbour);
-            if (image.complete && image.naturalWidth) this.remember(neighbour);
-          };
-          image.onload = finished;
-          image.onerror = finished;
-          this.warming.set(neighbour, image);
-          image.src = data.view || data.src;
-        }).catch(() => {});
+        this.warmPicture(neighbour, {
+          wanted: () => this.isOpen && this.ids[this.index] === id,
+          decode: offset === ahead[0],
+        });
       }
     }
     this.dispatchEvent(new CustomEvent('change', { detail: { id, index } }));
@@ -636,14 +656,46 @@ export class Viewer extends EventTarget {
     this.coolDown();
   }
 
-  /** Stop fetching ahead the pictures of anything not in `keep`. */
-  remember(id) {
-    this.warmed.delete(id);
-    this.warmed.add(id);
-    while (this.warmed.size > 40) this.warmed.delete(this.warmed.values().next().value);
+  /**
+   * Fetch a photograph's full picture ahead, while *wanted()* still says so;
+   * with *decode*, ready to draw as well (the next one only: a decoded
+   * photograph is tens of megabytes of memory).
+   */
+  async warmPicture(id, { wanted = () => true, decode = false } = {}) {
+    let data;
+    try { data = await this.fetchItem(id); } catch { return; }
+    if (data?.kind !== 'picture' || !wanted() || this.warming.has(id) || this.warmed.has(id)) return;
+    const image = new Image();
+    const finished = () => {
+      if (this.warming.get(id) !== image) return;
+      this.warming.delete(id);
+      if (!image.complete || !image.naturalWidth) return;
+      this.warmed.set(id, image);
+      if (decode) image.decode?.().catch(() => {});
+    };
+    image.onload = finished;
+    image.onerror = finished;
+    this.warming.set(id, image);
+    image.src = data.view || data.src;
   }
 
+  /** A tile is being pressed: its photograph is about to be opened. */
+  pressed(id) {
+    if (this.isOpen) return;
+    this.coolDown(new Set([id]));
+    this.pressing = id;
+    this.warmPicture(id, { wanted: () => this.pressing === id });
+  }
+
+  /** …or it was the start of a scroll after all. */
+  pressGone() {
+    this.pressing = null;
+    if (!this.isOpen) this.coolDown();
+  }
+
+  /** Let go of the pictures fetched ahead of anything not in `keep`. */
   coolDown(keep = new Set()) {
+    for (const id of [...(this.warmed?.keys() || [])]) if (!keep.has(id)) this.warmed.delete(id);
     for (const [id, image] of this.warming || []) {
       if (keep.has(id)) continue;
       this.warming.delete(id);
@@ -686,11 +738,31 @@ export class Viewer extends EventTarget {
     video.controls = true;
     video.autoplay = true;
     video.playsInline = true;
-    // The grid's picture of it until the first frame is here, rather than
-    // black. A turned video's picture is turned already and the video is not.
-    if (item.has_thumb && !item.rotation) video.poster = thumbUrl(item.id, 640, item.thumb_v);
+    if (video.readyState < 2) this.coverVideo(video, item);
     video.onended = () => this.slideshow && this.advanceSlideshow();
     return video;
+  }
+
+  /**
+   * What a video shows until its first frame is here: its own colour, at its
+   * own shape. The grid's picture of it, stretched over the screen, was a
+   * blur that then turned into the video. The first frame is shown as soon as
+   * there is one, playing or not; only a video the browser will not start or
+   * load by itself (an iPhone saving power) falls back to the grid's picture,
+   * so there is something to press play on. Nothing for a turned video: its
+   * size is the turned one and the video's is not.
+   */
+  coverVideo(video, item) {
+    const cover = item.rotation ? '' : flatPicture(item);
+    if (!cover) return;
+    video.poster = cover;
+    video.addEventListener('loadeddata', () => video.removeAttribute('poster'), { once: true });
+    setTimeout(() => {
+      const idle = video.networkState === 1 && video.readyState < 2;
+      if (idle && video.paused && video.isConnected && item.has_thumb && video.hasAttribute('poster')) {
+        video.poster = thumbUrl(item.id, 640, item.thumb_v);
+      }
+    }, VIDEO_IDLE_MS);
   }
 
   renderStage(item) {
@@ -765,46 +837,49 @@ export class Viewer extends EventTarget {
       return;
     }
 
-    // The gallery's own picture of it stands in until the full one arrives,
-    // as a phone's photo app opens a photograph: sharp at once, then sharper.
-    // It is usually in the browser already, from the grid. Only a photograph
-    // with no thumbnail falls back to the blurred colour sketch. For a HEIC
-    // or a raw, converted on first view, this is what covers the wait.
-    const sharp = item.has_thumb !== false && item.thumb_v !== undefined;
-    const placeholder = sharp ? thumbUrl(item.id, 640, item.thumb_v) : blurhashUrl(item.blurhash);
-    if (placeholder) {
-      const ghost = document.createElement('img');
-      ghost.className = sharp ? 'placeholder sharp' : 'placeholder';
-      ghost.src = placeholder;
-      ghost.alt = '';
-      if (!sharp) {
-        // The colour sketch is drawn at the photograph's own shape; the
-        // thumbnail already has it, and sits where the photograph will.
-        ghost.style.width = `${Math.min(item.width || 800, window.innerWidth * 0.92)}px`;
-        ghost.style.aspectRatio = `${item.width || 4} / ${item.height || 3}`;
-      }
-      this.stage.appendChild(ghost);
+    // Nothing blurred while it comes: the gallery's picture, a few hundred
+    // pixels stretched over the screen, used to stand in, and every photograph
+    // opened soft and then snapped sharp. Its own colour, at its own shape,
+    // holds the place instead, and only once there is a wait to speak of
+    // (style.css). The photograph is shown when all of it is here, not as it
+    // arrives, which for a progressive JPEG is a blur of its own. Usually it
+    // is here already: fetched ahead as a neighbour, or as its tile was pressed.
+    const kept = this.warmed.get(item.id) || this.warming.get(item.id);
+    const img = kept?.tagName === 'IMG' ? kept : document.createElement('img');
+    this.warmed.delete(item.id);
+    this.warming.delete(item.id);
+    const here = img.complete && img.naturalWidth > 0;
+    const cover = here ? '' : flatPicture(item);
+    if (cover) {
+      const frame = document.createElement('img');
+      frame.className = 'placeholder';
+      frame.src = cover;
+      frame.alt = '';
+      this.stage.appendChild(frame);
     }
 
-    const img = document.createElement('img');
     img.alt = item.name;
-    img.decoding = 'async';
-    // `view` is the file itself for a JPEG and a converted copy for HEIC or
-    // raw. Falling back to `src` keeps this working against an older server.
-    img.src = item.view || item.src;
+    img.decoding = here ? 'sync' : 'async';
+    if (!here) img.classList.add('arriving');
     img.onload = () => {
-      this.stage.querySelector('.placeholder')?.remove();
-      // The fit-after-turn factor is worked out from the picture's own
-      // dimensions, and until it has loaded there are none — so a photograph
-      // that opens already turned has to be measured again here, or it is
-      // laid out at scale 1 and runs off the top and bottom of the screen.
-      this.applyTransform();
+      const show = () => {
+        img.classList.remove('arriving');
+        if (this.media !== img) return;
+        this.stage.querySelector('.placeholder')?.remove();
+        // The fit-after-turn factor is worked out from the picture's own
+        // dimensions, and until it has loaded there are none — so a photograph
+        // that opens already turned has to be measured again here, or it is
+        // laid out at scale 1 and runs off the top and bottom of the screen.
+        this.applyTransform();
+      };
+      // Decoded first, so it takes the frame's place in one go.
+      if (img.decode) img.decode().then(show, show);
+      else show();
     };
     img.onerror = () => {
       // The original could not be served — the file is gone from disk or
-      // unreadable. Left alone, the blurhash placeholder would stay up
-      // forever and read as an abstract picture that was never in the
-      // library. Drop it and fall back to the generated preview instead.
+      // unreadable. Left alone, the plain colour would stay up forever.
+      // Drop it and fall back to the generated preview instead.
       this.stage.querySelector('.placeholder')?.remove();
       img.remove();
       if (item.has_thumb) {
@@ -820,6 +895,10 @@ export class Viewer extends EventTarget {
       note.textContent = i18n.t('Original file is not available — showing the preview');
       this.stage.appendChild(note);
     };
+    // `view` is the file itself for a JPEG and a converted copy for HEIC or
+    // raw. Falling back to `src` keeps this working against an older server.
+    // One fetched ahead has its address already: given again, it would start over.
+    if (img !== kept) img.src = item.view || item.src;
     this.media = img;
     this.stage.appendChild(img);
 

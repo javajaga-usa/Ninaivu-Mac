@@ -993,9 +993,7 @@ button.job-row:focus-visible { outline: 2px solid var(--accent); outline-offset:
   background: var(--surface-2);
   cursor: pointer; contain: strict;
 }
-/* A tile's blurred preview (grid.js, placeholder.js) is drawn a few pixels
-   across and stretched over it: the stretch is the blur. */
-.cell { background-size: cover; background-position: center; background-repeat: no-repeat; }
+
 .cell img {
   width: 100%; height: 100%; object-fit: cover; display: block;
   opacity: 0; transition: opacity .22s var(--ease);
@@ -1366,18 +1364,23 @@ button.job-row:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .viewer-stage img { cursor: zoom-in; }
 .viewer-stage img.zoomed { cursor: grab; }
 .viewer-stage img.panning { cursor: grabbing; }
-.viewer-stage .placeholder {
-  position: absolute; inset: 0; margin: auto;
-  filter: blur(18px); transform: scale(1.06); opacity: .9;
-  transition: opacity .3s var(--ease);
+/* The photograph's own colour, in the very place it will be drawn, while it is
+   on its way (viewer.js). Nothing blurred: only a wait long enough to notice
+   shows it, and it breathes gently so the wait reads as one. */
+.viewer-stage > img.placeholder {
+  grid-area: 1 / 1; opacity: 0; cursor: default;
+  animation: stage-wait .2s var(--ease) .12s forwards;
 }
-/* The gallery's own picture, standing in until the full one arrives: sharp,
-   and in the very place the photograph will be drawn, so nothing moves when
-   it does — a phone's photo app opening a photograph. */
-.viewer-stage > img.placeholder.sharp {
-  position: static; inset: auto; margin: 0; grid-area: 1 / 1;
-  filter: none; transform: none; opacity: 1;
+@keyframes stage-wait { to { opacity: .55; } }
+@media (prefers-reduced-motion: no-preference) {
+  .viewer-stage > img.placeholder {
+    animation: stage-wait .2s var(--ease) .12s forwards,
+      stage-breathe 1.8s ease-in-out .6s infinite alternate;
+  }
 }
+@keyframes stage-breathe { from { opacity: .55; } to { opacity: .3; } }
+/* All of it, or nothing yet. */
+.viewer-stage > img.arriving { opacity: 0; }
 
 .audio-hero {
   max-height: 100%; overflow: auto;

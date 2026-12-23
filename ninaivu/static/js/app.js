@@ -2021,6 +2021,14 @@ function wireGrid() {
     viewer.open(grid.ids, event.detail.index, grid.thumbedIds(),
                 { from: grid.nodeAt(event.detail.index) });
   });
+  // The photograph is asked for as its tile is pressed, a tenth of a second
+  // before the click that opens it, and let go of if the press was a scroll.
+  grid.container.addEventListener('pointerdown', (event) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || grid.selecting) return;
+    const tile = event.target.closest('.cell');
+    if (tile?.dataset.id && !event.target.closest('.pick')) viewer.pressed(Number(tile.dataset.id));
+  });
+  grid.container.addEventListener('pointercancel', () => viewer.pressGone());
   // Closing, the photograph shrinks back into its tile (static/js/motion.js).
   viewer.tileFor = (id) => grid.nodeAt(grid.indexOfId(id));
 

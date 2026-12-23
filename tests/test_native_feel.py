@@ -34,12 +34,16 @@ def test_each_view_remembers_its_place():
     assert "new ResizeObserver(holdPlace)" in APP
 
 
-def test_the_viewer_opens_on_the_gallery_picture_not_a_blur():
-    assert "ghost.className = sharp ? 'placeholder sharp' : 'placeholder'" in VIEWER
-    rule = re.search(r"\.viewer-stage > img\.placeholder\.sharp \{[^}]*\}", CSS).group(0)
-    assert "filter: none" in rule and "grid-area: 1 / 1" in rule
+def test_the_viewer_never_stands_a_blur_in_for_a_photograph():
+    # The photograph's own colour holds its place, not a stretched thumbnail
+    # or a sketch, and it is shown when all of it is here.
+    assert "frame.src = cover" in VIEWER and "flatPicture(item)" in VIEWER
+    assert "blurhash" not in VIEWER.lower()
+    assert "img.classList.add('arriving')" in VIEWER
+    rule = re.search(r"\.viewer-stage > img\.placeholder \{[^}]*\}", CSS).group(0)
+    assert "filter" not in rule and "grid-area: 1 / 1" in rule
 
 
 def test_a_neighbour_let_go_of_is_warmed_again():
     assert "!this.warming.has(neighbour) && !this.warmed.has(neighbour)" in VIEWER
-    assert "remember(id) {" in VIEWER
+    assert "async warmPicture(id," in VIEWER
