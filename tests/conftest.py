@@ -54,6 +54,18 @@ from ninaivu.server import auth as _auth  # noqa: E402
 _auth._SCRYPT = dict(_auth.PASSWORD_PROFILE, p=1)
 
 
+@pytest.fixture(autouse=True)
+def _spotlight_stays_off_this_machine(monkeypatch):
+    """No test may write to this Mac's own Spotlight.
+
+    A scan gives what it indexed to Ninaivu.app where one is installed
+    (runtime/spotlight.py), so on the household's Mac every scanned fixture
+    put its sample pictures in the real Spotlight, over the family's own under
+    the same ids. No app is found here; a test of Spotlight names its own."""
+    from ninaivu.runtime import spotlight
+    monkeypatch.setattr(spotlight, "app_executable", lambda: None)
+
+
 def _real_models_root() -> Path:
     from ninaivu.media import model_catalog
     return model_catalog.models_root()
