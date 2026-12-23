@@ -364,6 +364,14 @@ if [ -n "${NINAIVU_MAC_SIGN_IDENTITY:-}" ]; then
     fi
     codesign --verify --deep --strict "$app"
 else
+    # Sealed ad hoc, the launcher first. With only the linker's signature on
+    # its executable, macOS tells the app nobody opened it: it came up without
+    # its window and never started Ninaivu (panel/PanelApp.swift, byPerson).
+    if [ -x "$app/Contents/MacOS/ninaivu-launcher" ]; then
+        codesign --force --sign - "$app/Contents/MacOS/ninaivu-launcher"
+    fi
+    codesign --force --sign - "$app"
+    codesign --verify --strict "$app"
     echo "warning: unsigned app; set NINAIVU_MAC_SIGN_IDENTITY for a release" >&2
 fi
 

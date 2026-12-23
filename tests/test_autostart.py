@@ -16,13 +16,15 @@ from ninaivu.desktop import autostart, control
 
 def test_the_launch_agent_starts_ninaivu_once_at_sign_in(tmp_path):
     root = tmp_path / "Ninaivu"
-    agent = autostart.launch_agent(root)
+    agent = autostart.launch_agent(root, tmp_path)
     assert agent["RunAtLoad"] is True
     assert "KeepAlive" not in agent, "launchd would start it again the moment it was stopped"
     assert agent["ProgramArguments"] == [str(root / ".venv/bin/python"), "-m",
                                          "ninaivu.desktop.autostart", "--start"]
     assert agent["WorkingDirectory"] == str(root)
-    assert agent["StandardOutPath"] == str(root / ".ninaivu-control/autostart.log")
+    # launchd opens the log itself and may not in Documents, where a checkout can be.
+    log = str(tmp_path / "Library/Logs/Ninaivu/autostart.log")
+    assert agent["StandardOutPath"] == agent["StandardErrorPath"] == log
 
 
 def test_turning_it_on_and_off_on_a_mac(tmp_path):

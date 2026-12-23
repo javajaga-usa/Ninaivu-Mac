@@ -401,10 +401,9 @@ def test_the_panel_logs_are_owner_only_and_do_not_grow_for_ever(tmp_path, monkey
 def test_the_sign_in_log_is_emptied_in_place(tmp_path, monkeypatch):
     from ninaivu.desktop import autostart, control
 
-    monkeypatch.setitem(control._CONTROL_DIRS, tmp_path, tmp_path / ".ninaivu-control")
-    folder = tmp_path / ".ninaivu-control"
-    folder.mkdir(mode=0o755)
-    log = folder / "autostart.log"
+    log = autostart.log_path(tmp_path)
+    folder = log.parent
+    folder.mkdir(parents=True, mode=0o755)
     log.write_bytes(b"x" * 64)
     monkeypatch.setattr(control, "LOG_LIMIT", 10)
     autostart.tidy_log(tmp_path)

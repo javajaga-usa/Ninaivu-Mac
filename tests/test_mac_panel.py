@@ -271,4 +271,7 @@ def test_a_checkouts_app_is_really_built(tmp_path):
     assert subprocess.run(["codesign", "--verify", "--deep", str(app)], timeout=60).returncode == 0
     where = subprocess.run([str(app / "Contents/MacOS/ninaivu-launcher"), "--where"],
                            capture_output=True, text=True, timeout=60)
-    assert where.returncode == 0 and str(ROOT) in where.stdout
+    if (ROOT / ".venv" / "bin" / "python").exists():
+        assert where.returncode == 0 and str(ROOT) in where.stdout
+    else:                                               # a CI checkout has no .venv: it says so
+        assert where.returncode == 1 and str(ROOT) in where.stderr
