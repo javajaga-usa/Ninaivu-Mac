@@ -235,8 +235,15 @@ def build_fixture_library(root: Path) -> None:
 RUN_FILE_NAME = "ninaivu.run"
 
 
+#: Seconds a server is given to start, twice: to name its ports, then to
+#: answer. The first start on a fresh GitHub Mac, with nothing compiled or
+#: cached yet, took 50 to 54 seconds in all on 23 Dec 2026, and once more than
+#: the 60 it had then. A server that ends instead is not waited for.
+START_TIMEOUT = 120.0
+
+
 def wait_for_runfile(state_dir: Path, proc: subprocess.Popen,
-                     timeout: float = 30.0) -> dict | None:
+                     timeout: float = START_TIMEOUT) -> dict | None:
     """Wait for the app to write down its real ports, and read them.
 
     Returns the runfile's payload — which holds `port` and `admin_port`, the
@@ -259,9 +266,12 @@ def wait_for_runfile(state_dir: Path, proc: subprocess.Popen,
     return None
 
 
-def wait_for_ready(url: str, timeout: float = 30.0) -> bool:
+def wait_for_ready(url: str, proc: subprocess.Popen | None = None,
+                   timeout: float = START_TIMEOUT) -> bool:
     deadline = time.time() + timeout
     while time.time() < deadline:
+        if proc is not None and proc.poll() is not None:
+            return False
         try:
             with urllib.request.urlopen(url, timeout=1.0) as resp:
                 if resp.status == 200:
@@ -832,6 +842,11 @@ def run_group(fixture: str, tests: list[Path], node: str,
     # the scan and write about every photograph of the fixture, for longer
     # than any test waits, and the scan strip stays up for them.
     server_env["NINAIVU_DESCRIBE_PHOTOS"] = "0"
+    # Nothing of the fixture reaches the Mac this runs on: its Spotlight, its
+    # desktop widgets, its notifications or its Applications folder.
+    for switch in ("NINAIVU_SPOTLIGHT", "NINAIVU_MAC_WIDGETS",
+                   "NINAIVU_MAC_NOTICES", "NINAIVU_MAC_APP"):
+        server_env[switch] = "0"
 
     cmd = [
         sys.executable, "-c", SERVE_WITH_MODELS_STOOD_IN, str(lib_dir),
@@ -854,7 +869,7 @@ def run_group(fixture: str, tests: list[Path], node: str,
             admin_port = int(actual.get("admin_port", admin_port))
         home_url = f"http://127.0.0.1:{home_port}"
         admin_url = f"http://127.0.0.1:{admin_port}"
-        if not wait_for_ready(f"{home_url}/api/status"):
+        if not wait_for_ready(f"{home_url}/api/status", proc):
             print("ERROR: Home app failed to start in time", file=sys.stderr)
             say_what_the_server_said(proc)
             return False
