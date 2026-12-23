@@ -1,12 +1,14 @@
 /**
- * No tile is ever empty, however fast the scroll (grid.js, placeholder.js).
+ * Nothing in the gallery is ever shown blurred while it loads (grid.js,
+ * viewer.js).
  *
- * Thumbnails are held back here as a phone far from home gets them — each
- * one a second late — and the grid is flung through stretches it has never
- * shown. Every tile on screen must show its photograph or a blurred preview
- * of it, never its bare colour, on every frame once the first previews have
- * come; the previews must come a few hundred to a request, not one request a
- * tile; and the photograph must still replace the preview when it lands.
+ * Thumbnails are held back here as a phone far from home gets them, each one a
+ * second late, and the grid is flung through stretches it has never shown. A
+ * tile waiting for its picture shows the photograph's own colour and nothing
+ * else: no sketch of it, stretched and soft. What this viewer may see is still
+ * asked a few hundred to a request, not one request a tile. Then a photograph
+ * is opened with its file held back: the stage shows its
+ * colour, never a thumbnail stretched over the screen, until it is here.
  *
  *   node tests/scroll_previews_ui.mjs   (wants the family app up with a library
  *                                        of a few thousand photographs)
@@ -60,53 +62,38 @@ page.on('request', (request) => {
 });
 
 /** What the tiles on screen show, by area. */
-const sampler = () => {
+await page.evaluate(() => {
   window.__sample = () => {
     const grid = window.__grid;
     const top = grid.scroller.scrollTop;
     const bottom = top + grid.scroller.clientHeight;
-    const counts = { photo: 0, preview: 0, empty: 0 };
+    const counts = { photo: 0, colour: 0, sketch: 0, empty: 0 };
     for (const cell of grid.layout.cells) {
       if (cell.y > bottom) break;
       if (cell.y + cell.h <= top || (cell.flags & 2) === 0) continue;
       const area = cell.w * (Math.min(bottom, cell.y + cell.h) - Math.max(top, cell.y));
       const node = grid.mounted.get(cell.n);
       const img = node && node.firstElementChild;
-      if (img && img.classList.contains('ready') && img.complete && img.naturalWidth > 0) counts.photo += area;
-      else if (node && /url\(/.test(node.style.backgroundImage || '')) counts.preview += area;
+      if (node && getComputedStyle(node).backgroundImage !== 'none') counts.sketch += area;
+      else if (img && img.classList.contains('ready') && img.complete && img.naturalWidth > 0) counts.photo += area;
+      else if (node && node.style.backgroundColor) counts.colour += area;
       else counts.empty += area;
     }
     return counts;
   };
-};
-await page.evaluate(sampler);
-
-/* -- a jump: previews before photographs ------------------------------ */
-
-await page.evaluate(() => { window.__grid.scroller.scrollTop = 9000; });
-await page.waitForFunction(() => {
-  const c = window.__sample();
-  return c.empty === 0 && c.preview > 0;
-}, null, { timeout: 4000, polling: 30 }).catch(() => {});
-const afterJump = await page.evaluate(() => window.__sample());
-ok('a jump far away shows every tile blurred before its photograph arrives',
-  afterJump.empty === 0 && afterJump.preview > 0, JSON.stringify(afterJump));
-const previewLook = await page.evaluate(() => {
-  const node = [...window.__grid.mounted.values()].find((n) => /url\(/.test(n.style.backgroundImage));
-  const style = node ? getComputedStyle(node) : null;
-  return style ? { size: style.backgroundSize, url: node.style.backgroundImage.slice(0, 30) } : null;
 });
-ok('a preview is a small picture stretched over the tile',
-  previewLook && previewLook.size === 'cover' && previewLook.url.includes('data:image/png'),
-  JSON.stringify(previewLook));
 
 /* -- a fling with the photographs held back ---------------------------- */
 
+await page.evaluate(() => { window.__grid.scroller.scrollTop = 9000; });
+await page.waitForTimeout(150);
+const afterJump = await page.evaluate(() => window.__sample());
+ok('a jump far away shows every tile in its own colour, not a blur',
+  afterJump.sketch === 0 && afterJump.empty === 0 && afterJump.colour > 0, JSON.stringify(afterJump));
+
 const fling = await page.evaluate(() => new Promise((resolve) => {
   const scroller = window.__grid.scroller;
-  const totals = { photo: 0, preview: 0, empty: 0 };
-  let emptyFrames = 0;
-  let frames = 0;
+  const totals = { photo: 0, colour: 0, sketch: 0, empty: 0 };
   let start = 0;
   let last = 0;
   const step = (at) => {
@@ -116,46 +103,85 @@ const fling = await page.evaluate(() => new Promise((resolve) => {
     last = at;
     requestAnimationFrame(() => {
       const c = window.__sample();
-      totals.photo += c.photo; totals.preview += c.preview; totals.empty += c.empty;
-      frames += 1;
-      if (c.empty > 0) emptyFrames += 1;
+      for (const kind of Object.keys(totals)) totals[kind] += c[kind];
       if (at - start < 2500) step(performance.now());
-      else resolve({ ...totals, frames, emptyFrames });
+      else resolve(totals);
     });
   };
   requestAnimationFrame(step);
 }));
-const area = fling.photo + fling.preview + fling.empty;
-ok('a fling through new stretches never shows an empty tile',
-  fling.empty / area < 0.01, JSON.stringify(fling));
-ok('…on almost every frame', fling.emptyFrames <= Math.max(2, fling.frames * 0.03),
-  `${fling.emptyFrames} of ${fling.frames} frames`);
+const area = fling.photo + fling.colour + fling.sketch + fling.empty;
+ok('a fling through new stretches shows no blur', fling.sketch === 0, JSON.stringify(fling));
+ok('…and no tile without at least its colour', fling.empty / area < 0.01, JSON.stringify(fling));
 
-ok('previews come a few hundred to a request',
+ok('what may be seen is asked a few hundred to a request',
   previewRequests.length > 0 && previewRequests.every((n) => n <= 256)
     && previewRequests.reduce((a, n) => a + n, 0) / previewRequests.length > 20,
   JSON.stringify(previewRequests));
-
-/* -- and the photographs still land ------------------------------------- */
 
 slow = false;
 await page.waitForTimeout(400);       // the scroll settles
 const landed = await page.waitForFunction(() => {
   const c = window.__sample();
-  return c.empty === 0 && c.preview === 0 && c.photo > 0;
+  return c.empty === 0 && c.colour === 0 && c.photo > 0;
 }, null, { timeout: 15000, polling: 100 }).then(() => true).catch(() => false);
-ok('the photographs replace the previews once they arrive', landed,
+ok('the photographs land once they arrive', landed,
   JSON.stringify(await page.evaluate(() => window.__sample())));
-const stale = await page.evaluate(() => {
-  // A tile handed on to another photograph keeps no preview of the last one.
-  let wrong = 0;
-  for (const [n, node] of window.__grid.mounted) {
-    const cell = window.__grid.layout.cells[n];
-    if (node.previewOf != null && node.previewOf !== cell.id) wrong += 1;
-  }
-  return wrong;
-});
-ok('no tile shows another photograph\'s preview', stale === 0, `${stale}`);
+
+/* -- opening one -------------------------------------------------------- */
+
+/** Open the middle tile of the screen and note, on every frame until its
+ *  picture is here, any thumbnail drawn on the stage or in flight. */
+const openHeldBack = async (delay) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.route(/\/api\/(file|preview)\//, async (route) => {
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    route.continue().catch(() => {});
+  });
+  const at = await page.evaluate(() => {
+    const box = window.__grid.scroller.getBoundingClientRect();
+    const tile = [...document.querySelectorAll('#grid .cell[data-kind="picture"]')]
+      .map((n) => n.getBoundingClientRect())
+      .find((r) => r.top > box.top + 80 && r.bottom < box.bottom - 80);
+    window.__soft = 0; window.__colour = 0; window.__watching = true; window.__shownAt = 0;
+    const from = performance.now();
+    const look = () => {
+      if (!window.__watching) return;
+      const viewer = document.querySelector('#viewer');
+      if (!viewer.hidden) {
+        for (const img of viewer.querySelectorAll('.viewer-stage > img, .flying-picture')) {
+          if (img.src.includes('/api/thumb/')) window.__soft += 1;
+          if (img.matches('.placeholder') && img.src.startsWith('data:image/svg')) window.__colour += 1;
+          if (!img.matches('.placeholder, .arriving, .flying-picture') && img.naturalWidth && !window.__shownAt) {
+            window.__shownAt = performance.now() - from;
+          }
+        }
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+    return { x: tile.left + tile.width / 2, y: tile.top + tile.height / 2 };
+  });
+  await page.mouse.click(at.x, at.y);
+  await page.waitForFunction(() => window.__shownAt, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const seen = await page.evaluate(() => {
+    window.__watching = false;
+    const stage = document.querySelector('#viewer-stage');
+    return { soft: window.__soft, colour: window.__colour, shownAt: Math.round(window.__shownAt),
+      left: stage.querySelectorAll('.placeholder, .arriving').length };
+  });
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  return seen;
+};
+const held = await openHeldBack(1200);
+ok('a photograph slow to come is its own colour until it is here, never a blur',
+  held.soft === 0 && held.colour > 0 && held.shownAt > 1000 && held.left === 0, JSON.stringify(held));
+await page.evaluate(() => { window.__grid.scroller.scrollTop += 3000; });
+await page.waitForTimeout(1000);
+const quick = await openHeldBack(0);
+ok('one quick to come opens sharp', quick.soft === 0 && quick.shownAt > 0 && quick.left === 0, JSON.stringify(quick));
 
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await done(b);

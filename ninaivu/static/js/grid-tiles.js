@@ -101,7 +101,7 @@ export const tileMethods = {
    * picture already decoded is drawn in the same frame, in every browser.
    */
   sharpen(node, cell) {
-    if (this.scrolling) return;
+    if (this.scrolling && this.wantsSmall()) return;
     const img = node.querySelector('img');
     const full = this.cellThumbUrl(cell);
     if (!full || !img || img.hidden || img.getAttribute('src') === full) return;
@@ -300,7 +300,7 @@ export const tileMethods = {
   cellThumbUrl(cell, small = false) {
     if ((cell.flags & 2) === 0) return null;
     const need = Math.max(cell.w, cell.h) * (window.devicePixelRatio || 1);
-    return thumbUrl(cell.id, !small && need > 300 ? 640 : 256, cell.v);
+    return thumbUrl(cell.id, !small && need > 256 ? 640 : 256, cell.v);
   },
 
   /**
@@ -426,16 +426,13 @@ export const tileMethods = {
     node.retries = 0;
     if (hasThumb) {
       img.hidden = false;
-      // Already holding the sharp one: keep it. Made while the scroll goes
-      // on: the small one, a quarter of the bytes and usually fetched ahead
-      // already, sharpened once the scroll stops (see settle) — the way
-      // Photos shows its small pictures while the finger is moving. On a
-      // phone every tile wants the sharp one (a Retina screen makes a small
-      // tile a large picture), so a scroll fetching sharp ones outran the
-      // network at any pace and met its tiles still empty.
+      // Already holding the sharp one: keep it. Made in a fling, or far from
+      // home: the small one, a quarter of the bytes, sharpened once it can be
+      // looked at (see grid.js wantsSmall). A tile made at an ordinary pace
+      // takes the sharp one straight away, so it is never seen soft first.
       const full = this.cellThumbUrl(cell);
       const current = img.getAttribute('src');
-      const url = current === full || !this.wantsSmall() ? full : this.cellThumbUrl(cell, true);
+      const url = current === full || !this.wantsSmall(cell) ? full : this.cellThumbUrl(cell, true);
       // Holding this very picture, sharp or small, and decoded: it stays on
       // screen, and a sharper one comes in on the side (swapIn). Pointing the
       // tile straight at the new address dropped the tile to its colour and

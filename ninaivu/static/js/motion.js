@@ -4,8 +4,8 @@
  * photo app does.
  *
  * One picture flies, on a layer of its own, for a quarter of a second: the
- * tile's own thumbnail, already decoded, so nothing is fetched or decoded for
- * the trip. Only `transform`, `clip-path` and `opacity` change, so the page
+ * full photograph on the way in, already decoded, and the tile's thumbnail on
+ * the way back, so nothing is fetched or decoded for the trip. Only `transform`, `clip-path` and `opacity` change, so the page
  * underneath is never laid out again while it moves, and a scroll of
  * thousands of tiles is no slower for it (no layer per tile: only the one
  * picture in flight has one, for as long as it flies).
@@ -51,6 +51,19 @@ export function contentBox(node) {
     width: rect.width - px('paddingLeft') - px('paddingRight'),
     height: rect.height - px('paddingTop') - px('paddingBottom'),
   };
+}
+
+/** A picture that is one plain colour, the photograph's own, in the
+ *  photograph's shape: what holds its place until it is here. Nothing when
+ *  the shape is not known. */
+export function flatPicture({ width, height, color } = {}) {
+  if (!(width > 0) || !(height > 0)) return '';
+  const fill = /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#2a2622';
+  // The shape is all that counts; the size is kept small.
+  const k = 1000 / Math.max(width, height);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${(width * k).toFixed(2)}" height="${(height * k).toFixed(2)}">`
+    + `<rect width="100%" height="100%" fill="${fill}"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 /** On screen, at least partly: a tile scrolled out of sight is no place to
@@ -112,7 +125,8 @@ const finished = (animation) => animation.finished.catch(() => {});
 /**
  * Grow a photograph out of its tile into the viewer.
  *
- *   tile     the grid's tile: its picture is the one that flies
+ *   tile     the grid's tile, which it grows out of
+ *   src      the full photograph, already in the browser: the one that flies
  *   stage    the viewer's stage, where the photograph will be drawn
  *   width,   the photograph's shape, upright (the tile's thumbnail has it)
  *   height
@@ -123,7 +137,7 @@ const finished = (animation) => animation.finished.catch(() => {});
  * with neither. Resolves with nothing, at once, when nothing flies and the
  * viewer should simply appear.
  */
-export async function growFrom({ tile, stage, viewer }) {
+export async function growFrom({ tile, stage, viewer, src }) {
   if (calm() || !tile || !stage || !viewer) return null;
   const thumb = tile.querySelector('img');
   if (!thumb || thumb.hidden || !thumb.complete || !thumb.naturalWidth) return null;
@@ -132,7 +146,7 @@ export async function growFrom({ tile, stage, viewer }) {
   const to = fitInside(contentBox(stage), thumb.naturalWidth, thumb.naturalHeight);
   if (!to) return null;
 
-  const img = flyer(thumb.currentSrc || thumb.src, to, viewer);
+  const img = flyer(src || thumb.currentSrc || thumb.src, to, viewer);
   if (!(await readyQuickly(img))) { img.remove(); return null; }
   const radius = parseFloat(getComputedStyle(tile).borderTopLeftRadius) || 0;
   const flight = img.animate([asTile(to, from, radius), AS_ITSELF],

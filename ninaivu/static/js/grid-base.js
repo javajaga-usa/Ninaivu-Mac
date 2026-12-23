@@ -496,15 +496,15 @@ export class Grid extends EventTarget {
     return this.scrubbing && this.scrolling;
   }
 
-  /** Whether this tile waits for its picture for now, showing its colour (and
-   *  its preview, see grid.js). Asked again on every frame it stays made. */
+  /** Whether this tile waits for its picture for now, showing its
+   *  colour (see grid.js). Asked again on every frame it stays made. */
   holdPicture(cell) { // eslint-disable-line no-unused-vars
     return this.deferPictures();
   }
 
   /** Whether a tile made now asks for the small picture rather than the sharp
-   *  one: while the scroll goes on (see paintCell). */
-  wantsSmall() {
+   *  one: while the scroll goes on (see paintCell, and grid.js). */
+  wantsSmall(cell) { // eslint-disable-line no-unused-vars
     return this.scrolling;
   }
 
@@ -566,18 +566,17 @@ export class Grid extends EventTarget {
   }
 
   /** Thumbnails for the tiles between two offsets that are not mounted yet,
-   *  top to bottom — the small ones, which is what a tile made while the
-   *  scroll goes on will ask for (see paintCell). */
-  unmountedUrls(from, to) {
-    const cells = visibleRange(this.layout, from, to).cells
-      .filter((cell) => !this.mounted.has(cell.n))
+   *  top to bottom: the small ones, which is what a tile made in a fast
+   *  scroll will ask for (see paintCell), unless told otherwise. */
+  unmountedUrls(from, to, small = true) {
+    return this.unmountedCells(from, to).map((cell) => this.cellThumbUrl(cell, small));
+  }
+
+  /** Those tiles themselves, the ones that have a picture. */
+  unmountedCells(from, to) {
+    return visibleRange(this.layout, from, to).cells
+      .filter((cell) => !this.mounted.has(cell.n) && (cell.flags & 2) !== 0)
       .sort((a, b) => a.y - b.y || a.x - b.x);
-    const urls = [];
-    for (const cell of cells) {
-      const url = this.cellThumbUrl(cell, true);
-      if (url) urls.push(url);
-    }
-    return urls;
   }
 
   /** The band of tiles kept ready: longer ahead of a fast scroll, shorter behind. */
@@ -649,18 +648,20 @@ export class Grid extends EventTarget {
   }
 
   /** Up to *count* thumbnails of tiles not made yet, from *y* on in the
-   *  direction *step* (1 down, -1 up), nearest first. The stretch looked at
+   *  direction *step* (1 down, -1 up), nearest first; the
+   *  nearest *sharp* of them the sharp picture. The stretch looked at
    *  doubles until it holds enough or reaches the end of the grid. */
-  nearestUrls(y, step, count) {
+  nearestUrls(y, step, count, sharp = 0) {
     const height = this.layout.height || 0;
     let span = Math.max(this.scroller.clientHeight, 400);
     for (;;) {
       const from = step > 0 ? y : Math.max(0, y - span);
       const to = step > 0 ? Math.min(height, y + span) : y;
-      const urls = this.unmountedUrls(from, to);
+      const cells = this.unmountedCells(from, to);
       const reachedEnd = step > 0 ? to >= height : from <= 0;
-      if (urls.length >= count || reachedEnd) {
-        return step > 0 ? urls.slice(0, count) : urls.reverse().slice(0, count);
+      if (cells.length >= count || reachedEnd) {
+        if (step < 0) cells.reverse();
+        return cells.slice(0, count).map((cell, i) => this.cellThumbUrl(cell, i >= sharp));
       }
       span *= 2;
     }
