@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 22 December 2026
 
 - **Nothing is blurred while it loads.** The family app stood soft pictures in for sharp ones: a blurred sketch behind each tile, a small thumbnail stretched over it while scrolling fast, and the gallery's thumbnail stretched over the whole screen when a photograph or a video was opened. A tile now shows the photograph's own colour and then the sharp picture, at any scrolling speed and on any connection. Sharp pictures are fetched ahead of the scroll, 300 each way at home, so a fast one finds them there; far from home a fast scroll shows more plain colour. A photograph opened shows its colour until all of it is here, and is asked for as its tile is pressed, so it is usually here already; the one after it is decoded and waiting. A video shows its colour, then its first frame.
 - **An unsigned download opens its window again.** Built without a signing certificate, the portable `Ninaivu.app` opened with no window and did not start Ninaivu. The build now seals it.
