@@ -52,13 +52,21 @@ def command(root: Path, platform: str | None = None) -> list[str]:
     return [str(python), "-m", "ninaivu.desktop.autostart", "--start"]
 
 
-def launch_agent(root: Path) -> dict:
+def log_path(home: Path | None = None) -> Path:
+    """The sign-in log, in ~/Library/Logs rather than beside the checkout.
+
+    launchd opens it itself, before Python runs, and macOS does not let
+    launchd into Documents, Desktop or Downloads: with the log in a checkout
+    there, the agent ended with EX_CONFIG (78) and Ninaivu never started."""
+    return Path(home or Path.home()) / "Library" / "Logs" / "Ninaivu" / "autostart.log"
+
+
+def launch_agent(root: Path, home: Path | None = None) -> dict:
     """The LaunchAgent. No KeepAlive: launchd would start Ninaivu again the
     moment somebody stopped it."""
-    from .control import control_dir
     # launchd makes and appends to this log itself, at its own permissions:
     # tidy_log() keeps it owner-only and bounded each time the agent starts.
-    log = str(control_dir(root) / "autostart.log")
+    log = str(log_path(home))
     agent = {
         "Label": LABEL,
         "ProgramArguments": command(root, "darwin"),
@@ -91,10 +99,10 @@ def enable(root: Path | None = None, home: Path | None = None,
     root = Path(root or ninaivu_root())
     path = agent_path(home)
     path.parent.mkdir(parents=True, exist_ok=True)
-    from .control import control_dir
-    control_dir(root).mkdir(parents=True, exist_ok=True)
+    from .control import private_folder
+    private_folder(log_path(home).parent)
     temporary = path.with_suffix(".tmp")
-    temporary.write_bytes(plistlib.dumps(launch_agent(root)))
+    temporary.write_bytes(plistlib.dumps(launch_agent(root, home)))
     temporary.replace(path)
     return "Ninaivu will start when you sign in to this Mac."
 
@@ -150,16 +158,17 @@ def start(controller=None, addresses=None, libraries_here=None,
     return controller.start()
 
 
-def tidy_log(root: Path) -> None:
+def tidy_log(home: Path | None = None) -> None:
     """The sign-in log, owner-only and under the size the other logs keep to.
 
     launchd holds it open for this very process, appending: so it is emptied
     in place when it has grown, never moved — a moved file would go on
     growing under its new name.
     """
-    from .control import control_dir, private_folder, trim_log
+    from .control import private_folder, trim_log
+    log = log_path(home)
     try:
-        log = private_folder(control_dir(root)) / "autostart.log"
+        private_folder(log.parent)
     except OSError:
         return
     trim_log(log, rotate=False)
@@ -186,7 +195,7 @@ def main(argv=None) -> int:
         from .portable import settle_quietly
         settle_quietly()
         os.chdir(ninaivu_root())
-        tidy_log(ninaivu_root())
+        tidy_log()
         say("signed in: starting Ninaivu")
         try:
             say(start())
