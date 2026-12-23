@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **An unsigned download opens its window again.** Built without a signing certificate, the portable `Ninaivu.app` opened with no window and did not start Ninaivu. The build now seals it.
 - **Start at sign-in works from a folder in Documents.** The sign-in log was kept in Ninaivu's own folder, and macOS does not let its login service write in Documents, so Ninaivu never started there. The log is now in `~/Library/Logs/Ninaivu`. Turned on before this with Ninaivu in Documents, turn it off and on once.
 - **A real Mac app when running from the project folder.** `Ninaivu.command` now makes `Ninaivu.app` for the folder it is in, in a few seconds, and puts it in Applications. Siri, Spotlight, the desktop widgets and notifications under Ninaivu's own name were already written, but macOS gives them only to an app, so a checkout had none of them. It runs the folder's own Python, is made again when the folder changes or moves, and never replaces a Ninaivu.app it did not make.
 - **The Control Panel is a Mac window.** The window, the menu bar icon and the menus are drawn by macOS (SwiftUI and AppKit) instead of Tk: light and dark, the toolbar, the Dock and the keyboard behave as in any other app. It is run by the same code as the old one, and leaves out only small figures such as the number of threads. The old window still opens where there is no Swift compiler.
