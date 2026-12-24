@@ -971,10 +971,9 @@ class Config:
     #: picture-search model the gallery uses, and its scenes are kept with the
     #: second each starts. On this computer; nothing is sent anywhere. Needs
     #: ffmpeg and the picture search (AI settings). See
-    #: ninaivu/features/video_moments/media.py. Off since the household asked for it
-    #: off (October 2026): ``"video_moments": true`` in config.json turns it
-    #: back on.
-    video_moments: bool = setting(False, env="NINAIVU_VIDEO_MOMENTS")
+    #: ninaivu/features/video_moments/media.py. Its switch is on the
+    #: console's AI models page, Search inside videos.
+    video_moments: bool = setting(True, env="NINAIVU_VIDEO_MOMENTS")
     #: Then and now: the same place, the same person, years apart, side by
     #: side with a slider between them. The same small square of the map that
     #: also looks like the same view to the picture search (or the very same

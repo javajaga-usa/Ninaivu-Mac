@@ -1,6 +1,6 @@
 """Moments inside videos: search finds the second inside a long clip.
 
-Off until switched on; a long clip is read once, a frame every few seconds,
+On by default, with a switch on the AI models page; a long clip is read once, a frame every few seconds,
 and frames that look alike are folded into scenes, each kept with the second
 it starts at; a search answers with the clips and those seconds, only those
 the viewer may see; a clip hidden from AI loses its moments, and one changed
@@ -9,6 +9,7 @@ found.
 """
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -18,7 +19,7 @@ import pytest
 from ninaivu.media import media
 from ninaivu.features.video_moments import media as finder_mod
 from ninaivu.server.config import Config
-from ninaivu.server.settings_groups import GROUPS, OFF_THE_PAGE, TUNING_ONLY
+from ninaivu.server.settings_groups import FOLLOW_THEIR_MODEL, GROUPS, OFF_THE_PAGE, TUNING_ONLY
 from ninaivu.storage import db
 from ninaivu.features.video_moments import storage as video_moments
 
@@ -88,13 +89,55 @@ def clips(app, people, scanned):
             "engine": engine, "finder": finder, "services": services}
 
 
-def test_off_by_default_and_under_advanced():
-    assert Config().video_moments is False                # off since October 2026
+def test_on_by_default_with_its_switch_on_the_ai_models_page(app, as_admin):
+    assert Config().video_moments is True
+    app.config["MV_CONFIG"].video_moments = True          # the fixture turns it off
     assert "video_moments" in GROUPS["Advanced"] and "video_moments" in OFF_THE_PAGE
-    assert "video_moments" in TUNING_ONLY                 # config.json only
+    assert "video_moments" in FOLLOW_THEIR_MODEL and "video_moments" not in TUNING_ONLY
+    assert as_admin.get("/api/admin/overview").get_json()["app"]["video_moments"] is True
+    # The switch says what it needs: the test library has no picture search.
+    need = as_admin.get("/api/admin/ai-models").get_json()["readiness"]["video_moments"]
+    assert need["ready"] is False and need["needs"]
 
 
-def test_every_route_is_404_until_switched_on(as_family):
+def test_the_switch_is_saved_and_starts_the_reading(app, as_admin, monkeypatch):
+    woken = []
+    monkeypatch.setattr(app.config["MV_SERVICES"].moment_finder, "wake", lambda: woken.append(1))
+    cfg = app.config["MV_CONFIG"]
+    for on in (False, True):
+        answer = as_admin.post("/api/admin/settings", json={"video_moments": on}).get_json()
+        assert answer["changed"] == ["video_moments"] and answer["settings"]["video_moments"] is on
+        assert cfg.video_moments is on
+        saved = json.loads(cfg.config_path.read_text(encoding="utf-8"))
+        assert saved.get("video_moments", True) is on
+    assert woken == [1], "switched off starts nothing"
+
+
+def test_while_clips_are_read_a_search_does_not_read_them_all_again(clips, monkeypatch):
+    clips["finder"].run()
+    conn, party, short = clips["conn"], clips["party"], clips["short"]
+    found = lambda vector: [c["id"] for c in video_moments.search(      # noqa: E731
+        conn, vector, Colours.model_id, min_score=0.5)]
+    monkeypatch.setattr(video_moments, "KEEP_FOR", 1e6)
+    assert found(RED) == [party] and found(GREEN) == []
+    video_moments.store(conn, short, [(0.0, GREEN)], model=Colours.model_id, mtime=0)
+    assert found(GREEN) == [], "what is held serves a while longer"
+    # Taken back is taken back at once, and everything is read again.
+    with db._write_lock:                                              # noqa: SLF001
+        video_moments.forget(conn, [party])
+        conn.commit()
+    assert found(RED) == [] and found(GREEN) == [short]
+    monkeypatch.setattr(video_moments, "KEEP_FOR", 0)
+    with db._write_lock:                                              # noqa: SLF001
+        video_moments.forget(conn, [short])
+        conn.commit()
+    assert found(GREEN) == []
+    video_moments.store(conn, short, [(0.0, GREEN)], model=Colours.model_id, mtime=0)
+    assert found(GREEN) == [short]
+
+
+def test_every_route_is_404_while_switched_off(app, as_family):
+    app.config["MV_CONFIG"].video_moments = False
     assert as_family.get("/api/moments?q=red").status_code == 404
     assert as_family.get("/api/moments/1").status_code == 404
     assert as_family.get("/api/moments/1/frame?at=0").status_code == 404

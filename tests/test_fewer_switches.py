@@ -31,8 +31,7 @@ def test_the_proven_trials_and_the_model_features_are_on_by_default():
     cfg = Config()
     for name in (*settings_groups.ALWAYS_ON, *settings_groups.FOLLOW_THEIR_MODEL):
         assert getattr(cfg, name) is True, name
-    # Moments inside videos are off by default, the household's choice.
-    assert set(settings_groups.FOLLOW_THEIR_MODEL) == set(features.NEEDS) - {"video_moments"}
+    assert set(settings_groups.FOLLOW_THEIR_MODEL) == set(features.NEEDS)
 
 
 def test_a_feature_that_needs_a_model_is_on_only_with_it(monkeypatch):
@@ -48,9 +47,9 @@ def test_a_feature_that_needs_a_model_is_on_only_with_it(monkeypatch):
     # Turned off by the household, it stays off with the model there.
     cfg.ask_ninaivu = False
     assert not features.on(cfg, "ask_ninaivu")
-    # Moments inside videos need only the gallery's search, once turned on.
-    assert not features.on(Config(), "video_moments")
-    assert features.on(Config(video_moments=True), "video_moments")
+    # Moments inside videos need only the gallery's search.
+    assert features.on(Config(), "video_moments")
+    assert not features.on(Config(video_moments=False), "video_moments")
     features.forget()
 
 

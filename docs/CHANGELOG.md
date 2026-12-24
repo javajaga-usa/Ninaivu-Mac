@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Search finds the moment inside a video.** Search for "candles" and, above the results, **Moments in videos** shows the birthday video at the cake; a tap opens it there. It was written long ago but switched off and reachable only through `config.json`. It is now on by default, with its own switch, **Search inside videos**, on the AI models page. Videos of 20 seconds or more are read once in the background, on this computer; everybody finds only what they may already see. It needs the picture search (SigLIP 2).
+- **Searching stays quick while videos are being read.** Each video finished made the next search read every scene of the library again, 1.7 seconds with 600,000 scenes. What was read now serves for a while longer; a video hidden from AI still leaves at once.
+
 ## 1.1.0 — 22 December 2026
 
 - **Nothing is blurred while it loads.** The family app stood soft pictures in for sharp ones: a blurred sketch behind each tile, a small thumbnail stretched over it while scrolling fast, and the gallery's thumbnail stretched over the whole screen when a photograph or a video was opened. A tile now shows the photograph's own colour and then the sharp picture, at any scrolling speed and on any connection. Sharp pictures are fetched ahead of the scroll, 300 each way at home, so a fast one finds them there; far from home a fast scroll shows more plain colour. A photograph opened shows its colour until all of it is here, and is asked for as its tile is pressed, so it is usually here already; the one after it is decoded and waiting. A video shows its colour, then its first frame.

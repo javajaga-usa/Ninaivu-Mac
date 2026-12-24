@@ -111,6 +111,10 @@ def _payload() -> dict[str, Any]:
                               "model": face_pair},
             "video_keyframes": {"ready": search_on, "needs": "the AI search engine",
                                 "model": "siglip2" if not search_on else ""},
+            # The scenes need a model that reads pictures, not any engine.
+            "video_moments": {"ready": search_on and bool(getattr(engine, "semantic", False)),
+                              "needs": "the AI search engine",
+                              "model": "siglip2" if not search_on else ""},
             "ocr_enabled": {"ready": ocr_mod.available(), "needs": "the text reader (Extras, on the Home & extensions page)",
                             "model": ""},
             "place_names": {"ready": True, "needs": "", "model": ""},
