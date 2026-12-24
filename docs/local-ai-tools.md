@@ -11,7 +11,7 @@ the machine for these tools.
 | Real-ESRGAN ×4 | **Upscale** in the Playground's Enhance tools | 35 MB | BSD-3-Clause | Graphics chip, through Core ML |
 | GFPGAN 1.4 | **Restore Faces** in the Enhance tools | 325 MB | Apache-2.0 | Graphics chip, through Core ML |
 | DDColor | **Add colour** in the viewer and **Colourise** in the Enhance tools | 980 MB | Apache-2.0 | Graphics chip, through Core ML |
-| SigLIP 2 (ViT-B/16) | AI search, tags and the explicit-content check | 1.46 GB | Apache-2.0 | Graphics card through CUDA/ROCm when usable, else CPU |
+| SigLIP 2 (ViT-B/16) | AI search, tags and the explicit-content check | 1.46 GB | Apache-2.0 | Graphics chip, through Core ML |
 | SCRFD-10G and ArcFace (buffalo_l) | Finding and grouping faces, with `face_model` set to `arcface` | 289 MB (191 MB kept) | InsightFace model zoo (non-commercial) | Neural Engine, through Core ML |
 
 Real-ESRGAN and GFPGAN come from ONNX conversions in `facefusion/models-3.0.0`,
@@ -82,6 +82,13 @@ after that, and is unloaded when no picture has needed one for ten minutes.
   server), the server does that job instead.
 
 ## SigLIP 2 search
+
+SigLIP 2 needs only its download: Ninaivu writes it out as two Core ML programs
+the first time search starts (a few seconds, and about 700 MB in the caches
+folder) and runs them on the graphics chip. PyTorch, open_clip and transformers
+are not needed. The vectors are the ones PyTorch gives, to within rounding, so a
+library indexed either way is searched by the other. Where Core ML cannot be
+used, PyTorch runs it if it is installed (**Extras**).
 
 With `clip_model` left at its default, `auto`, Ninaivu uses SigLIP 2 when it is
 installed and the smaller ViT-B-32 otherwise. The two models' vectors cannot be

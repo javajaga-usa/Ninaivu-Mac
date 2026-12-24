@@ -95,7 +95,7 @@ def taste_for(engine: Any) -> Taste | None:
                 len(GOOD_PROMPTS) + len(BAD_PROMPTS):
             scale = 100.0
             try:
-                scale = float(inner.model.logit_scale.exp().detach())
+                scale = float(inner.logit_scale)
             except Exception:                              # noqa: BLE001
                 pass
             taste = Taste(str(getattr(inner, "model_id", "") or ""), matrix, scale)

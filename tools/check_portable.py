@@ -265,6 +265,46 @@ subprocess.run([ffmpeg, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
 print("made")
 """
 
+#: What each downloadable model still lacks in this Python, with whatever Core
+#: ML runs taken as run: asked without the helper, so it answers on any Mac.
+MISSING = r"""
+import json
+from ninaivu.media import components, model_catalog
+from ninaivu.runtime import siglip
+lacking = {}
+for model_id in model_catalog.MODELS:
+    names = model_catalog.packages_not_here(model_id)
+    if model_id in model_catalog.ON_CORE_ML:
+        names = [n for n in names if n not in model_catalog.CORE_ML_REPLACES]
+    if names:
+        lacking[model_id] = names
+print(json.dumps(lacking))
+"""
+
+#: Packages a household adds from Extras, and the Extra that brings each. A
+#: model may lack these and nothing else: one that lacks anything else, or
+#: search by description lacking anything, worked only where it was written.
+FROM_EXTRAS = {"llama_cpp": "llama_cpp", "sherpa_onnx": "sherpa_onnx",
+               "torch": "transformers", "transformers": "transformers"}
+
+#: The search model run by the download's own Python: a picture that is one
+#: plain colour is nearer that colour's name than the others'.
+SEARCH = r"""
+import sys
+from types import SimpleNamespace
+from PIL import Image
+from ninaivu import ai
+from ninaivu.runtime import coreml_program
+if not coreml_program.ready():
+    print("no Core ML")
+    sys.exit()
+engine = ai.siglip2_engine(SimpleNamespace(clip_model="auto", clip_pretrained="", ai_gpu=True))
+names = ("red", "green", "blue")
+words = engine.embed_texts([f"a plain {name} picture" for name in names])
+pictures = engine.embed_images([Image.new("RGB", (320, 240), name) for name in names])
+print(type(engine).__name__, engine.model_id, (pictures @ words.T).argmax(axis=1).tolist())
+"""
+
 RUN_MODEL = r"""
 import sys
 import numpy as np
@@ -303,6 +343,12 @@ def check_inside(portable: Portable) -> dict:
     expect(bool(found["libheif"]), "libheif for iPhone photos")
     expect(found["raqm"], "Tamil text layout (raqm and FriBiDi)")
     expect(bool(found["pip"]), "pip, for the AI models page and Extras")
+    lacking = json.loads(portable.run(MISSING).strip().splitlines()[-1])
+    expect("siglip2" not in lacking, "search by description needs no package the download lacks")
+    unknown = {m: names for m, names in lacking.items() if set(names) - set(FROM_EXTRAS)}
+    expect(not unknown, f"every other model has what it needs, here or in Extras {unknown or ''}".rstrip())
+    for model_id, names in lacking.items():
+        print(f"   {model_id} waits for Extras: {', '.join(sorted({FROM_EXTRAS[n] for n in names}))}")
     if sys.platform == "darwin" or os.environ.get("DISPLAY"):
         shown = portable.run(PANEL, timeout=120).strip().splitlines()[-1]
         expect(shown.startswith("panel"), f"the Control Panel opens and draws ({shown})")
@@ -513,6 +559,33 @@ def first_start(portable: Portable, photos: Path, logs: Path, found: dict) -> Se
     return server
 
 
+def search_by_description(portable: Portable, server: Server) -> bool:
+    """SigLIP 2 downloaded from the page and run by the download itself;
+    False, said and not failed, where this Mac's own tools cannot build the
+    helper that speaks to Core ML (GitHub's macOS 15 ones cannot)."""
+    step("Search by description: the model downloaded, and run without PyTorch")
+    if "no Core ML" in portable.run("from ninaivu.runtime import coreml_program as c\n"
+                                    "print('Core ML' if c.ready() else 'no Core ML')", timeout=400):
+        print("   warning: Core ML cannot be asked on this Mac; the search model is not run")
+        return False
+    status, body = server.console.post("/api/admin/ai-models/siglip2/download")
+    expect(status in (200, 202), f"the search model's download started ({status} {body!r:.300})")
+
+    def downloaded():
+        status, body = server.console.get("/api/admin/ai-models")
+        entry = {m["id"]: m for m in body["models"]}["siglip2"]
+        state = entry.get("download") or {}
+        if state.get("status") in ("failed", "error"):
+            raise Failed(f"the model did not download: {state}")
+        return entry if entry["installed"] else None
+
+    wait_for("the search model downloaded", downloaded, AI_PATIENCE, 5.0, server=server)
+    out = portable.run(SEARCH, timeout=600).strip().splitlines()[-1]
+    expect(out == "CoreMLClipEngine ViT-B-16-SigLIP2/webli-squash [0, 1, 2]",
+           f"and it tells pictures apart by words ({out})")
+    return True
+
+
 class NoBuildYet(Exception):
     """ONNX Runtime publishes no build for the download's Python yet."""
 
@@ -574,7 +647,10 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
     before = photo_hashes(photos)
     expect(len(before) == len(PHOTO_NAMES) + 1, f"a library of {len(before)} files made")
     server = first_start(portable, photos, logs, found)
+    search = False
     try:
+        if ai:
+            search = search_by_description(portable, server)
         if ai:
             ai = ai_models(portable, server)
     finally:
@@ -585,6 +661,11 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
         again.sign_in()
         status, body = again.console.get("/api/admin/ai-models")
         expect(status == 200, "the AI models page opens")
+        if search:
+            def searching():
+                _, body = again.console.get("/api/admin/ai-models")
+                return "SigLIP2" in str(body.get("search_model")) or None
+            wait_for("search by description on after a restart", searching, 120, 2.0, server=again)
         if ai:
             entry = {m["id"]: m for m in body["models"]}["upscale"]
             expect(entry["installed"] and not entry["missing_packages"],

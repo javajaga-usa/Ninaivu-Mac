@@ -33,12 +33,10 @@ the large models and starts quickly. Choosing the image model outright
 
 ## Adding search by description
 
-It is not installed by default: it is about 2 GB, plus the model itself.
-Add it from the first-day walk-through or **Home & extensions → Extras → Search by
-description**, then restart Ninaivu. On a Full machine it is used from then
-on; the model's weights are fetched once at that first start, and after that
-Ninaivu tells the model libraries to make no request at all
-(`HF_HUB_OFFLINE`).
+It is not there by default: the model is a 1.5 GB download. Add it from the
+first-day walk-through, or as **AI search (SigLIP 2)** on **AI → AI models**,
+then restart Ninaivu. It runs through the Mac's own Core ML, so there is
+nothing else to install, and an update keeps it.
 
 ## What each pass does
 

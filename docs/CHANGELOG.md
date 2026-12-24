@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Search by description works in the app.** It was off in every download so far, and with it search inside videos: the search model (SigLIP 2) needed about 2 GB of software that only a project folder had. Ninaivu now runs it through the Mac's own Core ML, with nothing to install, so updating the app no longer switches it off. The model already downloaded is used as it is, and so is everything it worked out before: its answers match the old ones to within rounding, so the library is not gone through again. The first start afterwards takes a few seconds longer, and about 700 MB in the caches folder.
+- **When search by description is off, the log says why.** It said the model was "not downloaded" when the model was there and could not be run.
 - **Easy view and Letters read aloud no longer hide among the expert settings.** Easy view, the calmer and larger family app for a grandparent, is now offered in **Your profile** and on the console's **People** page. Nobody's app changes until it is turned on for them. **Read aloud**, for old letters and recipe cards, is in the viewer's menu once either of its voices is downloaded from the AI models page; before, it could be switched on only in `config.json`. One saved as off stays off. *Download all* brings the English voice, and leaves the Tamil one, which needs 2 GB more, to be chosen by name.
 
 ## 1.1.2 — 24 December 2026
