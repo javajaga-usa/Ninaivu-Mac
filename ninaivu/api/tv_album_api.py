@@ -51,12 +51,21 @@ def _whole(value, name: str, low: int, high: int) -> int:
     return number
 
 
+def _status() -> dict:
+    """The TV album's status, and what to type in a TV's web browser."""
+    page = getattr(current_app.config.get("MV_SERVICES"), "tv_page", None)
+    name = (current_app.config.get("MV_HOSTNAMES") or {}).get("family")
+    return {**_tv().status(),
+            "browser_addresses": page.addresses(name) if page else [],
+            "browser_problem": page.problem if page else None}
+
+
 @admin_bp.get("/api/admin/tv-album")
 @require_admin
 def tv_album_status():
     """Which album, how many items it offers, the port, whether it is running,
     what is wrong if it is not, and the addresses a TV can be given by hand."""
-    return jsonify(_tv().status())
+    return jsonify(_status())
 
 
 @admin_bp.put("/api/admin/tv-album")
@@ -95,7 +104,10 @@ def tv_album_set():
             tv.restart()
     else:
         tv.stop()
-    return jsonify(tv.status())
+    page = getattr(current_app.config.get("MV_SERVICES"), "tv_page", None)
+    if page is not None:
+        page.sync()
+    return jsonify(_status())
 
 
 @admin_bp.post("/api/admin/tv-album/secret")
@@ -106,4 +118,4 @@ def tv_album_new_secret():
     tv = _tv()
     tv.new_secret()
     auth.audit(_conn(), current_user().id, "tv_album", "new secret")
-    return jsonify(tv.status())
+    return jsonify(_status())

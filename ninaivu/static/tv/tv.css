@@ -1,0 +1,15 @@
+/* The slideshow on a television (server/tv_page.py). Sizes follow the screen,
+   and words keep clear of the edges some TVs cut off. No newer CSS than a TV
+   browser from 2017 understands. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: none; }
+body { color: #fff; font-family: Roboto, "Helvetica Neue", Arial, sans-serif; }
+#awake, .photo { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+#awake { object-fit: cover; }
+.photo { object-fit: contain; background: #000; opacity: 0; transition: opacity 1.5s linear; }
+.photo.shown { opacity: 1; }
+#message, #hint, #when, #clock { position: fixed; z-index: 2; margin: 0; text-shadow: 0 0 .5em #000, 0 0 .15em #000; }
+#message { top: 42%; left: 10%; right: 10%; text-align: center; font-size: 4vh; line-height: 1.5; }
+#hint { top: 6%; left: 5%; right: 5%; text-align: center; font-size: 3.2vh; transition: opacity 1s linear; }
+#when { left: 5%; bottom: 6%; font-size: 3.4vh; }
+#clock { right: 5%; bottom: 6%; font-size: 5vh; }
+.gone { opacity: 0; }

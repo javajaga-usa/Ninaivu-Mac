@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Ninaivu on TV</title>
+<link rel="stylesheet" href="/tv/tv.css">
+</head>
+<body>
+<!-- Black, silent and behind everything: a TV stays awake while a video plays.
+     The browser's own way of asking (Wake Lock) needs HTTPS. -->
+<video id="awake" src="/tv/awake.mp4" muted loop autoplay playsinline></video>
+<img id="one" class="photo" alt="">
+<img id="two" class="photo" alt="">
+<p id="message">Loading…</p>
+<p id="hint">Press OK for full screen. Left and right change the photo.</p>
+<div id="when"></div>
+<div id="clock"></div>
+<script src="/tv/tv.js"></script>
+</body>
+</html>

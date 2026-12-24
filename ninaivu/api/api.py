@@ -770,6 +770,30 @@ def certificate_authority():
     return response
 
 
+@bp.get("/tv")
+@bp.get("/tv/<path:rest>")
+def tv_page(rest: str = ""):                                 # noqa: ARG001
+    """The TV album's slideshow, for a TV's web browser. No sign-in: who may
+    see it, and what, is decided in server/tv_page.py, as on its own port."""
+    page = getattr(current_app.config.get("MV_SERVICES"), "tv_page", None)
+    if page is None:
+        abort(404)
+    reply = page.respond(request.method, request.path, request.headers, b"",
+                         request.remote_addr or "", request.host)
+    if reply.path is not None and reply.status == 200:
+        response = send_file(reply.path, mimetype=reply.headers["Content-Type"],
+                             conditional=True)
+        reply.headers.pop("Content-Length", None)
+    elif reply.path is not None:                             # one range of a file
+        with open(reply.path, "rb") as fh:
+            fh.seek(reply.offset)
+            response = Response(fh.read(reply.length), status=reply.status)
+    else:
+        response = Response(reply.body, status=reply.status)
+    response.headers.update(reply.headers)
+    return response
+
+
 # ---------------------------------------------------------------------------
 # Status / config
 # ---------------------------------------------------------------------------

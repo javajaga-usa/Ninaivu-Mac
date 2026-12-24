@@ -39,6 +39,7 @@ separate console.
 | Admin console | port **3000** | `admin_port`, `NINAIVU_ADMIN_PORT`; bind with `admin_host` | The administrator |
 | Phone inbox (WebDAV for sync apps) | path **`/dav`** on the family app | — | Phones signed in with a phone key |
 | TV album (DLNA media server) | port **8200**, off by default | `tv_album`, `tv_port` | A smart TV on the home network |
+| TV album's slideshow (`/tv`) | the family app's port; with HTTPS on, port **80** (or 8080) while a TV album is chosen | `tv_album` | A TV's web browser on the home network |
 
 - HTTPS is a switch on the console's Server page (`https`). A new install
   starts on HTTP. Turning HTTPS on moves the family app from 80 to 443

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The TV album plays in a TV's web browser, at `ninaivu.local/tv`.** Nothing to sign in to, no port and no certificate warning: the album chosen under System → Server → TV album fills the screen, a new photograph every 15 seconds in a shuffled order, with the day it was taken and a clock. OK on the remote makes it full screen, then pauses; left and right change the photograph. The console shows what to type, with the Mac's address for a TV that cannot find `.local` names. Only devices on the home network are answered, and only with that album. With HTTPS on, Ninaivu now answers plain HTTP on port 80 for this page and nothing else, while a TV album is chosen ([the details](admin-guide.md#in-the-tvs-web-browser)).
+
 ## 1.1.0 — 22 December 2026
 
 - **Nothing is blurred while it loads.** The family app stood soft pictures in for sharp ones: a blurred sketch behind each tile, a small thumbnail stretched over it while scrolling fast, and the gallery's thumbnail stretched over the whole screen when a photograph or a video was opened. A tile now shows the photograph's own colour and then the sharp picture, at any scrolling speed and on any connection. Sharp pictures are fetched ahead of the scroll, 300 each way at home, so a fast one finds them there; far from home a fast scroll shows more plain colour. A photograph opened shows its colour until all of it is here, and is asked for as its tile is pressed, so it is usually here already; the one after it is decoded and waiting. A video shows its colour, then its first frame.
