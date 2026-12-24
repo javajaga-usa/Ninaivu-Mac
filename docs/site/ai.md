@@ -23,6 +23,7 @@ it starts (**System → Performance** says which, and why):
 | Tags, "the beach at sunset" search and descriptions from the image model | — | yes |
 | Finding visually similar photographs (`S` in the viewer) | — | yes |
 | Videos described from several moments | — | yes |
+| Search inside videos | — | yes |
 | Creative Studio: generative edits, object removal, upscaling | — | with a graphics card |
 
 On a Basic machine, *auto* means the light engine, so it never tries to load
@@ -62,6 +63,9 @@ whether that model is here.
   at sunset" search, descriptions, visually similar photographs.
 - **Videos** (Full) — described from several moments rather than the poster
   frame.
+- **Search inside videos** (Full) — every video of 20 seconds or more is read
+  once in the background, so a search opens it at the second that matches. On
+  by default; the first reading of a large library takes a day or so.
 
 ## Sudar
 

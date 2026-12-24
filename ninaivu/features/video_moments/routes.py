@@ -1,6 +1,6 @@
 """Moments inside videos (features/video_moments/storage.py, features/video_moments/media.py).
 
-Off until ``video_moments`` is switched on, when every route answers 404 as
+While ``video_moments`` is switched off every route answers 404 as
 if it did not exist. Anybody who may search the gallery may search inside
 its videos, and is told only about the clips their own limits let them see,
 exactly as the picture search is.

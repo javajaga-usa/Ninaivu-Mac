@@ -804,6 +804,7 @@ def overview():
             "hide_screens": cfg.hide_screens,
             "watch": cfg.watch,
             "video_keyframes": cfg.video_keyframes,
+            "video_moments": cfg.video_moments,
             **{key: getattr(cfg, key) for key in SCAN_PASSES},
             "house_name": cfg.house_name,
             "house_name_effective": house_name(cfg),
@@ -1894,7 +1895,7 @@ def settings():
     for key in ("open_browsing", "nsfw_filter", "hide_screens", "watch", "ai_enabled",
                 "ai_gpu", "straighten_auto", "straighten_auto_apply",
                 "straighten_requires_face",
-                "outside_ai_for_family",
+                "outside_ai_for_family", "video_moments",
                 *SCAN_PASSES):
         if key in data:
             setattr(cfg, key, bool(data[key]))
@@ -1906,6 +1907,12 @@ def settings():
         scanner = current_app.config.get("MV_SCANNER")
         if scanner is not None and not scanner.running:
             scanner.start(scopes={Path(root): frozenset() for root in cfg.libraries})
+    if "video_moments" in changed and cfg.video_moments:
+        # Looked for now, not at the next hourly look. Turned off, the pass
+        # stops by itself after the video it is reading.
+        finder = getattr(current_app.config.get("MV_SERVICES"), "moment_finder", None)
+        if finder is not None:
+            finder.wake()
     if "hide_screens" in changed:
         # Hiding a few thousand rows, or scoring vectors tagging already made,
         # is seconds rather than instant; the switch answers straight away.
@@ -1943,6 +1950,7 @@ def settings():
             "ai_enabled": cfg.ai_enabled,
             "ai_gpu": cfg.ai_gpu,
             "video_keyframes": cfg.video_keyframes,
+            "video_moments": cfg.video_moments,
             **{key: getattr(cfg, key) for key in SCAN_PASSES},
             "house_name": cfg.house_name,
             "house_name_effective": house_name(cfg),

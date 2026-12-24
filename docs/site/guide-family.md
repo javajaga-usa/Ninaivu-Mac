@@ -79,6 +79,12 @@ as written, nobody tagged anything. On a Basic machine search covers names,
 dates, places, people and the words in file and folder names. The map button
 shows every located photograph grouped by place.
 
+**Inside videos.** Above the results, **Moments in videos** shows the scenes
+of longer videos that match, each with its time: "candles" shows the birthday
+video at the cake, and a tap opens it there. It covers videos of 20 seconds or
+more once Ninaivu has read them, which it does by itself in the background,
+and needs the same image model.
+
 One search can say who, where and when together: "Amma at the temple, 2019"
 narrows to the photographs Amma is in, from 2019, and looks for a temple in
 them. A person the family named Amma is found as Mom or Mummy too, Paati as

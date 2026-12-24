@@ -342,7 +342,7 @@ overwrites a file that is already there.
 ![AI models](../screens/console-ai-models.jpg)
 
 What the scan does with AI — naming places, reading text, finding faces,
-describing videos by several moments — each switch saying which model it
+describing videos by several moments, searching inside videos — each switch saying which model it
 needs and whether that model is here, then the models themselves with their
 downloads. Everything on this page runs on this machine. [More on
 AI.](ai.md)

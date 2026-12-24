@@ -82,19 +82,33 @@ _CLIPS = ("a.trashed = 0 AND a.kind = 'video' AND a.live_clip = 0 AND a.visibili
           "AND COALESCE(a.duration, 0) >= ?")
 
 #: Held between searches; see :func:`_matrix`.
-_held: dict[str, Any] = {"key": None, "ids": None, "at": None, "matrix": None}
+_held: dict[str, Any] = {"key": None, "rows": None, "until": 0.0,
+                         "ids": None, "at": None, "matrix": None}
 _held_lock = threading.Lock()
-_generation = 0
+#: Counted up when moments are taken back, and when a clip's are kept.
+_forgotten = 0
+_stored = 0
+#: While clips are still being read, what is held serves for this many times
+#: as long as reading it took: a large library's moments take a second or two
+#: to read, and every clip finished made the next search read them all again.
+#: Moments taken back are never served from what is held.
+KEEP_FOR = 30.0
 
 
 def create(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
 
 
-def _changed() -> None:
-    global _generation
+def _took_back() -> None:
+    global _forgotten
     with _held_lock:
-        _generation += 1
+        _forgotten += 1
+
+
+def _kept_more() -> None:
+    global _stored
+    with _held_lock:
+        _stored += 1
 
 
 def _owed_where(model: str) -> tuple[str, list[Any]]:
@@ -162,7 +176,7 @@ def store(conn: sqlite3.Connection, asset_id: int, moments: Sequence[tuple[float
             "moments=excluded.moments, failures=0, error='', made_at=excluded.made_at",
             (int(asset_id), str(model)[:80], VERSION, float(mtime or 0), len(rows), time.time()))
         conn.commit()
-    _changed()
+    _kept_more()
     return True
 
 
@@ -205,7 +219,7 @@ def forget(conn: sqlite3.Connection, ids: Iterable[int]) -> int:
     except sqlite3.OperationalError:
         return 0                                    # an index from before moments
     if gone:
-        _changed()
+        _took_back()
     return gone
 
 
@@ -238,18 +252,22 @@ def looked_at(conn: sqlite3.Connection) -> dict[int, int]:
         return {}
 
 
-def _key(conn: sqlite3.Connection, model: str) -> tuple:
+def _key(conn: sqlite3.Connection, model: str) -> tuple[tuple, tuple]:
+    """What the held moments must match, always (the index, the model, nothing
+    taken back since) and sooner or later (how many rows there are)."""
     path = conn.execute("PRAGMA database_list").fetchone()[2] or ""
     row = conn.execute("SELECT COUNT(*), COALESCE(MAX(rowid), 0) FROM video_moments").fetchone()
-    return (path, str(model), int(row[0]), int(row[1]), _generation)
+    return (path, str(model), _forgotten), (int(row[0]), int(row[1]), _stored)
 
 
 def _matrix(conn: sqlite3.Connection, model: str):
     """Every moment *model* made: (asset ids, seconds, half-precision matrix),
-    held until something is stored or forgotten."""
-    key = _key(conn, model)
+    held until something is forgotten, or a while after something is stored
+    (:data:`KEEP_FOR`)."""
+    key, count = _key(conn, model)
+    started = time.monotonic()
     with _held_lock:
-        if _held["key"] == key:
+        if _held["key"] == key and (_held["rows"] == count or started < _held["until"]):
             return _held["ids"], _held["at"], _held["matrix"]
     rows = conn.execute(
         "SELECT m.asset_id, m.at, m.vector FROM video_moments m "
@@ -266,7 +284,9 @@ def _matrix(conn: sqlite3.Connection, model: str):
         matrix = np.frombuffer(b"".join(r[2] for r in rows), dtype=np.float16
                                ).reshape(len(rows), widths.pop() // 2)
     with _held_lock:
-        _held.update(key=key, ids=ids, at=at, matrix=matrix)
+        now = time.monotonic()
+        _held.update(key=key, rows=count, until=now + KEEP_FOR * (now - started),
+                     ids=ids, at=at, matrix=matrix)
     return ids, at, matrix
 
 

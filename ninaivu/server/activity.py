@@ -333,7 +333,7 @@ def _video_moments(services: Any, config: Any) -> dict[str, Any] | None:
     return _job(
         "video_moments", said("Finding moments in videos"),
         f"{detail} · {waiting}" if waiting else detail,
-        page="library", uses=[CPU, DISK],
+        page="ai-models", uses=[CPU, DISK],
         percent=_percent(done, total), paused=waiting.startswith("Waiting"),
     )
 
