@@ -35,6 +35,11 @@ Until then the Viewer says the server could not be reached.
 Sign in as usual. **Change Server…** in the
 Viewer menu (⌘,) points it somewhere else, and signs you out.
 
+If Ninaivu is starting, or cannot be reached, the window says **Waiting for
+Ninaivu** with the address it is trying. It asks again every few seconds and
+opens the page as soon as Ninaivu answers. If it keeps waiting while Ninaivu
+is running, check that address: one with an old port in it is never answered.
+
 ## The photo store
 
 The size limit applies to thumbnail bytes across all profiles and servers on this Mac.

@@ -160,6 +160,14 @@ jobs:
         run: |
           swiftc -swift-version 5 installers/macos/viewer/Sources/PhotoBudget.swift installers/macos/viewer/Tests/main.swift -o "$RUNNER_TEMP/photo-budget-tests"
           "$RUNNER_TEMP/photo-budget-tests"
+      - name: Test that the Mac Viewer reconnects by itself
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        run: |
+          cd installers/macos/viewer
+          swiftc -swift-version 5 Sources/{HTTP,PhotoBudget,Proxy,Settings,ThumbStore,WaitingPage}.swift Tests/waiting/main.swift -o "$RUNNER_TEMP/viewer-waiting-tests"
+          "$RUNNER_TEMP/viewer-waiting-tests" tries
+          "$RUNNER_TEMP/viewer-waiting-tests" hidden
       - name: The tier is measured, not set
         run: python -c "from ninaivu.server import tiers, config; t = tiers.current(config.Config()); print(t); assert t['tier'] == 'full', t"
       - name: Run the Full-tier tests, and the suite on top

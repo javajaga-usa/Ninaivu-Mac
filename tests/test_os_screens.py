@@ -9,8 +9,7 @@ computer, and only the Windows build carried a Tamil font.
 """
 
 import json
-import shutil
-import subprocess
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -133,43 +132,17 @@ def test_kde_and_a_theme_named_in_the_environment_say_dark(tmp_path):
 # The console's sample paths, and the system-folder refusal
 # ---------------------------------------------------------------------------
 
-@pytest.mark.skipif(not shutil.which("node"), reason="needs node")
-def test_sample_paths_are_written_the_way_the_server_writes_them():
-    script = (
-        "import { samplePaths } from %s;\n"
-        "const out = {};\n"
-        "for (const host of ['darwin', 'linux', 'win32', 'freebsd']) {\n"
-        "  out[host] = ['e.g. D:\\\\OldPhotos or /Volumes/Backup', 'e.g. D:\\\\Photo Archive',\n"
-        # The ellipsis as a JavaScript escape: on Windows a character outside
-        # the ANSI code page on node's command line came through as U+FFFD.
-        "    '\\u2026or type a path, e.g. C:\\\\Users\\\\you\\\\Pictures', '/Volumes/Backup/Ninaivu',\n"
-        "    '/mnt/away-disk', '/Volumes/USB'].map((t) => samplePaths(t, host));\n"
-        "}\n"
-        "console.log(JSON.stringify(out));\n"
-    ) % json.dumps((ROOT / "ninaivu" / "static" / "js" / "i18n.js").as_uri())
-    done = subprocess.run([shutil.which("node"), "--input-type=module", "-e", script],
-                          capture_output=True, encoding="utf-8", timeout=60, check=True)
-    out = json.loads(done.stdout)
-    assert out["linux"][:3] == ["e.g. /media/you/OldPhotos or /media/you/Backup",
-                                "e.g. /media/you/Photo Archive",
-                                "…or type a path, e.g. /home/you/Pictures"]
-    assert out["darwin"][2] == "…or type a path, e.g. /Users/you/Pictures"
-    assert out["darwin"][4] == "/Volumes/Away"
-    assert out["win32"][3:] == ["E:\\Backup\\Ninaivu", "E:\\Away", "E:\\"]
-    assert out["win32"][2].endswith("C:\\Users\\you\\Pictures")
-    # A computer it does not know keeps the hint as written.
-    assert out["freebsd"][1] == "e.g. D:\\Photo Archive"
-    # Each Windows sample swapped on the others is in the markup or a script,
-    # so none of the table is dead.
-    pages = (ROOT / "ninaivu" / "templates" / "admin.html").read_text(encoding="utf-8")
-    assert "D:\\Photo Archive" in pages and "E:\\Restored" in pages
-
-
-def test_the_pages_say_which_computer_the_folders_are_on(client):
-    import sys
-    page = client.get("/").get_data(as_text=True)
-    host = "win32" if sys.platform.startswith("win") else sys.platform
-    assert f'data-host="{host}"' in page
+def test_what_people_read_is_written_for_a_mac():
+    """No Explorer, no drive letters and no Ctrl keys in the pages' own words.
+    The pop-up that turns photographs said "opened in Explorer"."""
+    static = ROOT / "ninaivu" / "static"
+    said = [json.loads((static / "i18n" / "en.json").read_text(encoding="utf-8"))]
+    words = [text for table in said for pair in table.items() for text in pair if isinstance(text, str)]
+    words += [(ROOT / "ninaivu" / "templates" / name).read_text(encoding="utf-8")
+              for name in ("index.html", "admin.html")]
+    for text in words:
+        found = re.search(r"(?:in|or) Explorer|\b[A-Z]:\\|\bCtrl\b", text)
+        assert not found, text[max(0, found.start() - 80):found.end() + 40]
 
 
 def test_the_system_folder_refusal_uses_this_computers_paths():

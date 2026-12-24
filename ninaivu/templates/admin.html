@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="system" data-edition="mac" data-host="{{ host_os }}">
+<html lang="en" data-theme="system" data-edition="mac">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -865,7 +865,7 @@
 
       <div class="ar-add">
         <input type="text" id="ar-source-input" aria-labelledby="ar-source-title" class="input"
-               placeholder="e.g. D:\OldPhotos  or  /Volumes/Backup" autocomplete="off" data-i18n-placeholder="e.g. D:\OldPhotos or /Volumes/Backup">
+               placeholder="e.g. /Volumes/OldPhotos  or  /Volumes/Backup" autocomplete="off" data-i18n-placeholder="e.g. /Volumes/OldPhotos or /Volumes/Backup">
         <button class="btn ghost" id="ar-browse-source" data-i18n="Browse…">Browse…</button>
         <button class="btn primary" id="ar-add-source" data-i18n="Add source">Add source</button>
       </div>
@@ -886,7 +886,7 @@
         root — choose a folder inside one and Ninaivu uses the root instead, and says so.</p>
       <div class="ar-add">
         <input type="text" id="ar-dest-input" aria-labelledby="ar-dest-title" class="input"
-               placeholder="e.g. D:\Photo Archive" autocomplete="off" data-i18n-placeholder="e.g. D:\Photo Archive">
+               placeholder="e.g. /Volumes/Photo Archive" autocomplete="off" data-i18n-placeholder="e.g. /Volumes/Photo Archive">
         <button class="btn ghost" id="ar-browse-dest" data-i18n="Browse…">Browse…</button>
       </div>
     </div>
@@ -1172,7 +1172,7 @@
         </div>
       </div>
       <div class="ar-add" id="os-folder-row" hidden>
-        <input type="text" class="input" id="os-folder" placeholder="/mnt/away-disk"
+        <input type="text" class="input" id="os-folder" placeholder="/Volumes/Away"
                aria-label="Folder" data-i18n-label="Folder" autocomplete="off" spellcheck="false">
       </div>
       <div class="ar-actions">
@@ -1571,8 +1571,8 @@
           </label>
         </div>
         <div class="ar-add" id="rs-dest-row" hidden>
-          <input type="text" class="input" id="rs-dest" aria-label="A folder on this computer, like E:\Restored" data-i18n-label="A folder on this computer, like E:\Restored" spellcheck="false"
-                 placeholder="A folder on this computer, like E:\Restored" data-i18n-placeholder="A folder on this computer, like E:\Restored">
+          <input type="text" class="input" id="rs-dest" aria-label="A folder on this computer, like /Volumes/Restored" data-i18n-label="A folder on this computer, like /Volumes/Restored" spellcheck="false"
+                 placeholder="A folder on this computer, like /Volumes/Restored" data-i18n-placeholder="A folder on this computer, like /Volumes/Restored">
         </div>
 
         <div id="rs-key" hidden>
@@ -2785,7 +2785,7 @@
     <div class="dir-list" id="fm-dirs"></div>
     <div class="modal-foot">
       <input type="text" id="fm-manual" aria-label="Folder path" data-i18n-label="Folder path" class="input"
-             placeholder="…or type a path, e.g. C:\Users\you\Pictures" data-i18n-placeholder="…or type a path, e.g. C:\Users\you\Pictures">
+             placeholder="…or type a path, e.g. /Users/you/Pictures" data-i18n-placeholder="…or type a path, e.g. /Users/you/Pictures">
       <div class="spacer"></div>
       <button class="btn ghost" id="fm-cancel" data-i18n="Cancel">Cancel</button>
       <button class="btn primary" id="fm-apply" data-i18n="Use this folder">Use this folder</button>

@@ -31,7 +31,6 @@ import functools
 import logging
 import mimetypes
 import shutil
-import sys
 import threading
 import time
 from pathlib import Path
@@ -1633,11 +1632,8 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
             """The import map and preloads for a page's entry module."""
             return _page_modules(Path(app.static_folder or ""), entry, asset)
 
-        # Which computer this is, for the sample paths in the console's hints
-        # (static/js/i18n.js samplePaths): the folders typed there are on it.
         return {"asset": asset, "map_tiles": bool(getattr(cfg, "map_tiles", False)),
-                "about": about(), "modules": modules,
-                "host_os": sys.platform}
+                "about": about(), "modules": modules}
 
     @app.after_request
     def _every_refusal_has_a_reason(response):  # noqa: ANN001
