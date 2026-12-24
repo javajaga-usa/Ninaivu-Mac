@@ -47,7 +47,7 @@ from .server.config import Config
 from .scan_plan import ScanPlanning
 from . import extensions
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 
 #: Ninaivu-Mac counts its own versions from 1.0.0. It began from the original

@@ -21,8 +21,8 @@ Unpacks the download and checks, with the download's own Python only:
   a space, an iPhone HEIC and a video: the first administrator is made, and
   every file is indexed with its EXIF date, a thumbnail, and the video's
   length;
-- Extras installs ONNX Runtime into the folder's Python, the AI models page
-  downloads the upscale model (36 MB), and it runs once;
+- one Get on the AI models page brings the English voice with the software it
+  runs on, which reads a letter aloud, and changes nothing inside the app;
 - a second start on the same folder, and no photograph changed.
 
 `--no-ai` leaves the AI step out (it needs PyPI and Hugging Face).

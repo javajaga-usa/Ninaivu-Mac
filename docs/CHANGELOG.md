@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.1.3 — 24 December 2026
 
 - **Everything about AI models is on one page.** **AI models** lists every AI feature once and says whether it is ready on this computer. One press brings a feature's model and the software that runs it together; before, the software was on another page, and a downloaded model without it did nothing.
 - **Download all brings everything needed, in one go.** It says the total size first, skips what is here, and carries on after a restart. A Mac that reads text or writes speech down itself is no longer offered a download for it.
-- **An update no longer removes the software the models run on.** It was installed inside Ninaivu.app, which every update replaces, so film chapters and letters read aloud stopped working. It is kept beside the models now. What was installed into an earlier version has to be fetched once more, with **Download all**.
+- **An update no longer removes the software the models run on.** It was installed inside Ninaivu.app, which every update replaces, so film chapters and letters read aloud stopped working. It is kept beside the models now. What was installed into an earlier version has to be fetched once more: press **Download all** after updating (about 1 GB for everything).
 - **Home & extensions is gone, and nothing on it is.** The extensions and their switches are on **AI models**. This home's name, the version, and helpers such as ffmpeg and iPhone photo support are on **Server**. Old bookmarks still open the right place.
 - **Ninaivu Viewer reconnects by itself.** Opened while Ninaivu was starting or away, the Mac Viewer showed a line of plain text until somebody reloaded it. It now says it is waiting for Ninaivu, with the address it is trying, and opens the photographs as soon as Ninaivu answers.
 - **Search by description works in the app.** For a library indexed with the search model (SigLIP 2) it went off on moving from a project folder to the app, and with it search inside videos: the model needed about 2 GB of software that the app does not carry. Ninaivu now runs it through the Mac's own Core ML, with nothing to install, so updating the app no longer switches it off. The model already downloaded is used as it is, and so is everything it worked out before: its answers match the old ones to within rounding, so the library is not gone through again. The first start afterwards takes a few seconds longer, and about 700 MB in the caches folder.
