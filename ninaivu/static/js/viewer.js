@@ -749,11 +749,10 @@ export class Viewer extends EventTarget {
    * blur that then turned into the video. The first frame is shown as soon as
    * there is one, playing or not; only a video the browser will not start or
    * load by itself (an iPhone saving power) falls back to the grid's picture,
-   * so there is something to press play on. Nothing for a turned video: its
-   * size is the turned one and the video's is not.
+   * so there is something to press play on.
    */
   coverVideo(video, item) {
-    const cover = item.rotation ? '' : flatPicture(item);
+    const cover = flatPicture(item);
     if (!cover) return;
     video.poster = cover;
     video.addEventListener('loadeddata', () => video.removeAttribute('poster'), { once: true });
@@ -1091,7 +1090,8 @@ export class Viewer extends EventTarget {
     const began = Date.now();
     let live = null;
     // A moment inside the video was asked for: the stream cannot go there.
-    let mayStream = item.kind === 'video' && this.startAt?.id !== item.id;
+    // Nor is it turned as it is made.
+    let mayStream = item.kind === 'video' && this.startAt?.id !== item.id && !item.rotation;
 
     const dropLive = () => {
       if (!live) return;
@@ -1501,8 +1501,11 @@ export class Viewer extends EventTarget {
     // Thumbnails are baked upright by the scanner, but /api/file serves the
     // untouched original — so a photograph Ninaivu worked out the orientation
     // of would open sideways here while looking fine in the grid.
+    // A video comes turned already (media/turned_video.py), its controls the
+    // right way up with it.
     this.transform = {
-      scale: 1, x: 0, y: 0, rotate: Number(this.item?.rotation || 0) % 360,
+      scale: 1, x: 0, y: 0,
+      rotate: this.item?.kind === 'video' ? 0 : Number(this.item?.rotation || 0) % 360,
     };
     this.applyTransform();
   }
@@ -1602,7 +1605,11 @@ export class Viewer extends EventTarget {
     this.applyTransform();
 
     const item = this.item;
-    if (!item || item.kind !== 'picture' || !this.canRotate) return;
+    const video = item?.kind === 'video';
+    if (!item || (!video && item.kind !== 'picture') || !this.canRotate) return;
+    // A video on the stage is shown as it was last turned, and this is how
+    // much further; a photograph's is the whole turn.
+    const turn = (this.transform.rotate + (video ? Number(item.rotation || 0) : 0)) % 360;
 
     // One save per photograph at a time, and always the latest turn. Three
     // quick clicks used to send three requests at once; they raced on the
@@ -1610,7 +1617,7 @@ export class Viewer extends EventTarget {
     // click. Clicks during a save only update what is wanted, and the save
     // sends that when it lands.
     const pending = this.turnsWanted.has(item.id);
-    this.turnsWanted.set(item.id, this.transform.rotate);
+    this.turnsWanted.set(item.id, turn);
     if (pending) return;
 
     let sent;
@@ -1618,6 +1625,11 @@ export class Viewer extends EventTarget {
       sent = this.turnsWanted.get(item.id);
       try {
         const saved = await api.rotate(item.id, sent);
+        if (video) {
+          // Another press while this was being saved: that one's answer is shown.
+          if (this.turnsWanted.get(item.id) !== sent) continue;
+          Object.assign(item, { src: saved.src, playable: saved.playable, needs_proxy: saved.needs_proxy });
+        }
         item.rotation = saved.rotation;
         item.rotation_source = saved.rotation_source;
         item.width = saved.width;
@@ -1626,6 +1638,13 @@ export class Viewer extends EventTarget {
         // redraws from the copy the browser cached before the turn.
         item.thumb_v = saved.thumb_v;
         if (this.item === item) {
+          if (video) {
+            // From the same moment, now turned by the player itself.
+            const at = this.media?.currentTime || 0;
+            if (at) this.startAt = { id: item.id, at };
+            this.renderStage(item);
+            this.resetTransform();
+          }
           this.renderChrome(item);
           if (!this.info.hidden) this.renderInfo(item);
         }

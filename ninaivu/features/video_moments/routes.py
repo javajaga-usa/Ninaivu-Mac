@@ -22,7 +22,7 @@ from pathlib import Path
 
 from flask import abort, jsonify, request, send_file
 
-from ...media import media
+from ...media import media, upright
 from ...server import features, visibility
 from ...storage import db
 from ...api.api import (_cfg, _conn, _engine, _gate, _text_vector,
@@ -163,7 +163,8 @@ def moment_frame(asset_id: int):
         abort(404)
     at = known[0]
     folder = _frames_dir()
-    name = f"{row.get('thumb') or asset_id}_{int(round(at * 100))}_{int(row.get('mtime') or 0)}.jpg"
+    turn = int(row.get("rotation") or 0) % 360
+    name = f"{row.get('thumb') or asset_id}_{int(round(at * 100))}_{int(row.get('mtime') or 0)}{f'_t{turn}' if turn else ''}.jpg"
     path = folder / name
     if not path.is_file():
         source = Path(str(row["root"])) / str(row["rel_path"])
@@ -177,7 +178,7 @@ def moment_frame(asset_id: int):
         # wrote the same ".part", and one moved the other's away mid-write.
         part = path.with_name(f".{path.stem}.{os.getpid()}.{threading.get_ident()}.part")
         try:
-            image.save(part, "JPEG", quality=82)
+            upright.apply(image, turn).save(part, "JPEG", quality=82)
             os.replace(part, path)
         finally:
             part.unlink(missing_ok=True)

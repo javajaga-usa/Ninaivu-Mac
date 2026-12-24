@@ -40,7 +40,7 @@ from typing import Any, Callable
 from PIL import Image
 
 from ..storage import db, resume
-from . import media, upright
+from . import media, turned_video, upright
 
 log = logging.getLogger(__name__)
 
@@ -221,6 +221,10 @@ def _file_orientation(path: Path) -> Any:
         return None
 
 
+#: Photographs, and videos in their own right: a Live Photo's clip follows
+#: its still.
+_LOOKED_AT = "(kind='picture' OR (kind='video' AND live_clip=0))"
+
 #: Whose turn a survey may look at again. Nobody's ('none'), and one worked out
 #: without the orientation model ('faces', 'ai'): a library indexed before the
 #: model was downloaded had its turns from the old face detector, which is
@@ -240,9 +244,9 @@ _OPEN_TO_REVIEW = (
 #: administrator keeps to themselves (db.AI_MAY_READ): the survey reads each
 #: photograph with the orientation model and the face detector.
 _CANDIDATES = (
-    "SELECT id, root, rel_path, thumb, rotation, rot_source, orientation, indexed_at "
-    "FROM assets "
-    f"WHERE kind='picture' AND trashed=0 AND {_OPEN_TO_REVIEW} "
+    "SELECT id, root, rel_path, thumb, rotation, rot_source, orientation, indexed_at, "
+    "       kind, duration FROM assets "
+    f"WHERE {_LOOKED_AT} AND trashed=0 AND {_OPEN_TO_REVIEW} "
     f"AND {db.AI_MAY_READ} "
     "AND root IN ({roots}) "
     "AND NOT EXISTS (SELECT 1 FROM orientation_seen s "
@@ -254,7 +258,7 @@ _CANDIDATES = (
 #: covers: what it carries on from after a restart.
 _ALREADY_SEEN = (
     "SELECT COUNT(*) FROM assets "
-    f"WHERE kind='picture' AND trashed=0 AND {_OPEN_TO_REVIEW} "
+    f"WHERE {_LOOKED_AT} AND trashed=0 AND {_OPEN_TO_REVIEW} "
     f"AND {db.AI_MAY_READ} "
     "AND root IN ({roots}) "
     "AND EXISTS (SELECT 1 FROM orientation_seen s "
@@ -794,6 +798,9 @@ class Straightener:
 
         def judge(row) -> tuple[Any, Any]:
             path = Path(row["root"]) / row["rel_path"]
+            if row["kind"] == "video":
+                return turned_video.judge(path, float(row["duration"] or 0),
+                                          survey_edge, row["rotation"] or 0)
             # The tag is read from the file, not from the index. The
             # `orientation` column defaults to 1, so a photograph that
             # carried no tag at all is stored indistinguishably from one
@@ -1063,7 +1070,8 @@ class Straightener:
         # A proposal made before the photograph was edited, or turned by
         # hand, turned the corrected file by the old verdict.
         drop_outdated(conn)
-        sql = ("SELECT p.asset_id, p.rotation, a.rotation AS was, a.root, a.rel_path, a.thumb "
+        sql = ("SELECT p.asset_id, p.rotation, a.rotation AS was, a.root, a.rel_path, a.thumb, "
+               "       a.kind, a.width, a.height "
                "FROM orientation_proposals p JOIN assets a ON a.id=p.asset_id "
                f"WHERE p.status='pending' AND p.confidence >= ? AND {CURRENT}")
         rows = conn.execute(sql + " ORDER BY p.asset_id", (min_confidence,)).fetchall()
@@ -1160,6 +1168,18 @@ class Straightener:
         if self._stop.is_set():
             self.progress._set(status="stopped", ended_at=time.time())
 
+    def _picture_of(self, row, path: Path) -> tuple[Image.Image, tuple[int, int]]:
+        """What the thumbnails are made from, and the size of the file itself:
+        a photograph, or a video's poster."""
+        if row["kind"] != "video":
+            return media.open_for_index(path, max(self.cfg.thumb_sizes))
+        frame = media.extract_video_frame(path, self.cfg.video_thumb_offset)
+        if frame is None:
+            raise OSError("no picture could be read from this video")
+        width, height = row["width"] or frame.width, row["height"] or frame.height
+        # The index holds the size as shown; this is the size before its turn.
+        return frame, ((height, width) if (row["was"] or 0) % 180 else (width, height))
+
     def _turn_one(self, conn, row, batch: int, now: float) -> None:
         self._record_turn(conn, row, self._bake(row, now), batch, now)
 
@@ -1170,7 +1190,7 @@ class Straightener:
         path = Path(row["root"]) / row["rel_path"]
         # Decoded no larger than the thumbnails made from it: nothing here
         # looks at the full picture, and the index records the file's own size.
-        source, (width, height) = media.open_for_index(path, max(cfg.thumb_sizes))
+        source, (width, height) = self._picture_of(row, path)
         with source:
             turned = upright.apply(source, row["rotation"])
             if row["rotation"] % 180 == 90:
@@ -1292,7 +1312,7 @@ class Straightener:
     def _undo_all(self, conn, batch: int) -> None:
         rows = conn.execute(
             "SELECT p.asset_id, p.prev_rotation, p.prev_rot_source, a.rotation AS was, "
-            "       a.root, a.rel_path, a.thumb "
+            "       a.root, a.rel_path, a.thumb, a.kind, a.width, a.height "
             "FROM orientation_proposals p JOIN assets a ON a.id=p.asset_id "
             "WHERE p.status='applied' AND p.batch=?", (batch,)).fetchall()
         self.progress._set(total=len(rows))
@@ -1324,7 +1344,7 @@ class Straightener:
         thumbnails, as a turn is; it used to be decoded in full."""
         cfg = self.cfg
         path = Path(row["root"]) / row["rel_path"]
-        source, (width, height) = media.open_for_index(path, max(cfg.thumb_sizes))
+        source, (width, height) = self._picture_of(row, path)
         with source:
             back = upright.apply(source, row["prev_rotation"])
             if row["prev_rotation"] % 180 == 90:

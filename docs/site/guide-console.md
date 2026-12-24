@@ -238,6 +238,11 @@ one turns the automatic looking off, leaving the button; the other keeps what
 it finds here for approval instead of turning it. A search started with the
 button always waits for you.
 
+Videos are looked at too, at five moments each, and turned when at least three
+agree and none disagrees. One that carries its camera's own direction is left
+as it is. The file is not changed: the turn is given to the player as the
+video is sent.
+
 ## People & access
 
 ### People

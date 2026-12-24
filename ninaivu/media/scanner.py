@@ -770,6 +770,13 @@ def build_record(root: Path, rel_path: str, st: os.stat_result, cfg: Config,
             source = media.extract_video_frame(abs_path, cfg.video_thumb_offset)
             if source and not record.get("width"):
                 record["width"], record["height"] = source.size
+            if manual_turn is not None:
+                # Turned by hand or by the straightening pass, as above.
+                record["rotation"], record["rot_source"] = manual_turn % 360, "manual"
+                if source:
+                    source = upright.apply(source, manual_turn)
+                if manual_turn % 180:
+                    record["width"], record["height"] = record.get("height"), record.get("width")
         elif kind == "audio":
             info = media.probe_audio(abs_path)
             record["duration"] = info.get("duration")

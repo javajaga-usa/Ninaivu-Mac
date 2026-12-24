@@ -106,6 +106,37 @@ if (vp9) {
   await close();
 }
 
+// One lying on its side is turned with the button, stays turned, and its
+// controls stay the right way up: the video itself comes turned.
+for (const name of ['plays.mp4', ...(vp9 ? ['repackage.mkv'] : [])]) {
+  const upright = (width, height) => page.waitForFunction(([w, h]) => {
+    const v = document.querySelector('.viewer-stage video:not([style*="hidden"])');
+    return v && v.videoWidth === w && v.videoHeight === h && v.currentTime > 0.2;
+  }, [width, height], { timeout: 15000 }).then(() => true, () => false);
+  await tile(name).click();
+  ok(`${name} plays as it was filmed`, await upright(640, 480));
+  await page.evaluate(() => { document.querySelector('.viewer-stage video').currentTime = 2.5; });
+  await page.click('#v-rotate');
+  ok(`${name} is turned in the player`, await upright(480, 640), JSON.stringify(await state()));
+  ok('…from the moment it was at', (await state()).time > 2, (await state()).time);
+  ok('…and not by turning its controls', await page.evaluate(() => {
+    for (let e = document.querySelector('.viewer-stage video'); e && e.id !== 'viewer'; e = e.parentElement) {
+      const { transform } = getComputedStyle(e);
+      if (transform !== 'none' && Math.abs(new DOMMatrix(transform).b) > 0.01) return false;
+    }
+    return true;
+  }));
+  await close();
+  await tile(name).click();
+  ok(`${name} is still turned when it is opened again`, await upright(480, 640));
+  for (let n = 0; n < 3; n += 1) await page.click('#v-rotate');     // quicker than each is saved
+  ok('three quick presses bring it back round', await upright(640, 480));
+  await page.waitForFunction(async (id) => (await (await fetch(`/api/asset/${id}`)).json()).rotation === 0, idOf(name), { timeout: 5000 }).catch(() => {});
+  const saved = await page.evaluate(async (id) => (await (await fetch(`/api/asset/${id}`)).json()).rotation, idOf(name));
+  ok('…and that is what is saved', saved === 0, saved);
+  await close();
+}
+
 // One whose picture the browser will not open, in a container it does.
 await tile('inside.mov').click();
 // Safari's engine does play MPEG-4 in a MOV, as it is.

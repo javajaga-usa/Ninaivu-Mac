@@ -19,7 +19,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from . import media
+from . import media, upright
 
 #: Shorter than this, the video itself is quick enough.
 MIN_SECONDS = 10.0
@@ -55,9 +55,9 @@ def _picture(source: Path, at: float) -> Image.Image | None:
         return None
 
 
-def make(source: Path, duration: float, target: Path) -> bool:
+def make(source: Path, duration: float, target: Path, turn: int = 0) -> bool:
     """Write the sheet of *source* to *target*. False when too few of its
-    moments could be read to be of use."""
+    moments could be read to be of use. *turn*: the index's own, clockwise."""
     count = frame_count(duration)
     if not count or not media.FFMPEG:
         return False
@@ -67,6 +67,7 @@ def make(source: Path, duration: float, target: Path) -> bool:
         times = [duration * (n + 0.5) / count for n in range(count)]
         with ThreadPoolExecutor(READERS, thread_name_prefix="scrub") as readers:
             pictures = list(readers.map(lambda at: _picture(source, at), times))
+        pictures = [p and upright.apply(p, turn) for p in pictures]
         read = [p for p in pictures if p is not None]
         if len(read) * 2 < count:
             return False

@@ -929,10 +929,14 @@ class Still:
             self.aligned.close()
 
 
-def clip_filter(size: tuple[int, int]) -> str:
+#: The index's own turn of a clip, clockwise, in ffmpeg's words.
+_CLIP_TURNS = {90: "transpose=1,", 180: "hflip,vflip,", 270: "transpose=2,"}
+
+
+def clip_filter(size: tuple[int, int], turn: int = 0) -> str:
     """A clip at the film's size and rate: whole, over a blurred copy of itself."""
     w, h = size
-    return (f"split[a][b];[a]scale={w // 8}:{h // 8}:force_original_aspect_ratio=increase,"
+    return (f"{_CLIP_TURNS.get(int(turn or 0) % 360, '')}split[a][b];[a]scale={w // 8}:{h // 8}:force_original_aspect_ratio=increase,"
             f"crop={w // 8}:{h // 8},boxblur=6:2,scale={w}:{h},eq=brightness=-0.12[bg];"
             f"[b]scale={w}:{h}:force_original_aspect_ratio=decrease[fg];"
             f"[bg][fg]overlay=(W-w)/2:(H-h)/2,fps={FPS},format=rgb24")
@@ -950,6 +954,8 @@ class Clip:
                  size: tuple[int, int]) -> None:
         self.ffmpeg, self.path = ffmpeg, item["path"]
         self.size = size
+        # A Live Photo's clip carries its own direction; the photo's is not its.
+        self.turn = int(item.get("rotation") or 0) if shot.get("kind") == "video" else 0
         self.shot = shot
         self.bytes = size[0] * size[1] * 3
         self.last: Image.Image | None = None
@@ -962,7 +968,7 @@ class Clip:
         self.proc = subprocess.Popen(
             [self.ffmpeg, "-v", "error", "-protocol_whitelist", "file",
              "-ss", f"{start:.3f}", "-t", f"{self.shot['dur'] - self.read / FPS + 0.5:.3f}",
-             "-i", self.path, "-an", "-filter_complex", clip_filter(self.size),
+             "-i", self.path, "-an", "-filter_complex", clip_filter(self.size, self.turn),
              "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 

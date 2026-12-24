@@ -27,6 +27,9 @@ export function copyQuery(item, probe) {
   const query = new URLSearchParams();
   if (plays.includes('hevc')) query.set('codec', 'hevc');
   if (plays.length) query.set('plays', plays.join(','));
+  // The copy is turned as it is sent: another address, or the browser plays
+  // the one it kept from before the turn.
+  if (item.rotation) query.set('t', item.rotation);
   const text = query.toString();
   return text ? `?${text}` : '';
 }
