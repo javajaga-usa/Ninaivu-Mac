@@ -295,6 +295,10 @@ final class Proxy: NSObject, URLSessionDataDelegate {
         } else if request.contentLength > 0 {
             out.httpBody = client.body
         }
+        // The home page and the waiting page's question are quick to answer. A
+        // server that says nothing at all (a Mac asleep, Tailscale off) would
+        // otherwise leave the window empty for over a minute.
+        if request.path == "/" || request.path == "/healthz" { out.timeoutInterval = 15 }
         let task = session.dataTask(with: out)
         let exchange = Exchange(client: client)
         exchange.task = task
@@ -324,6 +328,22 @@ final class Proxy: NSObject, URLSessionDataDelegate {
             ("Content-Type", "text/plain; charset=utf-8"),
             ("Content-Length", String(body.count)),
             ("Cache-Control", "no-store"),
+        ]) + body)
+        finish(client)
+    }
+
+    /// The server is away: a page being opened waits for it (WaitingPage), and
+    /// anything a page asks for is told in a line.
+    private func unreachable(_ client: Client, _ error: Error) {
+        let page = client.request.map(WaitingPage.suits) ?? false
+        let body = Data((page
+            ? WaitingPage.html(server: upstreamOrigin, reason: error.localizedDescription)
+            : "Ninaivu at \(upstreamOrigin) could not be reached: \(error.localizedDescription)").utf8)
+        write(client, responseHead(status: 502, headers: [
+            ("Content-Type", page ? "text/html; charset=utf-8" : "text/plain; charset=utf-8"),
+            ("Content-Length", String(body.count)),
+            ("Cache-Control", "no-store"),
+            (WaitingPage.mark, "1"),
         ]) + body)
         finish(client)
     }
@@ -441,7 +461,7 @@ final class Proxy: NSObject, URLSessionDataDelegate {
         if let error, !exchange.answered {
             let cancelled = (error as NSError).code == NSURLErrorCancelled
             if !cancelled {
-                answer(client, status: 502, text: "Ninaivu at \(upstreamOrigin) could not be reached: \(error.localizedDescription)")
+                unreachable(client, error)
             }
             return
         }
