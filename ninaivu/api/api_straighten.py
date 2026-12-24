@@ -139,7 +139,7 @@ def straighten_proposals():
     try:
         rows = conn.execute(
             "SELECT p.asset_id, p.rotation, p.confidence, a.filename, a.folder, "
-            "       a.thumb, a.width, a.height, a.indexed_at "
+            "       a.thumb, a.width, a.height, a.indexed_at, a.rotation AS was "
             "FROM orientation_proposals p JOIN assets a ON a.id=p.asset_id "
             "WHERE p.status='pending' "
             "ORDER BY p.confidence DESC, p.asset_id "
@@ -154,6 +154,9 @@ def straighten_proposals():
         "items": [{
             "id": r["asset_id"],
             "rotation": r["rotation"],
+            # How far from the way it is shown now, which is what its
+            # thumbnail is: the whole turn, for one not turned before.
+            "turn": (r["rotation"] - (r["was"] or 0)) % 360,
             "confidence": round(r["confidence"], 3),
             "filename": r["filename"],
             "folder": r["folder"],

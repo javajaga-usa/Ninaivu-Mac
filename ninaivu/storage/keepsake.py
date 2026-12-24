@@ -534,10 +534,10 @@ class Keepsake:
     def _smaller(source: Path, out: Path) -> None:
         from ..media import media                           # noqa: PLC0415
         with media._open_oriented(source) as image:          # noqa: SLF001
-            image = image.convert("RGB")
+            image, colours = media.for_saving(image)
             image.thumbnail((SMALL, SMALL))
             with _create(out) as writer:
-                image.save(writer, "JPEG", quality=88)
+                image.save(writer, "JPEG", quality=88, **colours)
 
     def _thumb(self, item: dict[str, Any], source: Path, out: Path) -> bool:
         """The index's own thumbnail as a JPEG (the most readable format there
@@ -547,20 +547,20 @@ class Keepsake:
         from ..media import media                           # noqa: PLC0415
         partial = out.with_name(f".{out.name}.part")
         try:
-            image = None
+            image, colours = None, {}
             if item.get("thumb"):
                 size = max(self.cfg.thumb_sizes)
                 stored = self.cfg.thumbs_dir / media.thumb_file(item["thumb"], size, self.cfg.thumb_format)
                 if stored.is_file():
                     with Image.open(stored) as found:
-                        image = found.convert("RGB")
+                        image, colours = media.for_saving(found)
             if image is None and item["kind"] == "picture":
                 with media._open_oriented(source) as found:  # noqa: SLF001
-                    image = found.convert("RGB")
+                    image, colours = media.for_saving(found)
                     image.thumbnail((640, 640))
             if image is not None:
                 with _create(partial) as writer:
-                    image.save(writer, "JPEG", quality=82)
+                    image.save(writer, "JPEG", quality=82, **colours)
                 os.replace(partial, out)
                 return True
         except OSError as exc:

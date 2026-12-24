@@ -128,7 +128,8 @@ def test_no_nearer_line_on_clips_scale(nearly, as_family, app):
 # -- People in only their underwear ---------------------------------------------
 
 from ninaivu.media import revealing  # noqa: E402
-from ninaivu.models.search import runner as siglip  # noqa: E402
+
+SIGLIP = "ViT-B-16-SigLIP2/webli-squash"
 
 BARE, SWIM, PLAIN = np.eye(4, dtype="float32")[:3]
 
@@ -137,11 +138,11 @@ class Siglip2:
     """SigLIP 2's id and a text half that knows underwear from swimwear."""
 
     semantic = True
-    model_id = siglip.MODEL_ID
+    model_id = SIGLIP
     search_floor = 0.0
     sigmoid_scores = True
     nsfw_threshold = 0.01
-    info = {"engine": "test", "semantic": True, "model": siglip.MODEL_ID}
+    info = {"engine": "test", "semantic": True, "model": SIGLIP}
 
     def encode_text(self, query):
         return PLAIN
@@ -170,7 +171,7 @@ def underwear(app, people):
         conn.commit()
     for aid in ids.values():
         vector = BARE if aid == bare else SWIM if aid == swim else PLAIN
-        db.store_embedding(conn, aid, siglip.MODEL_ID, 4, vector.tobytes())
+        db.store_embedding(conn, aid, SIGLIP, 4, vector.tobytes())
     conn.commit()
     cfg = app.config["MV_CONFIG"]
     cfg.nsfw_filter = cfg.explicit_auto = True

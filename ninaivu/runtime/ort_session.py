@@ -16,7 +16,7 @@ def _session(path: Path, threads: int, providers: Sequence[Any],
              fixed: dict[str, int] | None = None) -> Any:
     """An ONNX Runtime session. *fixed* gives sizes the model leaves open
     (its input's named dimensions) one value, so an accelerator is handed a
-    model of one shape (runtime/florence.py)."""
+    model of one shape (models/colour/runner.py)."""
     import onnxruntime                                         # noqa: PLC0415
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = max(1, int(threads))

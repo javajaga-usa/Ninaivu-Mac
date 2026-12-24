@@ -19,7 +19,7 @@ as before, so the setup below can be undone at any time.
 | The label both carry | `ninaivu-mac` |
 | The repository variable that asks for them | `MAC_RUNNER` = `ninaivu-mac` |
 
-Every macOS job in `tests.yml`, `release.yml` and `ai-engine.yml` runs on
+Every macOS job in `tests.yml` and `release.yml` runs on
 `${{ vars.MAC_RUNNER || 'macos-15' }}`: the label at home when the variable
 is set, GitHub's hosted Apple-silicon runners when it is not. The docs site
 (`docs.yml`) still builds on `ubuntu-latest` — a public repository's Linux

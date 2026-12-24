@@ -7,17 +7,24 @@ the machine for these tools.
 
 | Model | Used for | Download | Licence | Runs on |
 | --- | --- | --- | --- | --- |
-| LaMa | **Remove Object** in the Playground | 198 MB | Apache-2.0 | CPU (about 2 s) |
-| Real-ESRGAN ×4 | **Upscale** in the Playground's Enhance tools | 35 MB | BSD-3-Clause | CPU |
-| GFPGAN 1.4 | **Restore Faces** in the Enhance tools | 325 MB | Apache-2.0 | CPU |
+| LaMa | **Remove Object** in the Playground | 198 MB | Apache-2.0 | Graphics chip, through Core ML |
+| Real-ESRGAN ×4 | **Upscale** in the Playground's Enhance tools | 35 MB | BSD-3-Clause | Graphics chip, through Core ML |
+| GFPGAN 1.4 | **Restore Faces** in the Enhance tools | 325 MB | Apache-2.0 | Graphics chip, through Core ML |
+| DDColor | **Add colour** in the viewer and **Colourise** in the Enhance tools | 980 MB | Apache-2.0 | Graphics chip, through Core ML |
 | SigLIP 2 (ViT-B/16) | AI search, tags and the explicit-content check | 1.46 GB | Apache-2.0 | Graphics card through CUDA/ROCm when usable, else CPU |
-| MagicBrush | **Ask AI to Edit** (generative editing) | 5.48 GB | CreativeML Open RAIL-M | Graphics card in half precision when usable, else CPU |
-| RMBG-1.4 | Background removal and blur | 176 MB | BRIA community licence (non-commercial) | CPU |
 | SCRFD-10G and ArcFace (buffalo_l) | Finding and grouping faces, with `face_model` set to `arcface` | 289 MB (191 MB kept) | InsightFace model zoo (non-commercial) | Neural Engine, through Core ML |
 
 Real-ESRGAN and GFPGAN come from ONNX conversions in `facefusion/models-3.0.0`,
 whose repository states no licence of its own; the licences above are those of
 the upstream models.
+
+LaMa, Real-ESRGAN, GFPGAN and DDColor are downloaded as ONNX files. The first
+time each is used, Ninaivu writes it out as a Core ML program
+(`runtime/coreml_program.py`) in `~/Library/Caches/Ninaivu/coreml/`, about as
+large as the download, so the four take about 1.5 GB there. No ONNX Runtime is
+needed. A model is loaded in 2 to 8 seconds, answers in a fraction of a second
+after that, and is unloaded when no picture has needed one for ten minutes.
+**Delete** on the AI models page removes the converted copy too.
 
 ## On a fresh checkout
 

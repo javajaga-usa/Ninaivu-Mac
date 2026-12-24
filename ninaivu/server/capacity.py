@@ -159,9 +159,8 @@ def _nvidia_name() -> str | None:
     return None
 
 
-#: Where an image model runs that is not the processor: PyTorch's devices,
-#: and the on-device engine's (runtime/devices.device_code).
-GPU_DEVICES = ("cuda", "mps", "coreml", "coreml-gpu", "directml")
+#: Where an image model runs that is not the processor: PyTorch's devices.
+GPU_DEVICES = ("cuda", "mps")
 
 
 def graphics(engine: Any) -> dict[str, Any]:
@@ -172,12 +171,6 @@ def graphics(engine: Any) -> dict[str, Any]:
     silicon still has one.
     """
     device = getattr(engine, "device", None)
-    host = device == "model host"
-    if host:
-        # The on-device engine's model host picks its own device
-        # (runtime/devices.py) and says which once it has loaded the model;
-        # until then "model host" stands, and the plan beside it.
-        device = getattr(engine, "image_device", None) or "model host"
     kind = name = None
     torch = sys.modules.get("torch")
     if torch is not None:
@@ -197,11 +190,8 @@ def graphics(engine: Any) -> dict[str, Any]:
         kind, name = "cuda", nvidia
     if kind == "mps":
         name = f"{machine()['processor']} graphics"
-    out = {"available": kind, "name": name, "ai_device": device,
-           "in_use": device if device in GPU_DEVICES else None}
-    if host:
-        out.update(engine="model host", ai_planned=getattr(engine, "planned_device", None))
-    return out
+    return {"available": kind, "name": name, "ai_device": device,
+            "in_use": device if device in GPU_DEVICES else None}
 
 
 # ---------------------------------------------------------------------------
@@ -558,34 +548,14 @@ def recommend(facts: dict[str, Any]) -> list[dict[str, Any]]:
     backlog_now = facts.get("backlog", {}) or {}
 
     # -- the graphics processor ---------------------------------------------
-    if gpu.get("in_use") in ("coreml", "coreml-gpu"):
-        out.append(_advice(
-            "gpu", "good", said("The image model runs on Core ML"),
-            said("Photographs are analysed on the Neural Engine and graphics processor through Core ML, which leaves the processor free for the gallery.")
-            if gpu["in_use"] == "coreml" else
-            said("Photographs are analysed on the graphics processor through Core ML, which leaves the processor free for the gallery.")))
-    elif gpu.get("in_use"):
+    if gpu.get("in_use"):
         out.append(_advice(
             "gpu", "good", said("The image model runs on the graphics processor"),
             said("Photographs are analysed and searched on {name}, which leaves the processor free for the gallery.")
             if gpu.get("name") else
             said("Photographs are analysed and searched on the GPU, which leaves the processor free for the gallery."),
             params={"name": gpu.get("name")} if gpu.get("name") else None))
-    elif (gpu.get("engine") == "model host" and gpu.get("ai_device") == "cpu"
-          and ninaivu.get("ai_gpu", True)
-          and str(ninaivu.get("ai_image_device") or "").startswith("coreml")):
-        # Asked for Core ML and loaded on the processor: Core ML would not
-        # take the model (models/search/runner.py logs why).
-        out.append(_advice(
-            "gpu", "consider", said("Core ML would not take the image model"),
-            said("Ninaivu is set to analyse photographs with Core ML, but the model loaded on the processor. The log says why: look for “would not load on”.")))
-    elif (gpu.get("available") and ninaivu.get("ai_enabled") and ninaivu.get("ai_semantic")
-          # The on-device engine's model host picks its own device
-          # (runtime/devices.py): a restart does not move it, and when it
-          # is on the processor the household chose so (ai_image_device).
-          # Only the graphics processor switched off is worth a word there.
-          and (not ninaivu.get("ai_gpu") or (gpu.get("engine") != "model host"
-                                              and gpu.get("ai_device") != "model host"))):
+    elif gpu.get("available") and ninaivu.get("ai_enabled") and ninaivu.get("ai_semantic"):
         # The same two sentences with the card's name and without it, whole,
         # so that each can be translated as a sentence.
         named = {"name": gpu["name"]} if gpu.get("name") else None

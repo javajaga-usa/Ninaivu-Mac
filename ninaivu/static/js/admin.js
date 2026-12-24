@@ -1176,6 +1176,9 @@ function renderLibrary() {
     [aiSwitches, 'video_keyframes', i18n.t('Describe videos by several moments across the clip'),
       (data.app.video_keyframes ?? 5) >= 2,
       i18n.t('A holiday video is a beach, then a restaurant, then a car park, and one frame near the start describes none of them. It is also the slowest thing a scan does — five decodes and five passes through the model per video, which on a processor is hours for a few thousand clips. Turned off, videos are still found and still searchable; they are described by their poster frame alone.')],
+    [aiSwitches, 'video_moments', i18n.t('Search inside videos'),
+      data.app.video_moments ?? true,
+      i18n.t('Searching for “candles” opens the birthday video where the cake comes in. Every video of 20 seconds or more is read once, in the background, on this computer: a large library takes a day or so, and it waits while the family is using Ninaivu. Turned off, no more videos are read and what was found is kept.')],
     // The three below are off by default and until now had no switch at all
     // — only a start-up flag, or config.json by hand — so a household had no
     // way to know they existed, let alone turn them on.
@@ -1631,6 +1634,8 @@ async function loadActivity() {
     password_changed: i18n.t('changed their password'), set_visibility: i18n.t('changed visibility'),
     set_folder_visibility: i18n.t('changed folder visibility'), settings: i18n.t('changed settings'),
     bootstrap_admin: i18n.t('created the first admin'), signout_person: i18n.t('signed someone out'),
+    login_passkey: i18n.t('signed in with a device'), passkey_added: i18n.t('set up Touch ID or Face ID'),
+    passkey_removed: i18n.t('removed a Touch ID or Face ID device'),
     set_pin: i18n.t('set a PIN'), clear_pin: i18n.t('removed a PIN'),
     handover_plan_saved: i18n.t('saved the handover plan'),
     handover_code_made: i18n.t('made a handover code'),

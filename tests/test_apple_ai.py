@@ -128,19 +128,17 @@ def test_burst_frames_are_judged_and_the_stacks_built_again(scanned):
 
 # --- descriptions -------------------------------------------------------------------------------
 
-def test_apple_describes_and_is_stamped_above_florence(monkeypatch):
+def test_apple_describes_and_is_stamped_above_earlier_models(monkeypatch):
     _stand_in(monkeypatch, describe=True)
-    from ninaivu.runtime import florence
     assert describer.ready() is None
     assert describer.model_in_use() == describer.APPLE_MODEL
-    assert describer.version() > florence.version_of("captions-large")
+    assert describer.version() == 19, "a library already described is not described again"
 
 
-def test_florence_describes_without_it(monkeypatch):
+def test_nothing_is_described_without_it(monkeypatch):
     _stand_in(monkeypatch)
-    from ninaivu.runtime import florence
-    assert describer.version() == florence.version()
-    assert describer.model_in_use() == florence.chosen_model()
+    assert describer.version() == 0 and describer.model_in_use() is None
+    assert "Apple Intelligence" in describer.ready()
 
 
 def test_a_pass_with_apple_stores_its_sentences(scanned, monkeypatch):
@@ -149,7 +147,7 @@ def test_a_pass_with_apple_stores_its_sentences(scanned, monkeypatch):
     _stand_in(monkeypatch, describe=True)
     monkeypatch.setattr(apple, "describe", lambda path: "A blue square on a white wall.")
     from ninaivu.storage import descriptions
-    worker = describer.Describer(cfg, lambda: db.connect(cfg.db_path), host=lambda: None)
+    worker = describer.Describer(cfg, lambda: db.connect(cfg.db_path))
     state = worker.run()
     assert state["done"] >= 1 and state["failed"] == 0
     assert descriptions.count_owed(conn, describer.version()) == 0
@@ -269,7 +267,6 @@ def test_the_apple_engine_is_chosen_when_no_model_can_run(monkeypatch):
     """No onnxruntime for Python 3.15 and no torch: the Apple engine is what
     ``clip`` resolves to, and its vectors carry its own model id."""
     from ninaivu import ai
-    monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: False)
     monkeypatch.setattr(ai, "siglip2_ready", lambda cfg: False)
     monkeypatch.setattr(ai, "apple_search_ready", lambda: True)
     monkeypatch.setattr(ai, "ClipEngine", lambda *a, **k: pytest.fail("torch was not needed"))
@@ -460,7 +457,49 @@ def test_on_python_3_15_onnxruntime_is_waited_for_not_installed(monkeypatch):
     monkeypatch.setattr(ai_models_api.sys, "version_info", (3, 14, 8))
     assert ai_models_api.install_hint("onnxruntime") == ai_models_api.INSTALL_HINTS["onnxruntime"]
     root = Path(__file__).resolve().parents[1] / "requirements"
-    for name in ("requirements-ai-local.txt", "requirements-ai-segmentation.txt",
-                 "requirements-image-engine.txt", "requirements-ocr.txt"):
+    for name in ("requirements-ai-local.txt", "requirements-ocr.txt"):
         line = next(row for row in (root / name).read_text().splitlines() if row.startswith("onnxruntime>"))
         assert "python_version < '3.15'" in line, name
+
+
+# --- the foreground, for the Playground's background tools --------------------------------------
+
+def _png(size=(40, 30)) -> bytes:
+    import io
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGB", size, (90, 120, 200)).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_the_background_tools_use_the_macs_own_mask(monkeypatch):
+    import io
+    from PIL import Image
+    from ninaivu.media import segmentation
+    from ninaivu.runtime import apple as apple_ai
+    _stand_in(monkeypatch)
+    assert not segmentation.available()
+    with pytest.raises(RuntimeError, match="cannot lift"):
+        segmentation.mask(_png())
+    _stand_in(monkeypatch, mask=True)
+    assert segmentation.available()
+    answer = io.BytesIO()
+    Image.new("L", (20, 15), 255).save(answer, "PNG")
+    monkeypatch.setattr(apple_ai, "mask", lambda png: answer.getvalue())
+    with Image.open(io.BytesIO(segmentation.mask(_png()))) as mask:
+        assert mask.mode == "L" and mask.size == (40, 30), "as large as the photograph"
+
+
+def test_a_photograph_with_nobody_in_front_is_said_to_have_none(monkeypatch):
+    from PIL import Image
+    from ninaivu.api import api_portrait
+    from ninaivu.media import segmentation
+    from ninaivu.runtime import apple as apple_ai
+    _stand_in(monkeypatch, mask=True)
+    monkeypatch.setattr(apple_ai, "mask", lambda png: b"")
+    with pytest.raises(ValueError, match="Nobody stands out"):
+        segmentation.mask(_png())
+    assert api_portrait._foreground_of(Image.new("RGB", (40, 30)))() is None, "no help for the hair"
+    monkeypatch.setattr(apple_ai, "mask", lambda png: None)
+    with pytest.raises(RuntimeError, match="could not read"):
+        segmentation.mask(_png())

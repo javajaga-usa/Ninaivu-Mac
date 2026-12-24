@@ -89,8 +89,6 @@ def test_describing_photographs_has_a_switch_of_its_own():
     from ninaivu.server.settings_groups import GROUPS
     assert Config().describe_photos is True
     assert "describe_photos" in GROUPS["Advanced"]
-    on = Describer(SimpleNamespace(ai_runtime=True, describe_photos=True), lambda: None,
-                   host=lambda: None)
-    off = Describer(SimpleNamespace(ai_runtime=True, describe_photos=False), lambda: None,
-                    host=lambda: None)
+    on = Describer(SimpleNamespace(ai_runtime=True, describe_photos=True), lambda: None)
+    off = Describer(SimpleNamespace(ai_runtime=True, describe_photos=False), lambda: None)
     assert on.enabled and not off.enabled

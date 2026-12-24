@@ -63,15 +63,14 @@ def test_what_is_installed_is_held_and_what_is_asked_for_is_free():
 
 def test_an_install_passes_the_held_list(tmp_path, monkeypatch):
     monkeypatch.setattr(components.tempfile, "gettempdir", lambda: str(tmp_path))
-    steps = components._hold_installed(components.install_steps("tokenizers"), "tokenizers")
+    steps = components._hold_installed(components.install_steps("image-model"), "image-model")
     assert len(steps) == 2
     for step in steps:
         assert step[1:6][:3] == ["-m", "pip", "install"] and step[4] == "-c"
         listed = Path(step[5]).read_text(encoding="utf-8")
         assert "werkzeug==" in listed.lower()
-        assert "tokenizers==" not in listed.lower()
-        assert "onnxruntime==" not in listed.lower()
-    assert steps[-1][-1] == components.CATALOGUE["tokenizers"]["requirement"]
+        assert "torch==" not in listed.lower()
+    assert steps[-1][-1] == components.CATALOGUE["image-model"]["requirement"]
 
 
 def test_the_page_still_shows_the_plain_command():
@@ -90,7 +89,7 @@ def test_the_held_list_has_a_name_nobody_can_guess(tmp_path, monkeypatch):
     """D-32: a fixed name in the shared temporary folder could be put there
     first by another account on the computer."""
     monkeypatch.setattr(components.tempfile, "gettempdir", lambda: str(tmp_path))
-    first = components._hold_installed(components.install_steps("tokenizers"), "tokenizers")
-    second = components._hold_installed(components.install_steps("tokenizers"), "tokenizers")
+    first = components._hold_installed(components.install_steps("image-model"), "image-model")
+    second = components._hold_installed(components.install_steps("image-model"), "image-model")
     assert first[0][5] != second[0][5]
     assert Path(first[0][5]).parent == tmp_path

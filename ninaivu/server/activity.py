@@ -55,6 +55,7 @@ SCAN_PHASES = {
     "reading": said("Reading text in photos"),
     "faces": said("Finding faces"),
     "covers": said("Drawing pictures for sound files"),
+    "colours": said("Bringing back the colours of iPhone photos"),
     "fingerprinting": said("Fingerprinting files"),
     "finishing": said("Finishing up"),
     "paused": said("Indexing"),
@@ -332,7 +333,7 @@ def _video_moments(services: Any, config: Any) -> dict[str, Any] | None:
     return _job(
         "video_moments", said("Finding moments in videos"),
         f"{detail} · {waiting}" if waiting else detail,
-        page="library", uses=[CPU, DISK],
+        page="ai-models", uses=[CPU, DISK],
         percent=_percent(done, total), paused=waiting.startswith("Waiting"),
     )
 

@@ -1,8 +1,8 @@
 """A description of each photograph, as the on-device AI engine wrote it.
 
 One row per item in ``descriptions``: a sentence or two about what is in the
-picture, written on this computer by Florence-2 (runtime/florence.py) from the
-gallery's preview. Kept beside the item rather than in its ``caption``, which
+picture, written on this computer by Apple's on-device model
+(runtime/describer.py) from the gallery's preview. Kept beside the item rather than in its ``caption``, which
 belongs to the household and to the tagger: a description never replaces
 words somebody wrote, and a re-tag never replaces a description.
 

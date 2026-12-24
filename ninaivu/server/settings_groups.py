@@ -86,7 +86,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     said("Advanced"): (
         "workers", "tuning", "ai_runtime", "describe_photos", "memory_films", "our_year", "video_moments",
         "then_and_now", "life_story", "festival_albums", "event_albums", "letters_aloud", "young_faces", "easy_view", "photo_talk", "find_print",
-        "photo_stacks", "share_blur_strangers", "voice_search",
+        "photo_stacks", "hdr_photos", "share_blur_strangers", "voice_search",
         "colour_photos", "thumb_sizes", "thumb_quality", "thumb_format",
         "video_thumb_offset", "blur_threshold", "dark_threshold",
         "bright_threshold", "highlight_clip_threshold", "low_res_pixels",
@@ -124,12 +124,14 @@ ALWAYS_ON: tuple[str, ...] = (
 #: (server/features.py).
 FOLLOW_THEIR_MODEL: tuple[str, ...] = (
     "ai_runtime", "voice_search", "colour_photos", "photo_talk", "ask_ninaivu",
+    # Its switch is on that page, with the other passes over the library.
+    "video_moments",
 )
 #: Tuning a household never needs: config.json and the command line only.
 TUNING_ONLY: tuple[str, ...] = (
     "tuning", "lock_roots", "follow_symlinks", "import_voice_audio_only", "straighten_requires_face",
     "straighten_auto", "straighten_auto_apply", "detect_orientation", "orientation_ai",
-    "watch", "southern_hemisphere", "letters_aloud", "video_moments", "debug",
+    "watch", "southern_hemisphere", "letters_aloud", "debug",
     # 5.2: the device is chosen by the hardware tier, the backup's speed by its
     # hours and rate, and a mail or tailnet connection by its port and name.
     "ai_gpu", "cloud_full_speed", "notify_mac", "notify_smtp_tls", "tailnet_https",

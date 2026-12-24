@@ -421,48 +421,6 @@ def test_the_shipped_set_has_no_version_with_a_known_advisory():
 
 # -- A-53: stale or broken tooling -----------------------------------------------------------
 
-def _setup_ai_models():
-    import importlib.util
-    before = list(sys.path)
-    try:
-        spec = importlib.util.spec_from_file_location("setup_ai_models_a53", ROOT / "tools" / "setup_ai_models.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path[:] = before                 # the tool puts tools/ on the path for itself
-    return module
-
-
-def test_setup_ai_models_fetches_only_pinned_and_hashed_files(tmp_path, monkeypatch, capsys):
-    import json
-    module = _setup_ai_models()
-    source = (ROOT / "tools" / "setup_ai_models.py").read_text(encoding="utf-8")
-    assert "refs/pr" not in source and "hf_hub_download" not in source
-    for model_id in module.IMAGE_MODELS.values():
-        for entry in model_catalog.MODELS[model_id]["files"]:
-            assert len(entry["revision"]) == 40 and len(entry["sha256"]) == 64
-    model_catalog.configure(tmp_path / "models")
-    fetched = []
-    monkeypatch.setattr(module, "fetch", lambda model_id: fetched.append(model_id) or True)
-
-    assert module.main([]) == 0
-    assert json.loads(capsys.readouterr().out.splitlines()[0])["models"] == ["generative", "segmentation"]
-    assert fetched == [], "nothing is fetched without --download"
-
-    assert module.main(["--download"]) == 0
-    assert fetched == ["generative", "segmentation"]
-    settings = json.loads((tmp_path / "models" / "settings.json").read_text())
-    assert settings["image_model"] == str(tmp_path / "models" / "magicbrush")
-    assert settings["segmentation_model"].endswith("model.onnx")
-    assert settings["budget_bytes"] == 20_000_000_000
-
-
-def test_setup_ai_models_refuses_a_checkpoint_it_cannot_check():
-    module = _setup_ai_models()
-    with pytest.raises(SystemExit, match="not fetched by this tool"):
-        module.main(["--image-model", "instructpix2pix"])
-
-
 def test_the_source_archive_reads_the_version_where_it_is_written(tmp_path):
     """pyproject.toml takes the version from ninaivu/__init__.py, so reading it
     from pyproject.toml alone failed on every real commit."""

@@ -35,6 +35,7 @@ from flask import (
     Blueprint, Response, abort, current_app, g, jsonify, render_template,
     request, send_file, stream_with_context,
 )
+from werkzeug.wsgi import FileWrapper
 
 from PIL import Image
 
@@ -47,7 +48,7 @@ from ..storage import db, new_files, recycle
 from ..features.colour_copies import storage as colour_copies
 from ..features.stories import storage as stories_mod
 from ..storage import descriptions as descriptions_mod
-from ..media import components, media, stills, stripped_video, upright
+from ..media import components, media, stills, stripped_video, turned_video, upright
 from ..media.scanner import LIVE_CLIP_MAX_SECONDS
 from ..server.auth import (
     VIS_HIDDEN, VIS_NAMES, VIS_VALUES, current_user, require_admin, require_family,
@@ -1483,11 +1484,19 @@ def _thumb_version(row: dict[str, Any]) -> str:
 AWAY_VIEW_COPY_OVER = 1_500_000
 
 
+def _may_be_hdr(row: dict[str, Any]) -> bool:
+    """Whether this could be an HDR photograph the browser is given a copy
+    of. An HDR JPEG is not one of these: it is sent as it is."""
+    return ((row.get("kind") or "") == "picture"
+            and str(row.get("ext") or "").lower().lstrip(".") in ("heic", "heif"))
+
+
 def _view_url(row: dict[str, Any]) -> str:
     """Where the viewer fetches something the browser can decode."""
     native = f".{row['ext']}" in BROWSER_NATIVE
     if not native:
-        return f"/api/preview/{row['id']}"
+        hdr = "?hdr=1" if _may_be_hdr(row) and getattr(_cfg(), "hdr_photos", False) else ""
+        return f"/api/preview/{row['id']}{hdr}"
     if (g.get("away") and (row.get("kind") or "") == "picture"
             and int(row.get("size") or 0) > AWAY_VIEW_COPY_OVER
             and str(row.get("ext") or "").lower().lstrip(".") not in NO_LOCATION_EXTS):
@@ -1533,16 +1542,21 @@ def _public(row: dict[str, Any], scores: dict[int, float] | None = None) -> dict
         # measurements stay server-side; a viewer needs the verdict, not the
         # Laplacian variance behind it.
         "quality": row.get("quality") or [],
-        "playable": f".{row['ext']}" in BROWSER_NATIVE,
+        "playable": f".{row['ext']}" in BROWSER_NATIVE and not turned_video.needs_copy(row),
         # Where to fetch something the browser can actually decode. For an
         # ordinary JPEG this is the file itself; for HEIC or raw it is the
         # converted viewing copy.
         "view": _view_url(row),
+        # The same photograph with its bright highlights kept, to try with the
+        # viewer's HDR button. None once `hdr_photos` is on: `view` is it.
+        "hdr": (f"/api/preview/{row['id']}?hdr=1"
+                if _may_be_hdr(row) and not getattr(_cfg(), "hdr_photos", False)
+                else None),
         # A video the browser cannot open can still be watched through a
         # converted copy. The viewer asks for one rather than giving up.
-        "needs_proxy": proxies.needs_proxy(row.get("ext") or "",
-                                           row.get("kind") or ""),
-        "src": f"/api/file/{row['id']}",
+        "needs_proxy": (proxies.needs_proxy(row.get("ext") or "", row.get("kind") or "")
+                        or turned_video.needs_copy(row)),
+        "src": _file_url(row),
         "visibility": VIS_NAMES.get(int(row.get("visibility", 1)), "family"),
         # Why it has that visibility: "default", "folder" (an admin's rule),
         # "hidden" (it was hidden on disk) or "item" (set on this one file).
@@ -1694,6 +1708,33 @@ def _location_may_ride_along(row: dict[str, Any]) -> bool:
     return (row.get("kind") or "") == "picture" and ext not in NO_LOCATION_EXTS
 
 
+def _file_url(row: dict[str, Any]) -> str:
+    """Where the original is served. A turned video's bytes are not those of
+    the same video before its turn, which a browser may still hold."""
+    turn = int(row.get("rotation") or 0) % 360 if row.get("kind") == "video" else 0
+    return f"/api/file/{row['id']}" + (f"?t={turn}" if turn else "")
+
+
+def _send_video(row: dict[str, Any], path: Path, etag: str | bool = True, **options: Any):
+    """:func:`send_file` for a video, played the way up the index says
+    (media/turned_video.py). A photograph is turned by the page instead."""
+    turn = int(row.get("rotation") or 0) if row.get("kind") == "video" else 0
+    changes = turned_video.patches(path, turn)
+    if not changes:
+        return send_file(path, conditional=True, etag=etag, **options)
+    stat = path.stat()
+    # Made as send_file makes it, from the file, then given the turned bytes:
+    # it cannot tell the size of anything else, and without one there is no
+    # Range, so no skipping through the video.
+    response = send_file(path, conditional=False, etag=False, **options)
+    response.response.close()
+    response.response = FileWrapper(turned_video.TurnedFile(path, changes), 1 << 18)
+    response.set_etag(f"{etag if isinstance(etag, str) else f'{stat.st_mtime_ns}-{stat.st_size}'}"
+                      f"-t{turn % 360}")
+    return response.make_conditional(request.environ, accept_ranges=True,
+                                     complete_length=stat.st_size)
+
+
 def _viewing_copy(row: dict[str, Any], path: Path, max_age: int = 86400, *,
                   turned: bool = False):
     """The picture re-encoded for viewing: upright, at most 2560 px, and with
@@ -1763,7 +1804,7 @@ def _stripped_video(row: dict[str, Any], path: Path, max_age: int = 3600):
                     "metadata (is ffmpeg installed?)", path.name)
         abort(409, description=NO_STRIPPED_VIDEO)
     inline = mime in INLINE_TYPES
-    response = send_file(ready, conditional=True,
+    response = _send_video(row, ready,
                          mimetype=mime if inline else "application/octet-stream",
                          max_age=max_age, etag=ready.stem, as_attachment=not inline,
                          download_name=None if inline else
@@ -1876,9 +1917,8 @@ def original(asset_id: int):
     # neutral type plus an attachment disposition, so the browser cannot be
     # talked into treating it as a document on Ninaivu's own origin.
     inline = mime in INLINE_TYPES
-    response = send_file(
-        path,
-        conditional=True,                 # HTTP Range, so video seeking works
+    response = _send_video(
+        row, path,                        # HTTP Range, so video seeking works
         mimetype=mime if inline else "application/octet-stream",
         max_age=3600,
         as_attachment=not inline,
@@ -1921,7 +1961,29 @@ def still_preview(asset_id: int):
         # the viewer is away from home and asked for one that fits the
         # screen rather than the camera's whole file (_view_url).
         return original(asset_id)
+    if request.args.get("hdr") and _may_be_hdr(row):
+        response = _hdr_copy(row, path)
+        if response is not None:
+            return response
     return _viewing_copy(row, path)
+
+
+def _hdr_copy(row: dict[str, Any], path: Path):
+    """The viewing copy with an HDR photograph's highlights kept in a gain
+    map. ``X-Ninaivu-HDR`` says whether it has any: a photograph that is not
+    HDR is answered with the plain copy. None when neither could be made."""
+    asset_id = int(row["id"])
+    store = _still_store()
+    ready = store.ready(asset_id, path, variant=stills.HDR) or store.build_hdr(
+        asset_id, path, orient=media._open_oriented)          # noqa: SLF001
+    if ready is None:
+        return None
+    response = send_file(ready, conditional=True, mimetype="image/jpeg", max_age=86400,
+                         etag=f"p{asset_id}-v{stills.RENDITION_VERSION}{stills.HDR}"
+                              f"-{int(row.get('mtime') or 0)}")
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    response.headers["X-Ninaivu-HDR"] = "1" if stills.is_hdr(ready) else "0"
+    return response
 
 
 @bp.get("/api/download/<int:asset_id>")
@@ -1989,6 +2051,9 @@ def _converted(path: Path, options: dict) -> bytes:
         args = {"quality": options["quality"]} if options["fmt"] != "PNG" else {}
         if exif:
             args["exif"] = exif
+        if media.has_wide_colours(image):
+            # An iPhone's colours are only right with the profile beside them.
+            args["icc_profile"] = image.info["icc_profile"]
         buffer = io.BytesIO()
         image.save(buffer, options["fmt"], **args)
         return buffer.getvalue()
@@ -2279,9 +2344,10 @@ def video_proxy(asset_id: int):
     fits = proxies.accepted(codec, plays)
     ready = store.ready_in(asset_id, source, fits)
     if ready is not None:
-        response = send_file(ready, conditional=True,
-                             mimetype="audio/mp4" if kind == "audio" else "video/mp4",
-                             max_age=3600)
+        # Always asked again: the address is the same before and after a turn.
+        response = _send_video(asset, ready,
+                               mimetype="audio/mp4" if kind == "audio" else "video/mp4",
+                               max_age=0 if kind == "video" else 3600)
         response.headers["Accept-Ranges"] = "bytes"
         response.headers["Vary"] = "Cookie"
         return response
@@ -2359,9 +2425,10 @@ def scrub_sheet(asset_id: int):
         abort(404)
     source = _asset_file(row)
     stat = source.stat()
+    turn = int(row.get("rotation") or 0) % 360
     sheet = (Path(_cfg().thumbs_dir) / "scrub"
-             / f"{asset_id}_{stat.st_size}_{stat.st_mtime_ns}_{count}.jpg")
-    if not sheet.is_file() and not sheets.make(source, duration, sheet):
+             / f"{asset_id}_{stat.st_size}_{stat.st_mtime_ns}_{count}{f'_t{turn}' if turn else ''}.jpg")
+    if not sheet.is_file() and not sheets.make(source, duration, sheet, turn):
         abort(404, description="No pictures could be read from this video.")
     response = send_file(sheet, mimetype="image/jpeg", conditional=True, max_age=86400)
     response.headers["Cache-Control"] = "private, max-age=86400"
@@ -2910,17 +2977,20 @@ def rotate_asset(asset_id: int):
     conn = _conn()
     user = current_user()
     row = _guard(db.get_asset(conn, asset_id, user.id))
-    if row["kind"] != "picture":
-        # A video carries its rotation in the container, which every browser
-        # already honours; re-encoding one to turn it is a different and much
-        # larger promise than this endpoint makes.
-        return jsonify({"error": "Only photographs can be turned."}), 400
+    video = row["kind"] == "video"
+    if not video and row["kind"] != "picture":
+        return jsonify({"error": "Only photographs and videos can be turned."}), 400
 
     cfg = _cfg()
     lock = _turn_lock(asset_id)
     with lock:
         try:
-            source = media._open_oriented(Path(row["root"]) / row["rel_path"])
+            path = Path(row["root"]) / row["rel_path"]
+            # A video's poster. The video itself is turned as it is sent.
+            source = (media.extract_video_frame(path, cfg.video_thumb_offset) if video
+                      else media._open_oriented(path))
+            if source is None:
+                raise OSError("no picture could be read from this video")
         except Exception as exc:                   # noqa: BLE001
             return jsonify({**refusal("That file could not be read: {exc}", exc=exc)}), 400
 
@@ -2932,6 +3002,10 @@ def rotate_asset(asset_id: int):
                                   "indexed_at": time.time()}
         turned = upright.apply(source, turn)
         fields["width"], fields["height"] = turned.size
+        if video and row["width"] and row["height"]:
+            wide = (row["width"], row["height"])
+            swap = (turn - int(row.get("rotation") or 0)) % 180
+            fields["width"], fields["height"] = wide[::-1] if swap else wide
         if row["thumb"]:
             try:
                 media.write_thumbnails(turned, cfg.thumbs_dir, row["thumb"],
@@ -2945,7 +3019,14 @@ def rotate_asset(asset_id: int):
         db.update_asset(conn, asset_id, **fields)
         db.turn_faces(conn, asset_id, turn - was, shown)
     auth.audit(conn, user.id, "rotate", f"{row['filename']} → {turn}°")
-    return jsonify({"ok": True, "rotation": turn, "rotation_source": "manual",
+    played = {}
+    if video:
+        fresh = {**row, **fields}
+        played = {"src": _file_url(fresh),
+                  "playable": f".{row['ext']}" in BROWSER_NATIVE and not turned_video.needs_copy(fresh),
+                  "needs_proxy": (proxies.needs_proxy(row.get("ext") or "", "video")
+                                  or turned_video.needs_copy(fresh))}
+    return jsonify({"ok": True, "rotation": turn, "rotation_source": "manual", **played,
                     "width": fields["width"], "height": fields["height"],
                     "thumb_v": media.thumb_version(
                         {"indexed_at": fields["indexed_at"], "rotation": turn},
@@ -3104,21 +3185,26 @@ def rotate_originals():
         # The safety net goes up before anything is written, and a failure to
         # put it up stops the write. A bulk turn over four thousand
         # photographs is exactly the operation somebody wants to take back.
+        #
+        # The file is turned from how it is seen: a turn only the index had
+        # goes into it as well, since the index forgets its own below.
+        written = (step + int(row.get("rotation") or 0)) % 360
         try:
-            kept = (recycle.keep_original(row["root"], row["rel_path"])
-                    or recycle.kept_copy_for(row["root"], row["rel_path"]))
+            kept = written and (recycle.keep_original(row["root"], row["rel_path"])
+                                or recycle.kept_copy_for(row["root"], row["rel_path"]))
         except OSError as exc:
             skipped.append({"id": row["id"], "name": name,
                             "why": f"a copy of the original could not be kept, "
                                    f"so it was left alone: {exc}"})
             continue
 
-        result = turn_file.rotate_original(path, step, row["kind"])
+        result = turn_file.rotate_original(path, written, row["kind"])
         if not result.ok:
             skipped.append({"id": row["id"], "name": name, "why": result.why})
             continue
         try:
-            recycle.note_rewritten(kept, row["root"], row["rel_path"])
+            if written:
+                recycle.note_rewritten(kept, row["root"], row["rel_path"])
         except OSError:
             pass                      # the turn stands; only the note is missing
 
@@ -3133,7 +3219,8 @@ def rotate_originals():
             # file and once by the index, and the photograph comes out
             # sideways the other way.
             fields["rotation"] = 0
-            fields["rot_source"] = "exif" if result.how == "exif" else "file"
+            fields["rot_source"] = ("exif" if result.how == "exif"
+                                    else "file" if written else "manual")
             if result.how == "exif":
                 fields["orientation"] = result.orientation
             db.update_asset(conn, row["id"], **fields)

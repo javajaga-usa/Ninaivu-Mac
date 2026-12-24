@@ -206,24 +206,7 @@ def settings_all_change():
                 # Off: the model process and its memory go now, not when idle.
                 services.close_model_host()
     restart = set(changed) & RESTART_SETTINGS
-    if "ai_runtime" in changed and _search_engine_changes(cfg):
-        # Search is the one part of the engine chosen at start-up: the image
-        # model is loaded then, on PyTorch or in the engine.
-        restart.add("ai_runtime")
     return jsonify({"ok": True, "changed": changed, "restart": sorted(restart)})
-
-
-def _search_engine_changes(cfg) -> bool:  # noqa: ANN001
-    """Whether switching the on-device engine moves search to another engine
-    at the next start: on and ready while another engine runs, or off while
-    the engine's is running."""
-    from .. import ai                                    # noqa: PLC0415
-    running = getattr(ai.get_engine(), "name", "")
-    try:
-        ready = ai.onnx_search_ready(cfg)
-    except Exception:                                    # noqa: BLE001
-        ready = False
-    return running in ("clip", "onnx") and (running == "onnx") != ready
 
 
 #: Settings a running server does not pick up until it starts again.
@@ -679,6 +662,48 @@ def backup_now():
     return jsonify({"ok": True, **keeper.state()})
 
 
+@admin_bp.get("/api/admin/backups/places")
+@require_admin
+def backup_places():
+    """The connected disks the copies of the index could be kept on."""
+    from ..storage import backup                              # noqa: PLC0415
+    return jsonify({"places": backup.places(_cfg())})
+
+
+@admin_bp.post("/api/admin/backups/folder")
+@require_admin
+def backup_folder():
+    """Keep the copies of the index in another folder from now on, or, with
+    an empty one, beside the index again. Nothing already made is moved."""
+    from ..server import setup_check                          # noqa: PLC0415
+    from ..storage import backup                              # noqa: PLC0415
+
+    keeper = current_app.config.get("MV_BACKUPS")
+    if keeper is None:
+        return jsonify({"error": "Backups are not configured."}), 400
+    data = json_body()
+    if not isinstance(data, dict) or not isinstance(data.get("folder"), str):
+        return jsonify({"error": "folder is a path"}), 400
+    cfg = _cfg()
+    before = cfg.backup_dir
+    try:
+        folder = backup.use_folder(cfg, folder_text(data["folder"]))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    try:
+        cfg.save()
+    except OSError:
+        cfg.backup_dir = before
+        raise
+    # Both keep an answer that was about the old folder.
+    setup_check.forget()
+    safety = getattr(current_app.config.get("MV_SERVICES"), "safety", None)
+    if safety is not None:
+        safety.forget()
+    auth.audit(_conn(), current_user().id, "backup_folder", folder or "(beside the index)")
+    return jsonify({"ok": True, **keeper.state()})
+
+
 @admin_bp.post("/api/admin/backups/verify")
 @require_admin
 def verify_backup():
@@ -762,6 +787,7 @@ def overview():
             "hide_screens": cfg.hide_screens,
             "watch": cfg.watch,
             "video_keyframes": cfg.video_keyframes,
+            "video_moments": cfg.video_moments,
             **{key: getattr(cfg, key) for key in SCAN_PASSES},
             "house_name": cfg.house_name,
             "house_name_effective": house_name(cfg),
@@ -1852,7 +1878,7 @@ def settings():
     for key in ("open_browsing", "nsfw_filter", "hide_screens", "watch", "ai_enabled",
                 "ai_gpu", "straighten_auto", "straighten_auto_apply",
                 "straighten_requires_face",
-                "outside_ai_for_family",
+                "outside_ai_for_family", "video_moments",
                 *SCAN_PASSES):
         if key in data:
             setattr(cfg, key, bool(data[key]))
@@ -1864,6 +1890,12 @@ def settings():
         scanner = current_app.config.get("MV_SCANNER")
         if scanner is not None and not scanner.running:
             scanner.start(scopes={Path(root): frozenset() for root in cfg.libraries})
+    if "video_moments" in changed and cfg.video_moments:
+        # Looked for now, not at the next hourly look. Turned off, the pass
+        # stops by itself after the video it is reading.
+        finder = getattr(current_app.config.get("MV_SERVICES"), "moment_finder", None)
+        if finder is not None:
+            finder.wake()
     if "hide_screens" in changed:
         # Hiding a few thousand rows, or scoring vectors tagging already made,
         # is seconds rather than instant; the switch answers straight away.
@@ -1901,6 +1933,7 @@ def settings():
             "ai_enabled": cfg.ai_enabled,
             "ai_gpu": cfg.ai_gpu,
             "video_keyframes": cfg.video_keyframes,
+            "video_moments": cfg.video_moments,
             **{key: getattr(cfg, key) for key in SCAN_PASSES},
             "house_name": cfg.house_name,
             "house_name_effective": house_name(cfg),

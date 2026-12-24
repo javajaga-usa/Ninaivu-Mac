@@ -18,6 +18,9 @@
 //    "edge": 640, "out": "..."}           made by Image I/O (HEIC, RAW,
 //                                         ProRAW), written as a JPEG that
 //                                         keeps the original's metadata
+//   {"op": "hdr", "path": "...",          a viewing copy that keeps an HDR
+//    "edge": 2560, "out": "..."}          photograph's bright highlights: a
+//                                         JPEG with an ISO gain map
 //   {"op": "frame", "path": "...",        one frame of a video, decoded by
 //    "at": 1.0, "edge": 640, "out": "..."} the media engine (AVFoundation)
 //   {"op": "plan", "system": "...",       a search question read into
@@ -28,6 +31,8 @@
 //    "b64": "..."}                        box, its five points, its identity
 //                                         fingerprint and its aligned crop,
 //                                         all by Vision
+//   {"op": "mask", "b64": "..."}          who and what stands in front, as a
+//                                         black and white picture (Vision)
 //   {"op": "print", "path": "..."}        a photograph's own fingerprint,
 //                                         for finding similar pictures
 //
@@ -35,6 +40,9 @@
 //    "out": "..."}
 //   {"op": "net", "path": "...",          one picture through a compiled Core
 //    "b64": "...", "shape": [1,3,h,w]}    ML model, on the Neural Engine
+//   {"op": "program", "path": "...",      a compiled Core ML program: floats
+//    "inputs": {"name": {"path": "...",   in and floats out, each a plain file
+//    "shape": [1,3,h,w]}}, "out": "..."}  of its own (they are megabytes)
 //
 // Every answer has "ok": true or false; a failed answer says why in "error".
 
@@ -91,6 +99,9 @@ struct Helper {
             case "picture":
                 return try picture(url(request), edge: request["edge"] as? Int ?? 640,
                                    out: output(request))
+            case "hdr":
+                return try hdr(url(request), edge: request["edge"] as? Int ?? 2560,
+                               out: output(request))
             case "frame":
                 return try await frame(url(request), at: request["at"] as? Double ?? 1.0,
                                        edge: request["edge"] as? Int ?? 0, out: output(request))
@@ -111,12 +122,16 @@ struct Helper {
                 return try await listen(url(request))
             case "lift":
                 return try lift(request, out: output(request))
+            case "mask":
+                return try mask(request)
             case "rectangles":
                 return try rectangles(request)
             case "net-compile":
                 return try await compileNet(url(request), out: output(request))
             case "net":
                 return try await runNet(request)
+            case "program":
+                return try await runProgram(request, out: output(request))
             default:
                 return ["ok": false, "error": "no such request: \(op)"]
             }
@@ -176,8 +191,8 @@ struct Helper {
     // -- what this Mac can do ------------------------------------------------
 
     static func hello() -> [String: Any] {
-        var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "frame": true,
-                                  "faces": true, "portraits": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true, "net": true]
+        var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "hdr": true, "frame": true,
+                                  "faces": true, "portraits": true, "prints": true, "lift": true, "mask": true, "rectangles": true, "listen": true, "qr": true, "net": true]
         out["embed"] = NLEmbedding.sentenceEmbedding(for: .english) != nil
         let languages = RecognizeTextRequest().supportedRecognitionLanguages
         out["text_languages"] = languages.map { $0.maximalIdentifier }
@@ -212,21 +227,48 @@ struct Helper {
         return ["ok": true]
     }
 
-    /// One picture through a compiled model: whole bytes in, each taken as
-    /// ``value * scale + bias``, and every output back as 32-bit floats.
-    static func runNet(_ request: [String: Any]) async throws -> [String: Any] {
+    /// The compiled model a request names, loaded the first time.
+    static func loaded(_ request: [String: Any]) async throws -> MLModel {
         let place = try url(request)
         let units = request["units"] as? String ?? "all"
         let key = units + ":" + place.path
-        let model: MLModel
-        if let kept = nets[key] {
-            model = kept
-        } else {
-            let options = MLModelConfiguration()
-            options.computeUnits = units == "cpu" ? .cpuOnly : units == "gpu" ? .cpuAndGPU : .all
-            model = try await MLModel.load(contentsOf: place, configuration: options)
-            nets[key] = model
+        if let kept = nets[key] { return kept }
+        let options = MLModelConfiguration()
+        options.computeUnits = units == "cpu" ? .cpuOnly : units == "gpu" ? .cpuAndGPU : .all
+        let model = try await MLModel.load(contentsOf: place, configuration: options)
+        nets[key] = model
+        return model
+    }
+
+    /// A compiled program run once: 32-bit floats read from a file for each
+    /// input, and each output written to "<its name>.f32" in *out*.
+    static func runProgram(_ request: [String: Any], out: URL) async throws -> [String: Any] {
+        let model = try await loaded(request)
+        var given: [String: MLFeatureValue] = [:]
+        for (name, told) in request["inputs"] as? [String: [String: Any]] ?? [:] {
+            guard let path = told["path"] as? String, let shape = told["shape"] as? [Int]
+            else { throw Failure(description: "the model was given the wrong picture") }
+            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let values = try MLMultiArray(shape: shape.map { NSNumber(value: $0) }, dataType: .float32)
+            guard data.count == values.count * MemoryLayout<Float>.stride
+            else { throw Failure(description: "the model was given the wrong picture") }
+            data.withUnsafeBytes { values.dataPointer.copyMemory(from: $0.baseAddress!, byteCount: data.count) }
+            given[name] = MLFeatureValue(multiArray: values)
         }
+        let answer = try await model.prediction(from: MLDictionaryFeatureProvider(dictionary: given))
+        var shapes: [String: [Int]] = [:]
+        for name in answer.featureNames {
+            guard let array = answer.featureValue(for: name)?.multiArrayValue else { continue }
+            try floats(array).write(to: out.appendingPathComponent(name + ".f32"))
+            shapes[name] = array.shape.map { $0.intValue }
+        }
+        return ["ok": true, "outputs": shapes]
+    }
+
+    /// One picture through a compiled model: whole bytes in, each taken as
+    /// ``value * scale + bias``, and every output back as 32-bit floats.
+    static func runNet(_ request: [String: Any]) async throws -> [String: Any] {
+        let model = try await loaded(request)
         guard let text = request["b64"] as? String, let bytes = Data(base64Encoded: text),
               let shape = request["shape"] as? [Int],
               let input = model.modelDescription.inputDescriptionsByName.keys.first,
@@ -525,6 +567,28 @@ struct Helper {
                 "count": result.allInstances.count]
     }
 
+    /// The people and things in front as a mask the size of the picture,
+    /// white where they are (Vision's foreground instance mask), as a PNG.
+    static func mask(_ request: [String: Any]) throws -> [String: Any] {
+        let picture = try requestImage(request)
+        let find = VNGenerateForegroundInstanceMaskRequest()
+        let handler = VNImageRequestHandler(cgImage: picture, options: [:])
+        try handler.perform([find])
+        guard let result = find.results?.first, !result.allInstances.isEmpty else {
+            return ["ok": true, "found": false]
+        }
+        let buffer = try result.generateScaledMaskForImage(forInstances: result.allInstances,
+                                                           from: handler)
+        // Its numbers are the coverage itself, so no colour space is applied.
+        let image = CIImage(cvPixelBuffer: buffer, options: [.colorSpace: NSNull()])
+        let context = CIContext(options: [.workingColorSpace: NSNull()])
+        guard let cg = context.createCGImage(image, from: image.extent, format: .L8,
+                                             colorSpace: CGColorSpaceCreateDeviceGray()) else {
+            throw Failure(description: "the mask could not be drawn")
+        }
+        return ["ok": true, "found": true, "png": pngBase64(cg)]
+    }
+
     /// The printed photographs in a picture: Vision's rectangles, up to
     /// eight, each as four corners in whole pixels from the top left,
     /// clockwise from the top-left one.
@@ -677,6 +741,47 @@ struct Helper {
         guard CGImageDestinationFinalize(target) else {
             throw Failure(description: "could not write \(out.path)")
         }
+    }
+
+    /// A viewing copy of an HDR photograph, at most *edge* pixels on its long
+    /// side: an ordinary JPEG with an ISO 21496-1 gain map beside it, which a
+    /// browser on an HDR screen adds back and any other leaves alone. Stood
+    /// upright, with no metadata. Answers "hdr": false, and writes nothing,
+    /// for a photograph that has no highlights to keep.
+    static func hdr(_ url: URL, edge: Int, out: URL) throws -> [String: Any] {
+        // The orientation as Image I/O reads it, which is what stands the
+        // plain copy upright: Core Image's own reading misses some files'.
+        let facts = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap {
+            CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any]
+        } ?? [:]
+        let turn = Int32(facts[kCGImagePropertyOrientation] as? Int ?? 1)
+        func opened(_ more: [CIImageOption: Any]) throws -> CIImage {
+            let options = more.merging([.applyOrientationProperty: false]) { kept, _ in kept }
+            guard let image = CIImage(contentsOf: url, options: options),
+                  !image.extent.isEmpty, !image.extent.isInfinite
+            else { throw Failure(description: "not a picture this Mac can open") }
+            return image.oriented(forExifOrientation: turn)
+        }
+        let bright = try opened([.expandToHDR: true])
+        guard bright.contentHeadroom > 1.01 else { return ["ok": true, "hdr": false] }
+        let plain = try opened([:])
+        func fitted(_ image: CIImage) -> CIImage {
+            let longest = max(image.extent.width, image.extent.height)
+            let scale = edge > 0 ? min(1, CGFloat(edge) / longest) : 1
+            let small = scale < 1
+                ? image.transformed(by: CGAffineTransform(scaleX: scale, y: scale),
+                                    highQualityDownsample: true)
+                : image
+            // No metadata: where it was taken is in there.
+            return small.settingProperties([:])
+        }
+        let quality = CIImageRepresentationOption(
+            rawValue: kCGImageDestinationLossyCompressionQuality as String)
+        let space = CGColorSpace(name: CGColorSpace.displayP3)!
+        try CIContext(options: [.cacheIntermediates: false]).writeJPEGRepresentation(
+            of: fitted(plain), to: out, colorSpace: space,
+            options: [.hdrImage: fitted(bright), quality: 0.88])
+        return ["ok": true, "hdr": true, "headroom": Double(bright.contentHeadroom)]
     }
 
     // -- AVFoundation --------------------------------------------------------------

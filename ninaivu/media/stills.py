@@ -28,6 +28,7 @@ used, the same rule and the same reasoning as the video proxies.
 from __future__ import annotations
 
 import logging
+import shutil
 import threading
 import weakref
 from pathlib import Path
@@ -35,6 +36,7 @@ from pathlib import Path
 from PIL import Image
 
 from ..server.config import BROWSER_NATIVE
+from . import media
 from ..utils.source_version import matches_source, source_version, stamp_source
 
 log = logging.getLogger(__name__)
@@ -43,7 +45,8 @@ __all__ = ["needs_rendition", "rendition_path", "StillStore",
            "RENDITION_VERSION", "MAX_EDGE", "DEFAULT_CACHE_MB"]
 
 #: Bumped when the encode changes in a way that makes older copies wrong.
-RENDITION_VERSION = 1
+#: 2: the copy keeps the photograph's colour profile.
+RENDITION_VERSION = 2
 
 #: Longest edge of a viewing copy.
 #:
@@ -81,6 +84,22 @@ def rendition_path(state_dir: Path | str, asset_id: int, variant: str = "") -> P
     """Where the viewable copy is kept. *variant* names a copy made some other
     way than the plain one (``-t90``: with the index's turn baked in)."""
     return renditions_dir(state_dir) / f"{int(asset_id)}-v{RENDITION_VERSION}{variant}.jpg"
+
+
+#: The variant name of the copy that keeps bright highlights.
+HDR = "-hdr"
+
+#: What an ISO 21496-1 gain map calls itself, near the front of the JPEG.
+_GAIN_MAP = b"urn:iso:std:iso:ts:21496:-1"
+
+
+def is_hdr(path: Path) -> bool:
+    """Whether this viewing copy carries a gain map."""
+    try:
+        with open(path, "rb") as handle:
+            return _GAIN_MAP in handle.read(65536)
+    except OSError:
+        return False
 
 
 def _lock_for(asset_id: int) -> threading.Lock:
@@ -151,10 +170,10 @@ class StillStore:
             try:
                 version = source_version(source)
                 with orient(source) as image:
-                    frame = image.convert("RGB")
+                    frame, colours = media.for_saving(image)
                     frame.thumbnail((MAX_EDGE, MAX_EDGE), Image.Resampling.LANCZOS)
                     frame.save(temporary, "JPEG", quality=QUALITY,
-                               optimize=True, progressive=True)
+                               optimize=True, progressive=True, **colours)
                 if source_version(source) != version:
                     raise OSError("source changed during conversion")
                 temporary.replace(target)
@@ -164,6 +183,51 @@ class StillStore:
                 log.warning("stills: could not convert %s — %s", source, exc)
                 return None
         self.evict()
+        return target
+
+    def build_hdr(self, asset_id: int, source: Path, *, orient) -> Path | None:
+        """The viewing copy that keeps an HDR photograph's bright highlights
+        (:func:`is_hdr` says whether it does), or None when it could not be
+        made. For a photograph that is not HDR it is the plain copy under
+        this name too, so the question is asked once."""
+        from ..runtime import apple                          # noqa: PLC0415
+        if not apple.can("hdr"):
+            # Not kept under this name: another day the helper may be there.
+            return self.build(asset_id, source, orient=orient)
+        plain = self.ready(asset_id, source)
+        made = self._make_hdr(asset_id, source, plain)
+        if made is None and plain is None:
+            # Not HDR, and never opened before: the plain copy first.
+            plain = self.build(asset_id, source, orient=orient)
+            made = plain and self._make_hdr(asset_id, source, plain)
+        if made is not None:
+            self.evict()
+        return made
+
+    def _make_hdr(self, asset_id: int, source: Path, plain: Path | None) -> Path | None:
+        from ..runtime import apple                          # noqa: PLC0415
+        with _lock_for(asset_id):
+            existing = self.ready(asset_id, source, variant=HDR)
+            if existing is not None:
+                return existing
+            target = self.path_for(asset_id, HDR)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_suffix(".part")
+            try:
+                version = source_version(source)
+                if not apple.hdr(source, temporary, edge=MAX_EDGE):
+                    if plain is None:
+                        return None
+                    shutil.copyfile(plain, temporary)
+                if source_version(source) != version:
+                    raise OSError("source changed during conversion")
+                temporary.replace(target)
+                stamp_source(target, version)
+            except Exception as exc:                    # noqa: BLE001
+                log.warning("stills: no HDR copy of %s — %s", source, exc)
+                return None
+            finally:
+                temporary.unlink(missing_ok=True)
         return target
 
     def evict(self) -> int:

@@ -48,7 +48,7 @@ from .server.config import Config
 from .scan_plan import ScanPlanning
 from . import extensions
 
-__version__ = "1.1.0"
+__version__ = "1.1.1"
 
 
 #: Ninaivu-Mac counts its own versions from 1.0.0. It began from the original
@@ -252,14 +252,12 @@ class Services(ScanPlanning):
         orientnet.configure(models, getattr(cfg, "ai_image_device", None))
         straighten.init_schema(conn)
 
-        # Downloaded models are found through absolute paths in settings.json,
-        # which point at where Ninaivu *was* after it moves to another folder or
-        # machine. Repaired here, on every start, so a model that is on disk is
-        # a model that works. Never fatal: the gallery does not need it.
+        # Settings left behind by models Ninaivu no longer has. Never fatal:
+        # the gallery does not need it.
         try:
-            if repaired := model_catalog.ensure_settings():
+            if dropped := model_catalog.drop_retired_settings():
                 logging.getLogger(__name__).info(
-                    "pointed %s back at where their models are", ", ".join(repaired))
+                    "took out settings for models no longer used: %s", ", ".join(dropped))
         except Exception:                                   # noqa: BLE001
             logging.getLogger(__name__).exception("could not check model settings")
 
@@ -397,7 +395,6 @@ class Services(ScanPlanning):
         # And a description of every photograph, from the same host.
         from .runtime.describer import Describer                  # noqa: PLC0415
         self.describer = Describer(cfg, lambda: db.connect(cfg.db_path),
-                                   host=self.model_host,
                                    hold=self.analysis_hold)
         # The best frame of each burst, by Apple's Vision on the Mac
         # (media/best_shot.py); nothing elsewhere.
@@ -1457,10 +1454,6 @@ class Services(ScanPlanning):
         if (getattr(self, "_model_host", None) is not None
                 or getattr(self, "_quick_host", None) is not None):
             attempt("the AI model host", self.close_model_host)
-        engine = getattr(self, "engine", None)
-        if engine is not None and callable(getattr(engine, "close", None)):
-            # The on-device engine's search model has a host of its own.
-            attempt("the search model host", engine.close)
         if getattr(self, "supervisor", None) is not None:
             # Whatever is left on it (the daily bin sweep), within what is
             # left of the budget; the keepers above stopped their own jobs.

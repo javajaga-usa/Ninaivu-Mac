@@ -632,17 +632,15 @@ class Config:
     #: processes of their own that run the newer models on this computer.
     #: Today they write down what is said in voice stories, in Tamil or
     #: English, with an English translation (the speech reader under Extras
-    #: and a speech model); run search without PyTorch and describe every
-    #: photograph (the image engine under Extras and its models). Each part
-    #: works once its pieces are there; nothing is downloaded until asked
-    #: for. Search moves to the engine at the next start. Off: nothing of it
-    #: runs.
+    #: and a speech model), and describe every photograph with Apple's
+    #: on-device model, where Apple Intelligence is on. Each part works once
+    #: its pieces are there; nothing is downloaded until asked for. Off:
+    #: nothing of it runs.
     ai_runtime: bool = setting(True, env="NINAIVU_AI_RUNTIME")
-    #: Describe every photograph with the on-device engine's description
-    #: model, in the background (runtime/describer.py). Off: none is
+    #: Describe every photograph with Apple's on-device model, in the background (runtime/describer.py). Off: none is
     #: described from now on, and those already written stay and are still
     #: searched; on again, it carries on where it stopped. Needs ai_runtime
-    #: and the description model (AI models page).
+    #: and Apple Intelligence on this Mac.
     describe_photos: bool = setting(True, env="NINAIVU_DESCRIBE_PHOTOS")
     #: The languages the household speaks in its voice stories, as two-letter
     #: codes, most used first. A story heard as any other language is taken to
@@ -767,12 +765,9 @@ class Config:
     #: Where the on-device AI engine (ai_runtime) runs its image models:
     #: ``auto``, ``cpu`` (the processor), ``coreml`` (a Mac's Neural Engine
     #: and graphics processor) or ``coreml-gpu`` (its graphics processor
-    #: only). ``auto`` is Core ML for search on a Mac with Apple silicon,
-    #: where an M4 Pro analysed photographs ten times faster than on the
-    #: processor, and Core ML's processor and graphics processor for the
-    #: description model's image encoder and the colouring model
-    #: (runtime/devices.py says what was measured); the best graphics card
-    #: there is elsewhere for search, the processor for the rest. The ArcFace
+    #: only). ``auto`` is Core ML's processor and graphics processor for the
+    #: colouring model on a Mac with Apple silicon (runtime/devices.py says
+    #: what was measured), the processor elsewhere. The ArcFace
     #: face models go to the Neural Engine unless this says ``cpu`` or
     #: ``coreml-gpu``.
     #: Core ML compiles a model once, a minute or two, and keeps it. Off
@@ -971,10 +966,9 @@ class Config:
     #: picture-search model the gallery uses, and its scenes are kept with the
     #: second each starts. On this computer; nothing is sent anywhere. Needs
     #: ffmpeg and the picture search (AI settings). See
-    #: ninaivu/features/video_moments/media.py. Off since the household asked for it
-    #: off (October 2026): ``"video_moments": true`` in config.json turns it
-    #: back on.
-    video_moments: bool = setting(False, env="NINAIVU_VIDEO_MOMENTS")
+    #: ninaivu/features/video_moments/media.py. Its switch is on the
+    #: console's AI models page, Search inside videos.
+    video_moments: bool = setting(True, env="NINAIVU_VIDEO_MOMENTS")
     #: Then and now: the same place, the same person, years apart, side by
     #: side with a slider between them. The same small square of the map that
     #: also looks like the same view to the picture search (or the very same
@@ -1078,6 +1072,13 @@ class Config:
     #: Nothing is moved or deleted, and albums, people, search and the
     #: folders screen still list every frame. See ninaivu/features/stacks/storage.py.
     photo_stacks: bool = setting(True, env="NINAIVU_PHOTO_STACKS")
+
+    #: HDR photographs opened with their bright highlights, on a screen and in
+    #: a browser that can show them (Safari 26 and Chrome). Off while it is
+    #: being tried: each iPhone photograph has an HDR button in the viewer's
+    #: More menu instead, which shows that one photograph both ways. The
+    #: gallery's tiles and every other screen look the same either way.
+    hdr_photos: bool = setting(False, env="NINAIVU_HDR_PHOTOS")
 
     # --- Server ----------------------------------------------------------
     #: Which addresses to serve on. ``0.0.0.0`` means "every address this

@@ -23,6 +23,7 @@ it starts (**System → Performance** says which, and why):
 | Tags, "the beach at sunset" search and descriptions from the image model | — | yes |
 | Finding visually similar photographs (`S` in the viewer) | — | yes |
 | Videos described from several moments | — | yes |
+| Search inside videos | — | yes |
 | Creative Studio: generative edits, object removal, upscaling | — | with a graphics card |
 
 On a Basic machine, *auto* means the light engine, so it never tries to load
@@ -62,6 +63,9 @@ whether that model is here.
   at sunset" search, descriptions, visually similar photographs.
 - **Videos** (Full) — described from several moments rather than the poster
   frame.
+- **Search inside videos** (Full) — every video of 20 seconds or more is read
+  once in the background, so a search opens it at the second that matches. On
+  by default; the first reading of a large library takes a day or so.
 
 ## Sudar
 
@@ -78,8 +82,8 @@ Its **Skin** and **Hair** tools work on every person in the photograph, each
 judged against their own skin, using the face model from **AI models**. They
 leave a bindi, sindoor or sacred ash exactly as it is, and have no setting that
 lightens a complexion. Hair the colour of what is behind it is found with the
-help of *Background removal (RMBG-1.4)* when that model is installed, and
-painted in by hand otherwise; **Add hair** draws new hair from the strands
+help of macOS's own way of telling people from what is behind them, and
+painted in by hand where that finds nobody; **Add hair** draws new hair from the strands
 beside it, on this machine. *Skin and hair, more exact (face parsing)*, also
 from **AI models** (about 94 MB), finds skin and hair where colour alone cannot
 — dark hair against a dark wall, a face half in shadow; without it the tools

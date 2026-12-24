@@ -175,6 +175,7 @@ export class Viewer extends EventTarget {
     q('#v-zoom-in').onclick = () => this.zoomBy(1.5);
     q('#v-zoom-out').onclick = () => this.zoomBy(1 / 1.5);
     q('#v-rotate').onclick = () => this.rotate();
+    if (q('#v-hdr')) q('#v-hdr').onclick = () => this.toggleHdr();
     // The editor and its studio are a fifth of the page's scripts, and most
     // visits never open them: they are fetched the first time Edit is pressed
     // (or earlier, quietly, by the worker once the gallery has settled).
@@ -749,11 +750,10 @@ export class Viewer extends EventTarget {
    * blur that then turned into the video. The first frame is shown as soon as
    * there is one, playing or not; only a video the browser will not start or
    * load by itself (an iPhone saving power) falls back to the grid's picture,
-   * so there is something to press play on. Nothing for a turned video: its
-   * size is the turned one and the video's is not.
+   * so there is something to press play on.
    */
   coverVideo(video, item) {
-    const cover = item.rotation ? '' : flatPicture(item);
+    const cover = flatPicture(item);
     if (!cover) return;
     video.poster = cover;
     video.addEventListener('loadeddata', () => video.removeAttribute('poster'), { once: true });
@@ -1091,7 +1091,8 @@ export class Viewer extends EventTarget {
     const began = Date.now();
     let live = null;
     // A moment inside the video was asked for: the stream cannot go there.
-    let mayStream = item.kind === 'video' && this.startAt?.id !== item.id;
+    // Nor is it turned as it is made.
+    let mayStream = item.kind === 'video' && this.startAt?.id !== item.id && !item.rotation;
 
     const dropLive = () => {
       if (!live) return;
@@ -1219,7 +1220,54 @@ export class Viewer extends EventTarget {
     this.stage.appendChild(box);
   }
 
+  /**
+   * This one photograph with its bright highlights, or without them again.
+   * For trying HDR on a few photographs before `hdr_photos` turns it on for
+   * all of them. Nothing is remembered: the next one opens as usual.
+   */
+  async toggleHdr() {
+    const item = this.item;
+    const img = this.media;
+    const button = this.root.querySelector('#v-hdr');
+    if (!item?.hdr || img?.tagName !== 'IMG' || button.disabled) return;
+    const on = !button.classList.contains('on');
+    const address = on ? item.hdr : item.view;
+    const still = () => this.media === img && this.item === item;
+    button.disabled = true;
+    try {
+      if (on) {
+        const answer = await fetch(address, { credentials: 'same-origin' });
+        if (!answer.ok) throw new Error(String(answer.status));
+        if (answer.headers.get('X-Ninaivu-HDR') !== '1') {
+          if (still()) this.toast?.(i18n.t('This photo has no HDR highlights to show'));
+          return;
+        }
+        await answer.blob();
+      }
+      // All of it here before it takes the other's place.
+      const next = new Image();
+      next.src = address;
+      await next.decode();
+      if (!still()) return;
+      img.src = address;
+      button.classList.toggle('on', on);
+      button.setAttribute('aria-pressed', String(on));
+      this.toast?.(on ? i18n.t('Showing HDR highlights') : i18n.t('Showing the photo without HDR'));
+    } catch {
+      if (still()) this.toast?.(i18n.t('The HDR copy could not be shown'), true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   renderChrome(item) {
+    const hdr = this.root.querySelector('#v-hdr');
+    if (hdr) {
+      // Only on a screen that can show the difference.
+      hdr.hidden = !item.hdr || !matchMedia('(dynamic-range: high)').matches;
+      hdr.classList.remove('on');
+      hdr.setAttribute('aria-pressed', 'false');
+    }
     // Not gated on `playable` any more: the studio opens the converted copy,
     // so a phone's HEIC is as editable as anything else in the library.
     this.root.querySelector('#v-edit').hidden = !this.canRotate || item.kind !== 'picture';
@@ -1501,8 +1549,11 @@ export class Viewer extends EventTarget {
     // Thumbnails are baked upright by the scanner, but /api/file serves the
     // untouched original — so a photograph Ninaivu worked out the orientation
     // of would open sideways here while looking fine in the grid.
+    // A video comes turned already (media/turned_video.py), its controls the
+    // right way up with it.
     this.transform = {
-      scale: 1, x: 0, y: 0, rotate: Number(this.item?.rotation || 0) % 360,
+      scale: 1, x: 0, y: 0,
+      rotate: this.item?.kind === 'video' ? 0 : Number(this.item?.rotation || 0) % 360,
     };
     this.applyTransform();
   }
@@ -1602,7 +1653,11 @@ export class Viewer extends EventTarget {
     this.applyTransform();
 
     const item = this.item;
-    if (!item || item.kind !== 'picture' || !this.canRotate) return;
+    const video = item?.kind === 'video';
+    if (!item || (!video && item.kind !== 'picture') || !this.canRotate) return;
+    // A video on the stage is shown as it was last turned, and this is how
+    // much further; a photograph's is the whole turn.
+    const turn = (this.transform.rotate + (video ? Number(item.rotation || 0) : 0)) % 360;
 
     // One save per photograph at a time, and always the latest turn. Three
     // quick clicks used to send three requests at once; they raced on the
@@ -1610,7 +1665,7 @@ export class Viewer extends EventTarget {
     // click. Clicks during a save only update what is wanted, and the save
     // sends that when it lands.
     const pending = this.turnsWanted.has(item.id);
-    this.turnsWanted.set(item.id, this.transform.rotate);
+    this.turnsWanted.set(item.id, turn);
     if (pending) return;
 
     let sent;
@@ -1618,6 +1673,11 @@ export class Viewer extends EventTarget {
       sent = this.turnsWanted.get(item.id);
       try {
         const saved = await api.rotate(item.id, sent);
+        if (video) {
+          // Another press while this was being saved: that one's answer is shown.
+          if (this.turnsWanted.get(item.id) !== sent) continue;
+          Object.assign(item, { src: saved.src, playable: saved.playable, needs_proxy: saved.needs_proxy });
+        }
         item.rotation = saved.rotation;
         item.rotation_source = saved.rotation_source;
         item.width = saved.width;
@@ -1626,6 +1686,13 @@ export class Viewer extends EventTarget {
         // redraws from the copy the browser cached before the turn.
         item.thumb_v = saved.thumb_v;
         if (this.item === item) {
+          if (video) {
+            // From the same moment, now turned by the player itself.
+            const at = this.media?.currentTime || 0;
+            if (at) this.startAt = { id: item.id, at };
+            this.renderStage(item);
+            this.resetTransform();
+          }
           this.renderChrome(item);
           if (!this.info.hidden) this.renderInfo(item);
         }

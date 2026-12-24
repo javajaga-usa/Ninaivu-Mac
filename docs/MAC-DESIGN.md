@@ -175,6 +175,11 @@ request per line on standard input and reads one JSON answer per line.
 ArcFace (downloaded as ONNX) are converted to Core ML in Python
 (`runtime/coreml_net.py`) and run by the helper.
 
+**Photo repair on the graphics chip.** Object removal, upscaling, face
+restoring and colourising (downloaded as ONNX too) are written as Core ML
+programs in 32-bit floats (`runtime/coreml_program.py`). They run in a helper
+process of their own, which ends after ten idle minutes to give the memory back.
+
 - Everything stays on the Mac. Nothing is sent to a cloud model.
 - If the Foundation Model is not ready (Apple Intelligence off, model still
   downloading), descriptions wait. Search by name, date, place, text and faces

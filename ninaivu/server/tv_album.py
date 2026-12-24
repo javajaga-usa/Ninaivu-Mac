@@ -1331,9 +1331,9 @@ class TvAlbum:
             folder.mkdir(parents=True, exist_ok=True)
             temporary = target.with_suffix(f".{threading.get_ident()}.part")
             with Image.open(source) as image:
-                frame = image.convert("RGB")
+                frame, colours = media.for_saving(image)
                 frame.thumbnail((THUMB_EDGE, THUMB_EDGE), Image.Resampling.LANCZOS)
-                frame.save(temporary, "JPEG", quality=85)
+                frame.save(temporary, "JPEG", quality=85, **colours)
             temporary.replace(target)
         except Exception as exc:                             # noqa: BLE001
             log.debug("tv album: no thumbnail for %s: %s", item.get("id"), exc)

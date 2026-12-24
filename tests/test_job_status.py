@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from ninaivu.runtime import florence
+from ninaivu.runtime import describer as describer_mod
 from ninaivu.runtime.describer import Describer
 from ninaivu.server import job_status
 from ninaivu.storage import db, descriptions
@@ -34,7 +34,7 @@ def test_every_job_over_the_library_has_a_row_saying_where_it_stands(as_admin):
     rows = {row["id"]: row for row in response.get_json()["jobs"]}
     assert {"descriptions", "story-words", "tags",
             "places", "text", "faces", "videos", "fingerprints"} <= set(rows)
-    # Moments inside videos are off by default, and then not listed at all.
+    # Moments inside videos are off in the test library, and then not listed at all.
     assert "video-moments" not in rows
     assert all(row["state"] in STATES for row in rows.values())
     # The test library runs with the image model off: off, and no counts.
@@ -105,10 +105,9 @@ def pictures(tmp_path, monkeypatch):
             "thumb, date_key, visibility) VALUES('/lib', ?, '', ?, 'jpg', 'picture', 1, 0, ?, "
             "'2026-10-01', 1)", (f"{n}.jpg", f"{n}.jpg", f"t{n}"))
     conn.commit()
-    monkeypatch.setattr(florence, "chosen_model", lambda: "captions-large")
-    monkeypatch.setattr(florence, "ready", lambda: None)
+    monkeypatch.setattr(describer_mod, "apple", lambda: True)
     cfg = SimpleNamespace(ai_runtime=True, describe_photos=True, db_path=tmp_path / "index.db")
-    describer = Describer(cfg, lambda: conn, host=lambda: None, hold=lambda: None)
+    describer = Describer(cfg, lambda: conn, hold=lambda: None)
     return conn, cfg, SimpleNamespace(describer=describer)
 
 
@@ -123,8 +122,8 @@ def test_describing_says_how_many_are_left_then_complete(pictures):
 
     ids = [r[0] for r in conn.execute("SELECT id FROM assets")]
     for asset_id in ids:
-        descriptions.store(conn, asset_id, "a lamp", model="captions-large",
-                           version=florence.version())
+        descriptions.store(conn, asset_id, "a lamp", model=describer_mod.APPLE_MODEL,
+                           version=describer_mod.version())
     row = _row(services, cfg, conn)
     assert (row["state"], row["left"], row["done"], row["total"]) == ("complete", 0, 3, 3)
 
@@ -133,7 +132,7 @@ def test_a_photograph_set_aside_is_counted_as_one_that_could_not_be_done(picture
     conn, cfg, services = pictures
     first = conn.execute("SELECT id FROM assets ORDER BY id").fetchone()[0]
     for _ in range(descriptions.MAX_FAILURES):
-        descriptions.fail(conn, first, florence.version(), "would not open")
+        descriptions.fail(conn, first, describer_mod.version(), "would not open")
     row = _row(services, cfg, conn)
     assert row["failed"] == 1 and row["left"] == 2
 
@@ -143,7 +142,7 @@ def test_describing_turned_off_or_without_its_model_says_so(pictures, monkeypatc
     cfg.describe_photos = False
     assert _row(services, cfg, conn)["state"] == "off"
     cfg.describe_photos = True
-    monkeypatch.setattr(florence, "ready", lambda: "no description model is downloaded")
+    monkeypatch.setattr(describer_mod, "ready", lambda: "no description model is downloaded")
     row = _row(services, cfg, conn)
     assert row["state"] == "unavailable" and row["why"] == "no description model is downloaded"
     assert row["left"] is None

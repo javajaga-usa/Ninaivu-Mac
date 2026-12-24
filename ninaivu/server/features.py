@@ -50,10 +50,9 @@ def _why_not(need: str) -> str | None:
         from ..models.colour import runner as colour                             # noqa: PLC0415
         return colour.ready()
     if need == "any":
-        from ..runtime import florence                   # noqa: PLC0415
-        from ..models.search import runner as siglip                   # noqa: PLC0415
+        from ..runtime import describer                          # noqa: PLC0415
         checks: tuple[Callable[[], str | None], ...] = (
-            siglip.ready, florence.ready, lambda: _why_not("speech"),
+            describer.ready, lambda: _why_not("speech"),
             lambda: _why_not("writing"), lambda: _why_not("colour"))
         reasons = [check() for check in checks]
         return None if any(r is None for r in reasons) else reasons[0]

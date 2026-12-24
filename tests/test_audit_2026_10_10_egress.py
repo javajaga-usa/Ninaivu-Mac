@@ -250,20 +250,16 @@ def models(tmp_path, monkeypatch):
 
 
 def test_the_settings_file_is_written_whole_and_tidily(models):
-    model_id = next(m for m, model in model_catalog.MODELS.items() if model.get("settings"))
-    model_catalog.apply_settings(model_id)
     target = model_catalog.settings_path()
-    stored = json.loads(target.read_text())
-    for name, relative in model_catalog.MODELS[model_id]["settings"].items():
-        assert stored[name] == str(models / relative)
+    model_catalog.write_settings(target, {"language_model": "qwen3:4b"})
+    assert json.loads(target.read_text()) == {"language_model": "qwen3:4b"}
     assert not target.with_name(target.name + ".tmp").exists()
 
 
 @POSIX
 def test_the_settings_file_is_owner_only_before_any_key_is_in_it(models):
-    model_id = next(m for m, model in model_catalog.MODELS.items() if model.get("settings"))
-    model_catalog.apply_settings(model_id)
     target = model_catalog.settings_path()
+    model_catalog.write_settings(target, {})
     assert oct(target.stat().st_mode & 0o777) == "0o600"
     # And stays so when the catalogue writes it again over an existing file.
     model_catalog.write_settings(target, {"gemini_api_key": "x"})
