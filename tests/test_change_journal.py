@@ -6,6 +6,7 @@ Opt-in with ``change_journal``; off, nothing is written."""
 from __future__ import annotations
 
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -314,7 +315,6 @@ def test_start_up_reads_only_what_the_drive_names(keeping, monkeypatch):
     """The whole round on a pretend Mac: a mark from the last full walk, two
     files changed while Ninaivu was off, a start-up that reads only their
     folder, and the mark kept from that reading."""
-    import ninaivu
 
     cfg, conn = keeping
     root = cfg.active_root
@@ -324,7 +324,7 @@ def test_start_up_reads_only_what_the_drive_names(keeping, monkeypatch):
     Image.new("RGB", (320, 200)).save(Path(root) / "misc/while-off.jpg")
     drive = FakeDrive([f"{root}/misc"], now=700)
     monkeypatch.setattr(journal, "_fsevents", lambda: drive)
-    monkeypatch.setattr(ninaivu.sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "platform", "darwin")
     services = build_services(cfg)
     services.scanner.stop(join=True)
     started: list[tuple] = []
@@ -367,7 +367,7 @@ def test_analysis_a_restart_stopped_carries_on_when_nothing_changed(keeping, mon
     conn.execute("UPDATE scan_runs SET status='idle'")
     conn.commit()
     monkeypatch.setattr(journal, "_fsevents", lambda: FakeDrive([], now=700))
-    monkeypatch.setattr(ninaivu.sys, "platform", "darwin")
+    monkeypatch.setattr(sys, "platform", "darwin")
     services = build_services(cfg)
     services.scanner.stop(join=True)
     started: list[tuple] = []
