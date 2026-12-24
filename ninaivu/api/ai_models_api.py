@@ -437,6 +437,10 @@ def delete_model(model_id: str):
     _let_go_of(model_id)
     try:
         outcome = model_catalog.remove(model_id)
+        if model_id in model_catalog.ON_CORE_ML:
+            from ..runtime import coreml_program                # noqa: PLC0415
+            for entry in model_catalog.MODELS[model_id]["files"]:
+                coreml_program.forget(model_catalog.file_path(entry))
     except model_catalog.ModelBusy:
         return jsonify({"error": "This model is downloading. Delete it once the download has finished."}), 409
     resume.done(db.connect(cfg.db_path), f"{MODEL_RESUME_PREFIX}{model_id}")

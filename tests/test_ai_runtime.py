@@ -721,13 +721,16 @@ def test_colouring_on_core_ml_is_given_one_size(monkeypatch, tmp_path):
         def get_inputs(self):
             return [type("Input", (), {"name": "input"})()]
 
+        def run(self, _outputs, feeds):
+            return [feeds]
+
     def opened(path, threads, providers, fixed=None):
         seen.update(providers=providers, fixed=fixed)
         return Session()
 
     monkeypatch.setattr(ort_session, "_session", opened)
     kept = runner._load({"image_device": "auto", "coreml_cache": str(tmp_path / "cache")})
-    assert kept["input"] == "input"
+    assert kept["run"]("grey") == {"input": "grey"}
     assert seen["fixed"] == {"batch": 1, "h": 512, "w": 512}
     name, options = seen["providers"][0]
     assert name == "CoreMLExecutionProvider" and options["MLComputeUnits"] == "CPUAndGPU"

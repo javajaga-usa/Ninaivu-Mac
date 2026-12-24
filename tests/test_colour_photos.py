@@ -68,7 +68,7 @@ def test_the_colour_is_laid_under_the_photographs_own_light(tmp_path):
     given = tmp_path / "given.png"
     grey.save(given)
     session = FakeSession()
-    answer = colour_mod.colour({"session": session, "input": "input"},
+    answer = colour_mod.colour({"run": lambda grey: session.run(None, {"input": grey})[0]},
                                path=str(given), out=str(tmp_path / "made.jpg"))
     assert session.seen == [(1, 3, 512, 512)]
     assert (answer["width"], answer["height"]) == grey.size

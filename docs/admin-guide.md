@@ -469,7 +469,7 @@ with the colouring model, and lets them go after five idle minutes.
 `colour_photos`, on by itself since 3.1 once the colouring model is downloaded (`false` in `config.json`, or `NINAIVU_COLOUR_PHOTOS=0` for one launch, turns it off), offers **Add colour** in the viewer's menu on a
 photograph with no colour of its own (grey or a single tint, such as sepia).
 It needs **Colour for black-and-white photographs (DDColor)** from the AI
-models page (980 MB) and ONNX Runtime under Extras. The colour is shown over
+models page (980 MB). It runs on the graphics chip, through Core ML. The colour is shown over
 the original to compare, and **Keep the colour copy** saves a copy beside the
 original as an edit is saved (a family member's waits for approval); the
 original is never changed. A colour copy offers **Before and after** at any

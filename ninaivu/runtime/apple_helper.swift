@@ -35,6 +35,9 @@
 //    "out": "..."}
 //   {"op": "net", "path": "...",          one picture through a compiled Core
 //    "b64": "...", "shape": [1,3,h,w]}    ML model, on the Neural Engine
+//   {"op": "program", "path": "...",      a compiled Core ML program: floats
+//    "inputs": {"name": {"path": "...",   in and floats out, each a plain file
+//    "shape": [1,3,h,w]}}, "out": "..."}  of its own (they are megabytes)
 //
 // Every answer has "ok": true or false; a failed answer says why in "error".
 
@@ -117,6 +120,8 @@ struct Helper {
                 return try await compileNet(url(request), out: output(request))
             case "net":
                 return try await runNet(request)
+            case "program":
+                return try await runProgram(request, out: output(request))
             default:
                 return ["ok": false, "error": "no such request: \(op)"]
             }
@@ -212,21 +217,48 @@ struct Helper {
         return ["ok": true]
     }
 
-    /// One picture through a compiled model: whole bytes in, each taken as
-    /// ``value * scale + bias``, and every output back as 32-bit floats.
-    static func runNet(_ request: [String: Any]) async throws -> [String: Any] {
+    /// The compiled model a request names, loaded the first time.
+    static func loaded(_ request: [String: Any]) async throws -> MLModel {
         let place = try url(request)
         let units = request["units"] as? String ?? "all"
         let key = units + ":" + place.path
-        let model: MLModel
-        if let kept = nets[key] {
-            model = kept
-        } else {
-            let options = MLModelConfiguration()
-            options.computeUnits = units == "cpu" ? .cpuOnly : units == "gpu" ? .cpuAndGPU : .all
-            model = try await MLModel.load(contentsOf: place, configuration: options)
-            nets[key] = model
+        if let kept = nets[key] { return kept }
+        let options = MLModelConfiguration()
+        options.computeUnits = units == "cpu" ? .cpuOnly : units == "gpu" ? .cpuAndGPU : .all
+        let model = try await MLModel.load(contentsOf: place, configuration: options)
+        nets[key] = model
+        return model
+    }
+
+    /// A compiled program run once: 32-bit floats read from a file for each
+    /// input, and each output written to "<its name>.f32" in *out*.
+    static func runProgram(_ request: [String: Any], out: URL) async throws -> [String: Any] {
+        let model = try await loaded(request)
+        var given: [String: MLFeatureValue] = [:]
+        for (name, told) in request["inputs"] as? [String: [String: Any]] ?? [:] {
+            guard let path = told["path"] as? String, let shape = told["shape"] as? [Int]
+            else { throw Failure(description: "the model was given the wrong picture") }
+            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let values = try MLMultiArray(shape: shape.map { NSNumber(value: $0) }, dataType: .float32)
+            guard data.count == values.count * MemoryLayout<Float>.stride
+            else { throw Failure(description: "the model was given the wrong picture") }
+            data.withUnsafeBytes { values.dataPointer.copyMemory(from: $0.baseAddress!, byteCount: data.count) }
+            given[name] = MLFeatureValue(multiArray: values)
         }
+        let answer = try await model.prediction(from: MLDictionaryFeatureProvider(dictionary: given))
+        var shapes: [String: [Int]] = [:]
+        for name in answer.featureNames {
+            guard let array = answer.featureValue(for: name)?.multiArrayValue else { continue }
+            try floats(array).write(to: out.appendingPathComponent(name + ".f32"))
+            shapes[name] = array.shape.map { $0.intValue }
+        }
+        return ["ok": true, "outputs": shapes]
+    }
+
+    /// One picture through a compiled model: whole bytes in, each taken as
+    /// ``value * scale + bias``, and every output back as 32-bit floats.
+    static func runNet(_ request: [String: Any]) async throws -> [String: Any] {
+        let model = try await loaded(request)
         guard let text = request["b64"] as? String, let bytes = Data(base64Encoded: text),
               let shape = request["shape"] as? [Int],
               let input = model.modelDescription.inputDescriptionsByName.keys.first,
