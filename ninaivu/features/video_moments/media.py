@@ -11,7 +11,7 @@ mean of its frames. A clip of a birthday is then "the cake comes in", "the
 candles", "the presents", each with its time, and the search finds the right
 one of them (features/video_moments/routes.py).
 
-Only with ``video_moments`` switched on (Advanced settings), the AI passes on
+Only with ``video_moments`` switched on (the AI models page), the AI passes on
 and a picture-search model loaded; otherwise it does nothing and starts
 nothing. It is analysis, so it gives way to the household as every analysis
 pass does (server/workload.py), between clips and between batches of frames.

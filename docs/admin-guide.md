@@ -610,9 +610,11 @@ downloaded, the writing model also writes a few opening sentences from the
 year's counts and names; they are kept in memory until the library changes or
 Ninaivu restarts. How long that takes on the Mac has not been measured yet.
 
-## Moments inside videos (a trial)
+## Search inside videos
 
-`video_moments`, off since October 2026 (`"video_moments": true` in `config.json`, or `NINAIVU_VIDEO_MOMENTS=1` for one launch, turns it on; it is no longer on the Advanced page), lets a search find the second inside a long video.
+**Search inside videos** on the console's **AI models** page (`video_moments`,
+on by default; `NINAIVU_VIDEO_MOMENTS=0` turns it off for one launch) lets a
+search find the second inside a long video.
 Above a search's results a strip, **Moments in videos**, shows the scenes of
 videos that match the words, each with its time ("candles" finds 14:32 of the
 twenty-minute birthday video); a tap opens the video in the viewer at that
@@ -629,9 +631,16 @@ that keeps the second it starts at. It is analysis, so it waits for the
 household like the other passes, and it shows on the console's activity strip
 as **Finding moments in videos**. A video changed on disk, or a different
 search model, is read again; a video hidden from AI keeps no moments.
-Nothing is sent anywhere. How long a long video takes on the Mac, and whether
-the scenes are cut in the right places on the family's own videos, has not
-been measured yet.
+Nothing is sent anywhere. Turned off, no more videos are read and what was
+found is kept.
+
+On an M5 Max an eight-minute video, 1080p or 4K, takes three to four seconds,
+so a library of 13,700 videos of 20 seconds or more is about eight hours of
+work, longer where the household is using Ninaivu or the videos are in formats
+only ffmpeg reads. Each scene is about 1.5 KB in the index and in memory; a
+video keeps at most 120. With 600,000 scenes a search takes about 0.13
+seconds. Whether the scenes are cut in the right places on the family's own
+videos has not been measured yet.
 
 ## Then and now (a trial)
 

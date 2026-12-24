@@ -1176,6 +1176,9 @@ function renderLibrary() {
     [aiSwitches, 'video_keyframes', i18n.t('Describe videos by several moments across the clip'),
       (data.app.video_keyframes ?? 5) >= 2,
       i18n.t('A holiday video is a beach, then a restaurant, then a car park, and one frame near the start describes none of them. It is also the slowest thing a scan does — five decodes and five passes through the model per video, which on a processor is hours for a few thousand clips. Turned off, videos are still found and still searchable; they are described by their poster frame alone.')],
+    [aiSwitches, 'video_moments', i18n.t('Search inside videos'),
+      data.app.video_moments ?? true,
+      i18n.t('Searching for “candles” opens the birthday video where the cake comes in. Every video of 20 seconds or more is read once, in the background, on this computer: a large library takes a day or so, and it waits while the family is using Ninaivu. Turned off, no more videos are read and what was found is kept.')],
     // The three below are off by default and until now had no switch at all
     // — only a start-up flag, or config.json by hand — so a household had no
     // way to know they existed, let alone turn them on.

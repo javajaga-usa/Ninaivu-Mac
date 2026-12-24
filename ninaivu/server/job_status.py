@@ -142,7 +142,7 @@ def _video_moments(services: Any, cfg: Any, conn: sqlite3.Connection) -> dict[st
     state = worker.status() if worker is not None else {}
     on = worker.enabled if worker is not None else False
     if not on:
-        # Off by default since the household asked for it off: no row at all.
+        # Switched off on the AI models page: no row at all.
         return None
     why_not = worker.ready() if on else None
     left = None
@@ -152,7 +152,7 @@ def _video_moments(services: Any, cfg: Any, conn: sqlite3.Connection) -> dict[st
     return _settled("video-moments", said("Finding moments in videos"), on=on,
                     why_not=why_not, running=bool(state.get("running")), left=left,
                     message=str(state.get("message") or ""),
-                    finished_at=float(state.get("finished_at") or 0), page="library")
+                    finished_at=float(state.get("finished_at") or 0), page="ai-models")
 
 
 # ---------------------------------------------------------------------------
