@@ -79,7 +79,7 @@ def test_nothing_downloaded_is_said(tmp_path, monkeypatch):
 
 def test_a_missing_runner_is_said(monkeypatch):
     monkeypatch.setattr("importlib.util.find_spec", lambda name: None)
-    assert "Writing" in llm.missing_package()
+    assert "AI models page" in llm.missing_package()
 
 
 def test_an_answer_has_the_shape_callers_rely_on(runner):
