@@ -199,8 +199,8 @@ about a photograph or video — Paati saying "this is my father's shop in
 
 ### Letters read aloud
 
-When the administrator has switched it on, **Read aloud** in the viewer's
-menu (`⋯`) opens a photograph beside its words: an old letter, a recipe
+Once the administrator has downloaded one of its voices from the **AI models**
+page, **Read aloud** in the viewer's menu (`⋯`) opens a photograph beside its words: an old letter, a recipe
 card, a note in a grandparent's hand.
 
 - **Read the words from the photo** has the home computer read them. Check
@@ -269,8 +269,7 @@ People row are suggested. Nothing is named until somebody says yes.
 
 ### Easy view
 
-When an administrator has switched on `easy_view`, a profile can be shown the
-family app in **easy view**: made for a grandparent, with the largest
+A profile can be shown the family app in **easy view**: made for a grandparent, with the largest
 photographs, bigger words and buttons, and the buttons for adding, making and
 rearranging out of the way. Turn it on in **Your profile** (the picture at the
 top right), or an administrator turns it on for you on the console's

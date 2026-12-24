@@ -24,6 +24,7 @@ NEEDS: dict[str, str] = {
     "photo_talk": "looking",
     "voice_search": "speech",
     "colour_photos": "colour",
+    "letters_aloud": "reading",
     # The picture search the gallery already has: nothing more to download.
     "video_moments": "",
 }
@@ -46,6 +47,10 @@ def _why_not(need: str) -> str | None:
     if need == "speech":
         from ..runtime import transcriber                        # noqa: PLC0415
         return transcriber.ready()
+    if need == "reading":
+        from ..runtime import voice                              # noqa: PLC0415
+        reasons = [voice.ready(language) for language in voice.MODELS]
+        return None if None in reasons else reasons[-1]
     if need == "colour":
         from ..models.colour import runner as colour                             # noqa: PLC0415
         return colour.ready()

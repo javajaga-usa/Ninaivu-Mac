@@ -1,7 +1,7 @@
 """Letters read aloud in the family app (features/letters/media.py, runtime/voice.py,
 static/js/letters.js).
 
-Off until ``letters_aloud`` is switched on (Settings → Advanced), when every
+Not there until a voice is downloaded (AI models page), when every
 route answers 404 as if it did not exist. For the family and administrators,
 on any photograph they may see; a guest is never offered it.
 
@@ -39,6 +39,7 @@ from ...api._body import json_object
 from ...api.api import _asset_file, _cfg, _conn, _gate, bp
 from ...media import media, upright
 from ...runtime import voice as voice_mod
+from ...server import features
 from ...server.auth import current_user, require_family
 from ...storage import db
 from ...words import said
@@ -60,7 +61,7 @@ _speaking = _long_calls.Limited(1)
 
 
 def _switched_on() -> None:
-    if not getattr(_cfg(), "letters_aloud", False):
+    if not features.on(_cfg(), "letters_aloud"):
         abort(404)
     if current_user().is_guest:
         abort(404)
@@ -116,7 +117,7 @@ def narration_for(cfg: Any, conn: Any, asset_id: int) -> dict[str, Any] | None:
     """A letter's reading as a memory film tells a story (features/films/media.py):
     its sound, length, language and the sentences as subtitles. None when
     the switch is off or there is no reading of the words as they are."""
-    if not getattr(cfg, "letters_aloud", False):
+    if not features.on(cfg, "letters_aloud"):
         return None
     reading = kept_reading(cfg, conn, asset_id)
     if not reading:

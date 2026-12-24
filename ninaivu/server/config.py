@@ -1035,9 +1035,10 @@ class Config:
     #: family) and read aloud in a calm Tamil or English voice, from Read
     #: aloud in the viewer. A memory film narrates a letter with that
     #: reading when nobody recorded a story about it. The voices are Meta's
-    #: MMS models from the AI models page, never anybody's own voice. On
-    #: this computer; nothing is sent anywhere. See ninaivu/features/letters/media.py.
-    letters_aloud: bool = setting(False, env="NINAIVU_LETTERS_ALOUD")
+    #: MMS models from the AI models page, never anybody's own voice, and
+    #: Read aloud is offered once one of them is downloaded. On this
+    #: computer; nothing is sent anywhere. See ninaivu/features/letters/media.py.
+    letters_aloud: bool = setting(True, env="NINAIVU_LETTERS_ALOUD")
     #: Young faces, older names: who an unnamed child in an old photograph
     #: may be, from the faces the family has named in later years, the year
     #: each person was born and the family tree. Shown to the family in the
@@ -1049,13 +1050,14 @@ class Config:
     #: Easy view: for a grandparent, the family app with bigger photographs
     #: and words, fewer buttons, and each photograph told
     #: aloud: who the family named in it, where and when it was taken and
-    #: how long ago that was, and a caption the family wrote. Turned on per
+    #: how long ago that was, and a caption the family wrote. Nobody's app
+    #: changes until it is chosen for them: turned on per
     #: profile, by the person in their profile or by an administrator on the
     #: console's People page. Said from what the index already knows (no
     #: model looks at the photograph) in the voice letters are read in, or
     #: the device's own; nothing is sent anywhere. See
     #: ninaivu/features/easy_view/media.py.
-    easy_view: bool = setting(False, env="NINAIVU_EASY_VIEW")
+    easy_view: bool = setting(True, env="NINAIVU_EASY_VIEW")
     #: Find this print: photograph a framed print or a page of an album with
     #: the family app (Add photos menu) and Ninaivu finds the photograph it is
     #: a copy of, by the picture fingerprint every photograph keeps and by the

@@ -857,8 +857,8 @@ library has not been measured yet. Nothing is sent anywhere.
 
 ## Easy view (a trial)
 
-`easy_view` on the console's **Advanced settings** page (or
-`NINAIVU_EASY_VIEW=1`) lets a profile see the family app in **easy view**, for
+`easy_view` (on by default; `false` in `config.json` or `NINAIVU_EASY_VIEW=0`
+turns it off) lets a profile see the family app in **easy view**, for
 a grandparent: the timeline at its largest size, bigger words and buttons,
 and the Add photos, Create, layout, size and map controls hidden. Search, the
 language button, Ask Ninaivu and the profile stay. It is per profile and kept
@@ -927,8 +927,9 @@ days around it cover.
 
 ## Letters read aloud (a trial)
 
-`letters_aloud` in `config.json` (or `NINAIVU_LETTERS_ALOUD=1`; since 3.1 it is
-no longer on the Advanced settings page) adds **Read aloud** to the viewer's menu on every
+`letters_aloud` (on by default; `false` in `config.json` or
+`NINAIVU_LETTERS_ALOUD=0` turns it off), once either voice is downloaded from
+the **AI models** page, adds **Read aloud** to the viewer's menu on every
 photograph, for family members and administrators (not guests). It opens the
 photograph beside its words: an old letter, a recipe card, a note in a
 grandparent's hand.

@@ -3,8 +3,7 @@
 A family keeps letters, recipe cards, the back of a wedding invitation, a
 note in a grandfather's hand. Photographed, they sit in the library as
 pictures: nobody can search them, and a grandchild who never learnt to read
-Tamil script cannot read them at all. ``letters_aloud`` (Settings →
-Advanced) gives each such photograph its words, written out under it, and a
+Tamil script cannot read them at all. ``letters_aloud`` gives each such photograph its words, written out under it, and a
 calm voice that reads them aloud in Tamil or English. Everything happens on
 this computer; no photograph and no word leaves it.
 

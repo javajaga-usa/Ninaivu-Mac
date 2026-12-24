@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Easy view and Letters read aloud no longer hide among the expert settings.** Easy view, the calmer and larger family app for a grandparent, is now offered in **Your profile** and on the console's **People** page. Nobody's app changes until it is turned on for them. **Read aloud**, for old letters and recipe cards, is in the viewer's menu once either of its voices is downloaded from the AI models page; before, it could be switched on only in `config.json`. One saved as off stays off. *Download all* brings the English voice, and leaves the Tamil one, which needs 2 GB more, to be chosen by name.
+
 ## 1.1.2 — 24 December 2026
 
 - **The TV album plays in a TV's web browser, at `ninaivu.local/tv`.** Nothing to sign in to, no port and no certificate warning: the album chosen under System → Server → TV album fills the screen, a new photograph every 15 seconds in a shuffled order, with the day it was taken and a clock. OK on the remote makes it full screen, then pauses; left and right change the photograph. The console shows what to type, with the Mac's address for a TV that cannot find `.local` names. Only devices on the home network are answered, and only with that album. With HTTPS on, Ninaivu now answers plain HTTP on port 80 for this page and nothing else, while a TV album is chosen ([the details](admin-guide.md#in-the-tvs-web-browser)).

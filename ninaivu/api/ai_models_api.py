@@ -244,7 +244,9 @@ def needed_models(cfg: Any) -> dict[str, Any]:
         if getattr(cfg, "photo_talk", False):
             wanted.append("vision-part")
     if getattr(cfg, "letters_aloud", False):
-        wanted += ["voice-tamil", "voice-english"]
+        # The Tamil voice brings about 2 GB of PyTorch with it, so it is
+        # downloaded only when somebody asks for it by name.
+        wanted.append("voice-english")
     wanted += PLAYGROUND
 
     ids: list[str] = []
@@ -274,14 +276,15 @@ def needed_extras(cfg: Any) -> dict[str, Any]:
 
     Left out: what cannot be installed on this computer (it says why on the
     Extras tab), the PyTorch image engine, and the Tamil voice's PyTorch
-    package unless Letters read aloud is on.
+    package unless its voice has been downloaded.
     """
     from ..media import components                           # noqa: PLC0415
     ids: list[str] = []
     for component_id in components.CATALOGUE:
         if component_id in EXTRAS_LEFT_OUT:
             continue
-        if component_id == "transformers" and not getattr(cfg, "letters_aloud", False):
+        if component_id == "transformers" and not (
+                getattr(cfg, "letters_aloud", False) and model_catalog.installed("voice-tamil")):
             continue
         shown = components.describe(component_id)
         if shown["installed"] or shown["installing"] or shown["cannot"]:

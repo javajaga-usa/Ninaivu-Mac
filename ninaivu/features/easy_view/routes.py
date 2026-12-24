@@ -1,7 +1,7 @@
 """Easy view in the family app (features/easy_view/media.py, static/js/easy-view.js).
 
-Off until ``easy_view`` is switched on (Settings → Advanced), when every
-route answers 404 as if it did not exist. For family members and
+With ``easy_view`` off (config.json) every route answers 404 as if it did
+not exist. For family members and
 administrators; a guest is never offered it.
 
 ``GET /api/easy-view`` says whether the person signed in has easy view on,

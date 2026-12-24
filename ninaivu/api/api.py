@@ -861,7 +861,7 @@ def status():
             # Every Deepavali, every Pongal (api_festivals.py).
             "festivals": bool(getattr(cfg, "festival_albums", False)),
             # An old letter's words, read aloud (api_letters.py).
-            "letters": bool(getattr(cfg, "letters_aloud", False)),
+            "letters": features.on(cfg, "letters_aloud"),
             # Who an unnamed child in an old photograph may be (api_young_faces.py).
             "young_faces": bool(getattr(cfg, "young_faces", False)),
             # Which photograph a framed print is (api_find_print.py).
