@@ -14,11 +14,18 @@ file can still be named by ``NINAIVU_COLORIZE_MODEL`` (or the
 for. The viewer's Add colour runs the same arithmetic in the model host
 (models/colour/runner.py).
 
+On a Mac the four run through Core ML instead (runtime/coreml_program.py): the
+same files, the same answers, on the graphics chip, and no ONNX Runtime, which
+has no build for the Python this edition runs on. Measured on an M5 Max, once
+loaded: 0.2 s an upscaling tile, under 0.1 s for each of the others; the first
+use after a pause takes 2 to 8 s to load the model.
+
 Nothing is downloaded here and no photograph leaves the machine.
 """
 from __future__ import annotations
 
 import io
+import logging
 import threading
 from typing import Any
 
@@ -31,6 +38,8 @@ from ..models.colour.lab import (COLORIZE_INPUT, MONO_SPREAD, MONO_TINT,  # noqa
                                  colour_image, grey_of_lightness, lab_to_rgb,
                                  lightness, looks_black_and_white)
 from .safe_image import open_untrusted
+
+log = logging.getLogger(__name__)
 
 #: Models known not to run on DirectML; they go straight to the CPU.
 CPU_ONLY = {"lama"}
@@ -58,10 +67,15 @@ def _onnxruntime_present() -> bool:
     return importlib.util.find_spec("onnxruntime") is not None
 
 
+def _core_ml() -> bool:
+    from ..runtime import coreml_program                       # noqa: PLC0415
+    return coreml_program.ready()
+
+
 def available(model_id: str) -> bool:
     if model_id == "colorize":
         path = colorize_model_path()
-        return bool(path and path.is_file()) and _onnxruntime_present()
+        return bool(path and path.is_file()) and (_onnxruntime_present() or _core_ml())
     return model_catalog.installed(model_id) and not model_catalog.missing_packages(model_id)
 
 
@@ -94,6 +108,30 @@ def _session(model_id: str, *, cpu: bool = False):
         return _sessions[key]
 
 
+def _run_core_ml(model_id: str, feeds: dict[str, np.ndarray]) -> np.ndarray:
+    """Run once as a Core ML program, which is made for pictures of one size."""
+    from ..runtime.coreml_program import Program               # noqa: PLC0415
+
+    height = width = 0
+    if model_id == "upscale":
+        # A photograph narrower or lower than a tile: its last row and column
+        # are repeated out to a whole one, and cut off after.
+        tile = feeds["input"]
+        height, width = tile.shape[2:]
+        feeds = {"input": np.pad(tile, ((0, 0), (0, 0), (0, TILE - height), (0, TILE - width)),
+                                 mode="edge")}
+    path = _model_path(model_id)
+    key = f"{model_id}:coreml:{path}"
+    with _lock:
+        program = _sessions.get(key)
+    if program is None or not program.model.is_dir():
+        program = Program(path, {name: values.shape for name, values in feeds.items()})
+        with _lock:
+            _sessions[key] = program
+    answer = program.run(feeds)[0]
+    return answer[:, :, :height * 4, :width * 4] if height else answer
+
+
 def _run(model_id: str, feeds: dict[str, np.ndarray]) -> np.ndarray:
     """Run once, on the graphics card if possible, falling back to the CPU for good."""
     if not available(model_id):
@@ -105,6 +143,14 @@ def _run(model_id: str, feeds: dict[str, np.ndarray]) -> np.ndarray:
         raise RuntimeError(f"The {label(model_id)} model is not installed. "
                            "An administrator can download it in the console's AI models tab.")
     with _running[model_id]:
+        if _core_ml():
+            try:
+                return _run_core_ml(model_id, feeds)
+            except Exception:                           # noqa: BLE001 - the other way, if it is here
+                if not _onnxruntime_present():
+                    raise
+                log.warning("%s would not run on Core ML; using ONNX Runtime", model_id,
+                            exc_info=True)
         session = _session(model_id)
         try:
             return session.run(None, feeds)[0]
@@ -185,6 +231,11 @@ def upscale(image_bytes: bytes, on_progress=None) -> bytes:
     step = TILE - TILE_OVERLAP
     starts_y = list(range(0, max(1, height - TILE_OVERLAP), step)) or [0]
     starts_x = list(range(0, max(1, width - TILE_OVERLAP), step)) or [0]
+    # The last of a row or column starts further back rather than being a
+    # sliver: whole tiles are all a Core ML program takes, and the model does
+    # better seeing what is beside the edge.
+    starts_y = [min(start, max(0, height - TILE)) for start in starts_y]
+    starts_x = [min(start, max(0, width - TILE)) for start in starts_x]
     total, done = len(starts_y) * len(starts_x), 0
     for y in starts_y:
         for x in starts_x:

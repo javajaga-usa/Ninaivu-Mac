@@ -143,6 +143,7 @@ MESSAGES = (
     said('Confirm recovery-copy cleanup first.'),
     said('Connect the Google account first.'),
     said('Copying the library to the drive.'),
+    said('Core ML is not available in this process'),
     said('Could not parse Gemini image analysis output.'),
     said('Could not start the restart: {exc}'),
     said('Cover asset not accessible'),

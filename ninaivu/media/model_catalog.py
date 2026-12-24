@@ -190,7 +190,7 @@ MODELS: dict[str, dict[str, Any]] = {
         "used_for": said("Remove Object in the Playground — fills the painted area far better than the built-in method."),
         "licence": "Apache-2.0",
         "source": "Hugging Face Carve/LaMa-ONNX",
-        "runs_on": "CPU",
+        "runs_on": said("The graphics processor on a Mac (Metal), otherwise the processor"),
         "requires": ["onnxruntime"],
         "files": [
             {"repo": "Carve/LaMa-ONNX", "revision": "c3c0c9e468934d62e79c329e35d82dd09ff8c444",
@@ -203,7 +203,7 @@ MODELS: dict[str, dict[str, Any]] = {
         "used_for": said("Upscale in the Playground's Enhance tools."),
         "licence": "BSD-3-Clause (Real-ESRGAN); the ONNX conversion's repository states no licence of its own",
         "source": "Hugging Face facefusion/models-3.0.0",
-        "runs_on": "CPU",
+        "runs_on": said("The graphics processor on a Mac (Metal), otherwise the processor"),
         "requires": ["onnxruntime"],
         "files": [
             {"repo": "facefusion/models-3.0.0", "revision": "728b9659bd9691bf32cbf7f61af478d94b7ba81e",
@@ -216,7 +216,7 @@ MODELS: dict[str, dict[str, Any]] = {
         "used_for": said("Restore Faces in the Playground's Enhance tools."),
         "licence": "Apache-2.0 (GFPGAN); the ONNX conversion's repository states no licence of its own",
         "source": "Hugging Face facefusion/models-3.0.0",
-        "runs_on": "CPU",
+        "runs_on": said("The graphics processor on a Mac (Metal), otherwise the processor"),
         "requires": ["onnxruntime"],
         "files": [
             {"repo": "facefusion/models-3.0.0", "revision": "728b9659bd9691bf32cbf7f61af478d94b7ba81e",
@@ -234,7 +234,7 @@ MODELS: dict[str, dict[str, Any]] = {
         "used_for": said("Add colour in the viewer of a black-and-white photograph, kept as a copy beside the original, and Colourise in the Playground. About 1 GB on disk."),
         "licence": "Apache-2.0 (DDColor); FaceFusion's ONNX export, published with its assets",
         "source": "GitHub facefusion/facefusion-assets release models-3.0.0, ddcolor.onnx",
-        "runs_on": "CPU",
+        "runs_on": said("The graphics processor on a Mac (Metal), otherwise the processor"),
         "requires": ["onnxruntime"],
         "files": [
             {"url": ("https://github.com/facefusion/facefusion-assets/releases/download/"
@@ -739,9 +739,19 @@ def total_bytes(model_id: str) -> int:
     return sum(f["bytes"] for f in MODELS[model_id]["files"])
 
 
+#: The ONNX models a Mac also runs without ONNX Runtime, written again as Core
+#: ML programs (runtime/coreml_program.py).
+ON_CORE_ML = frozenset({"lama", "upscale", "restore", "colour"})
+
+
 def missing_packages(model_id: str) -> list[str]:
     import importlib.util
-    return [name for name in MODELS[model_id]["requires"] if importlib.util.find_spec(name) is None]
+    missing = [name for name in MODELS[model_id]["requires"] if importlib.util.find_spec(name) is None]
+    if "onnxruntime" in missing and model_id in ON_CORE_ML:
+        from ..runtime import coreml_program                       # noqa: PLC0415
+        if coreml_program.ready():
+            missing.remove("onnxruntime")
+    return missing
 
 
 # ---------------------------------------------------------------------------
