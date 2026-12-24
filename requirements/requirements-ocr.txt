@@ -31,4 +31,4 @@ requests
 colorlog
 # No onnxruntime build for Python 3.15 yet (microsoft/onnxruntime#33271): left
 # out there, and back by itself once one ships and this marker is lifted.
-onnxruntime>=1.24,<2; python_version < '3.15'
+onnxruntime>=1.24.3,<2; python_version < '3.15'
