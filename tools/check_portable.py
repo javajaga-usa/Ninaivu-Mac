@@ -432,7 +432,8 @@ def wait_for(what: str, test, patience: float, every: float = 2.0, server: "Serv
 
 
 class Server:
-    def __init__(self, portable: Portable, photos: Path | None, log: Path, *, public: bool = False):
+    def __init__(self, portable: Portable, photos: Path | None, log: Path, *, public: bool = False,
+                 ai: str = "off"):
         self.portable = portable
         self.port, self.admin_port = free_ports(2)
         self.log = log
@@ -440,7 +441,7 @@ class Server:
         if photos is not None:
             command.append(str(photos))
         command += ["--http", "--no-mdns", "--strict-port", "--port", str(self.port),
-                    "--admin-port", str(self.admin_port), "--ai", "off", "--no-watch", "--allow-sleep"]
+                    "--admin-port", str(self.admin_port), "--ai", ai, "--no-watch", "--allow-sleep"]
         if not public:
             command.append("--local-only")
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -656,7 +657,7 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
     finally:
         server.stop()
     step("A second start, on the same folder")
-    again = Server(portable, photos, logs / "second.log")
+    again = Server(portable, photos, logs / "second.log", ai="clip" if search else "off")
     try:
         again.sign_in()
         status, body = again.console.get("/api/admin/ai-models")
@@ -666,6 +667,7 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
                 _, body = again.console.get("/api/admin/ai-models")
                 return "SigLIP2" in str(body.get("search_model")) or None
             wait_for("search by description on after a restart", searching, 120, 2.0, server=again)
+            print("   ok: search by description is on after a restart")
         if ai:
             entry = {m["id"]: m for m in body["models"]}["upscale"]
             expect(entry["installed"] and not entry["missing_packages"],
