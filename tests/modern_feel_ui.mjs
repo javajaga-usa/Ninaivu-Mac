@@ -92,6 +92,13 @@ async function gallery(motion) {
      /transparent transparent|rgba\(0, 0, 0, 0\) rgba\(0, 0, 0, 0\)/.test(bars.resting) && bars.moving !== bars.resting,
      JSON.stringify(bars));
 
+  // A pointer merely resting in a pane is not using its bar.
+  await page.hover('#sidebar');
+  await wait(1200);
+  const pane = await page.evaluate(() => getComputedStyle(document.querySelector('#sidebar')).scrollbarColor);
+  ok('a pane under a resting pointer keeps its scroll bar out of sight',
+     /transparent transparent|rgba\(0, 0, 0, 0\) rgba\(0, 0, 0, 0\)/.test(pane), pane);
+
   // Glass for the menus, never for the top bar. Whether the glass is there is
   // the machine's to decide: a browser without the blur, or one asked for less
   // transparency, keeps the solid surface (premium.css). So the check is that

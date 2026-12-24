@@ -151,3 +151,9 @@
    The class is written three times so each wins over the rules it used to beat
    (an inline style outranked them), yet a script's own style object still wins. */
 .u-6d0006.u-6d0006.u-6d0006{margin-left:auto}
+
+/* The scroll bar stays out of sight unless it is in use (js/scrollbars.js). */
+@supports (scrollbar-color: auto) {
+  :where(*), html { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  :where(.bars-on), html.bars-on { scrollbar-color: rgba(128, 128, 128, .6) transparent; }
+}

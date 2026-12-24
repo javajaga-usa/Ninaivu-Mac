@@ -172,8 +172,27 @@ def test_scroll_bars_stay_clear_until_a_box_scrolls():
     # Both apps mark whatever scrolls, without holding the scroll up.
     script = (JS / "scrollbars.js").read_text(encoding="utf-8")
     assert "passive: true" in script and "capture: true" in script
-    for app in (APP, console_js()):
+    pages = [(JS / name).read_text(encoding="utf-8") for name in ("share.js", "ask.js")]
+    for app in (APP, console_js(), *pages):
         assert "hideScrollBarsUntilUsed();" in app
+    # A pointer merely resting in a box does not count as using its bar.
+    assert ":hover" not in bars
+
+
+def test_no_sheet_keeps_a_scroll_bar_showing():
+    """A colour of its own goes in --bar, which only shows while in use."""
+    for sheet in sorted(CSS.glob("*.css")):
+        if sheet.name == "leaflet.css":
+            continue
+        for selectors, body in _rules(sheet.read_text(encoding="utf-8")):
+            if "scrollbar-color" in body and "transparent transparent" not in body:
+                assert all("bars-on" in name for name in selectors), (sheet.name, selectors)
+
+
+def test_the_mac_apps_hide_their_scroll_bars_too():
+    for source in ("panel/PanelApp.swift", "viewer/Sources/main.swift"):
+        text = (ROOT / "installers" / "macos" / source).read_text(encoding="utf-8")
+        assert text.index('"AppleShowScrollBars": "WhenScrolling"') < text.index("NSApplication.shared"), source
 
 
 def test_resting_tiles_paint_no_shadow_and_no_gradient():

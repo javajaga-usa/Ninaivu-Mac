@@ -9,6 +9,9 @@
 
 import AppKit
 
+// Scroll bars show only while something scrolls, with a mouse plugged in
+// too. A default, so "Always" chosen in System Settings still wins.
+UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "WhenScrolling"])
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate
