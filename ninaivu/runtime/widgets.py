@@ -15,10 +15,14 @@ Spotlight follows (runtime/spotlight.py). One hidden, made private or deleted
 is gone from the folder at the next look, :data:`EVERY` seconds at most.
 
 Without an app that has the widgets (run from a checkout, or built without a
-Swift compiler), and with ``mac_widgets`` off, nothing is kept there.
+Swift compiler), and with ``mac_widgets`` off, nothing is kept there. There is
+one folder for every Ninaivu on the Mac, so ``widgets.json`` says which one
+wrote it, and only that one empties it: a second copy with the widgets off
+(a test's, a portable folder's) leaves the family's alone.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -46,6 +50,12 @@ def folder() -> Path:
     named = os.environ.get(SWITCH, "").strip()
     return Path(named) if named else (
         Path.home() / "Library" / "Application Support" / "Ninaivu" / "Widgets")
+
+
+def _owner(cfg: Any) -> str:
+    """Which Ninaivu *cfg* is, told from the others on this Mac by its state
+    folder, without naming that folder."""
+    return hashlib.sha256(str(cfg.state_dir).encode("utf-8")).hexdigest()[:16]
 
 
 def app() -> Path | None:
@@ -120,7 +130,7 @@ def write(cfg: Any, conn: sqlite3.Connection, report: dict[str, Any] | None) -> 
         photos.append({"file": name, "id": int(item["id"]), "title": title, "line": line})
     shows = {"day": time.strftime("%Y-%m-%d"), "photos": photos, "health": _health(report)}
     before = _read(where / NAME)
-    _replace(where / NAME, json.dumps({**shows, "made": time.time()},
+    _replace(where / NAME, json.dumps({**shows, "made": time.time(), "owner": _owner(cfg)},
                                       ensure_ascii=False).encode("utf-8"))
     # Only once nothing names them any more.
     keep = {photo["file"] for photo in photos} | {NAME}
@@ -146,10 +156,11 @@ def _replace(path: Path, data: bytes) -> None:
     os.replace(partial, path)
 
 
-def clear() -> bool:
-    """Take everything out again. True when there was something."""
+def clear(cfg: Any) -> bool:
+    """Take out again what this Ninaivu put there. True when there was
+    something."""
     where = folder()
-    if not where.is_dir():
+    if _read(where / NAME).get("owner") != _owner(cfg):
         return False
     had = False
     for old in where.iterdir():
@@ -202,7 +213,7 @@ class WidgetKeeper:
         if getattr(self.cfg, "mac_widgets", True):
             changed = write(self.cfg, self._connect(), self._report())
         else:
-            changed = clear()
+            changed = clear(self.cfg)
         if changed:
             _show_again(executable)
         return changed

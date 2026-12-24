@@ -148,6 +148,11 @@ def without_ffmpeg(path: str) -> str:
     return os.pathsep.join(kept)
 
 
+#: What keeps the check's library off the Mac it runs on.
+MAC_STAYS_OUT = {"NINAIVU_SPOTLIGHT": "0", "NINAIVU_MAC_WIDGETS": "0",
+                 "NINAIVU_MAC_NOTICES": "0", "NINAIVU_MAC_APP": "0"}
+
+
 class Portable:
     """One unpacked download: its Python and what its launcher tells it."""
 
@@ -158,6 +163,9 @@ class Portable:
         base = {key: value for key, value in os.environ.items()
                 if not key.startswith(("NINAIVU_", "PYTHON"))}
         base.update(NINAIVU_NO_DIALOG="1")
+        # Spotlight is the Mac account's whatever HOME says, and its items go
+        # by a photograph's number, so the check's would replace the family's.
+        base.update(MAC_STAYS_OUT)
         base["HOME"] = str(home)
         done = subprocess.run([str(self.launcher()), "--where"], env=base, cwd=str(WORK),
                               capture_output=True, text=True, timeout=120)
@@ -705,7 +713,7 @@ def open_the_starter(portable: Portable, photos: Path, logs: Path) -> None:
     report.unlink(missing_ok=True)
     # The starter sets the folders itself, as on a double-click.
     env = {key: value for key, value in portable.env.items() if not key.startswith("NINAIVU_")}
-    env.update(NINAIVU_NO_DIALOG="1", NINAIVU_CHECK_OPEN=str(report))
+    env.update(MAC_STAYS_OUT, NINAIVU_NO_DIALOG="1", NINAIVU_CHECK_OPEN=str(report))
     logs.mkdir(parents=True, exist_ok=True)
     with open(logs / "starter.log", "ab") as out:
         opened = subprocess.Popen([str(program)], env=env, cwd=str(WORK), stdout=out, stderr=subprocess.STDOUT)

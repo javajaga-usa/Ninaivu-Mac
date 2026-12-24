@@ -847,6 +847,9 @@ def run_group(fixture: str, tests: list[Path], node: str,
     for switch in ("NINAIVU_SPOTLIGHT", "NINAIVU_MAC_WIDGETS",
                    "NINAIVU_MAC_NOTICES", "NINAIVU_MAC_APP"):
         server_env[switch] = "0"
+    # Off empties the widgets' folder, which is the Mac account's and not the
+    # state folder's: until it was named here, a run took out the family's own.
+    server_env["NINAIVU_WIDGETS_DIR"] = str(tmp_dir / "widgets")
 
     cmd = [
         sys.executable, "-c", SERVE_WITH_MODELS_STOOD_IN, str(lib_dir),

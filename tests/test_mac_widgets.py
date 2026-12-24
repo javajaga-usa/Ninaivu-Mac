@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -102,6 +103,18 @@ def test_turning_it_off_empties_the_folder(today, folder, monkeypatch):
     assert keeper.tick() and not list(folder.iterdir())
     assert not keeper.tick()
     assert len(asked) == 2
+
+
+def test_a_second_ninaivu_leaves_the_familys_widgets_alone(today, folder, monkeypatch, tmp_path):
+    """A browser test's server, with the widgets off, emptied the real folder."""
+    cfg, conn, _ = today
+    widgets.write(cfg, conn, REPORT)
+    kept = sorted(p.name for p in folder.iterdir())
+    monkeypatch.setattr(widgets, "app", lambda: Path("app"))
+    monkeypatch.setattr(widgets, "_show_again", lambda app: pytest.fail("nothing changed"))
+    other = SimpleNamespace(state_dir=tmp_path / "another", mac_widgets=False)
+    assert not widgets.WidgetKeeper(other, lambda: conn, lambda: REPORT).tick()
+    assert sorted(p.name for p in folder.iterdir()) == kept
 
 
 def test_without_the_app_nothing_is_written(today, folder, monkeypatch):
