@@ -66,8 +66,9 @@ def test_the_language_falls_back_to_english_and_the_key_follows_the_words():
 
 # --- the switch and the profiles -----------------------------------------------------
 
-def test_off_by_default_with_the_advanced_settings():
-    assert Config().easy_view is False
+def test_offered_by_default_and_chosen_for_nobody():
+    """On, it only offers the choice: a profile sees it once it is turned on for them."""
+    assert Config().easy_view is True
     assert "easy_view" in GROUPS["Advanced"]
 
 

@@ -17,10 +17,14 @@ from ninaivu.media import model_catalog
 from ninaivu.features.letters import media as letters
 from ninaivu.runtime import voice as voice_mod
 from ninaivu.runtime.host import CAPABILITIES, resolve
+from ninaivu.server import features
 from ninaivu.server.config import Config
 from ninaivu.server.settings_groups import GROUPS
 from ninaivu.storage import db
 from ninaivu.features.letters import storage as letters_store
+
+#: Before conftest.py stands in for it: every model is said to be there.
+_REAL_WHY_NOT = features._why_not
 
 LETTER = ("அன்புள்ள கண்ணன்,\nநாங்கள் 1962 மார்ச் 12 அன்று மதுரை வந்து சேர்ந்தோம். "
           "அம்மா உன்னை நினைத்துக்கொண்டே இருக்கிறாள்.\n\nஆசீர்வாதங்களுடன், அப்பா")
@@ -190,9 +194,18 @@ def test_the_tamil_voice_runs_meta_s_model_as_published(tmp_path):
 
 # --- the switch ----------------------------------------------------------------------
 
-def test_off_by_default_with_the_advanced_settings():
-    assert Config().letters_aloud is False
+def test_on_by_default_once_either_voice_is_here(monkeypatch):
     assert "letters_aloud" in GROUPS["Advanced"]
+    here = set()
+    monkeypatch.setattr(voice_mod, "ready", lambda language: None if language in here else "not downloaded")
+    monkeypatch.setattr(features, "_why_not", _REAL_WHY_NOT)
+    for voices, offered in ((set(), False), ({"en"}, True), ({"ta"}, True)):
+        here.clear()
+        here.update(voices)
+        features.forget()
+        assert features.on(Config(), "letters_aloud") is offered, voices
+    assert not features.on(Config(letters_aloud=False), "letters_aloud")
+    features.forget()
 
 
 def _a_photograph(client) -> int:

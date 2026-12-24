@@ -115,6 +115,8 @@ ALWAYS_ON: tuple[str, ...] = (
     # own device, until they choose it.
     "offline_albums",
     "event_albums",
+    # Changes nothing until it is turned on for a profile.
+    "easy_view",
     # 5.2: a repair from a good copy is always wanted, and young faces does
     # nothing until the faces feature has found faces.
     "scrub_repair", "young_faces", "describe_photos",
@@ -126,12 +128,14 @@ FOLLOW_THEIR_MODEL: tuple[str, ...] = (
     "ai_runtime", "voice_search", "colour_photos", "photo_talk", "ask_ninaivu",
     # Its switch is on that page, with the other passes over the library.
     "video_moments",
+    # Either voice, English or Tamil, is enough.
+    "letters_aloud",
 )
 #: Tuning a household never needs: config.json and the command line only.
 TUNING_ONLY: tuple[str, ...] = (
     "tuning", "lock_roots", "follow_symlinks", "import_voice_audio_only", "straighten_requires_face",
     "straighten_auto", "straighten_auto_apply", "detect_orientation", "orientation_ai",
-    "watch", "southern_hemisphere", "letters_aloud", "debug",
+    "watch", "southern_hemisphere", "debug",
     # 5.2: the device is chosen by the hardware tier, the backup's speed by its
     # hours and rate, and a mail or tailnet connection by its port and name.
     "ai_gpu", "cloud_full_speed", "notify_mac", "notify_smtp_tls", "tailnet_https",

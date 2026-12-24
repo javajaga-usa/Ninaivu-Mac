@@ -287,7 +287,7 @@ def wait_for_ready(url: str, proc: subprocess.Popen | None = None,
 #: and the tests answer what a model would have said themselves (page.route),
 #: so the server is told they are here. Only that: nothing is loaded, and the
 #: console's switches still turn each feature on and off.
-STAND_IN_MODELS = ("speech", "looking", "colour")
+STAND_IN_MODELS = ("speech", "looking", "colour", "reading")
 SERVE_WITH_MODELS_STOOD_IN = (
     "import runpy, sys\n"
     "from ninaivu.server import features\n"

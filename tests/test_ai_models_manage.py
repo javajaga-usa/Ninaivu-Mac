@@ -187,7 +187,10 @@ def test_needed_is_one_model_per_job(cfg, monkeypatch):
     assert "speech" in needed and "speech-quick" not in needed
     assert {"colour", "text-model", "vision-part"} <= set(needed)
     assert "faces-arcface" not in needed
-    assert "voice-tamil" not in needed, "letters aloud is off"
+    assert "voice-english" not in needed, "letters aloud is off"
+    cfg.letters_aloud = True
+    needed = ai_models_api.needed_models(cfg)["ids"]
+    assert "voice-english" in needed and "voice-tamil" not in needed
 
 
 def test_a_model_without_its_packages_is_listed_as_skipped(cfg, monkeypatch):
@@ -248,6 +251,9 @@ def test_download_all_brings_in_the_extras_that_are_missing(cfg, monkeypatch):
     assert "transformers" not in extras["ids"], "the Tamil voice's PyTorch is for Letters read aloud"
     assert extras["labels"]["onnxruntime"] == components.CATALOGUE["onnxruntime"]["label"]
     cfg.letters_aloud = True
+    monkeypatch.setattr(model_catalog, "installed", lambda m: False)
+    assert "transformers" not in ai_models_api.needed_extras(cfg)["ids"], "2 GB nobody asked for"
+    monkeypatch.setattr(model_catalog, "installed", lambda m: m == "voice-tamil")
     assert "transformers" in ai_models_api.needed_extras(cfg)["ids"]
 
 
