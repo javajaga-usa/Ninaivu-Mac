@@ -248,7 +248,7 @@ MODELS: dict[str, dict[str, Any]] = {
         "used_for": said("Describing photos and finding them by text. Replaces the smaller CLIP model; the library is re-indexed for search after Ninaivu restarts."),
         "licence": "Apache-2.0",
         "source": "Hugging Face timm/ViT-B-16-SigLIP2",
-        "runs_on": "CPU",
+        "runs_on": said("The graphics processor on a Mac (Metal), otherwise the processor"),
         "requires": ["torch", "open_clip", "transformers"],
         "files": [
             {"repo": "timm/ViT-B-16-SigLIP2", "revision": "eee10eff6dd8cabae2d7f379d4e8cfcd352030aa",
@@ -534,18 +534,28 @@ def total_bytes(model_id: str) -> int:
     return sum(f["bytes"] for f in MODELS[model_id]["files"])
 
 
-#: The ONNX models a Mac also runs without ONNX Runtime, written again as Core
-#: ML programs (runtime/coreml_program.py).
-ON_CORE_ML = frozenset({"lama", "upscale", "restore", "colour"})
+#: The models a Mac also runs without their packages, written again as Core ML
+#: programs (runtime/coreml_program.py; SigLIP 2, which is not an ONNX file,
+#: runtime/siglip.py).
+ON_CORE_ML = frozenset({"lama", "upscale", "restore", "colour", "siglip2"})
+CORE_ML_REPLACES = frozenset({"onnxruntime", "torch", "open_clip", "transformers"})
+
+
+def packages_not_here(model_id: str) -> list[str]:
+    """The Python packages the model names that are not installed, whether or
+    not this computer has another way to run it."""
+    import importlib.util
+    return [name for name in MODELS[model_id]["requires"] if importlib.util.find_spec(name) is None]
 
 
 def missing_packages(model_id: str) -> list[str]:
-    import importlib.util
-    missing = [name for name in MODELS[model_id]["requires"] if importlib.util.find_spec(name) is None]
-    if "onnxruntime" in missing and model_id in ON_CORE_ML:
+    """The packages that keep the model from running on this computer."""
+    missing = packages_not_here(model_id)
+    if missing and model_id in ON_CORE_ML:
         from ..runtime import coreml_program                       # noqa: PLC0415
         if coreml_program.ready():
-            missing.remove("onnxruntime")
+            # Core ML stands in for the package that would run the model.
+            missing = [name for name in missing if name not in CORE_ML_REPLACES]
     return missing
 
 

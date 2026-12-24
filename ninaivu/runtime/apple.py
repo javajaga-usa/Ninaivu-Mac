@@ -622,63 +622,77 @@ def run_net(model: str | Path, b64: str, shape: tuple[int, ...], *, scale: float
             for name, row in answer["outputs"].items()}
 
 
-# The large programs (runtime/coreml_program.py) have a helper of their own.
-# Together they hold gigabytes, so it is ended when nobody has used one for a
-# while, and the memory goes back; and a picture being restored for seconds
-# does not keep a question to Vision waiting.
-_program_lock = threading.Lock()
-_program_helper: "_Helper | None" = None
-_program_idle: "threading.Timer | None" = None
+class _Programs:
+    """A helper process for large Core ML programs (runtime/coreml_program.py).
+
+    Together they hold gigabytes, so it is ended when nobody has used one for
+    a while, and the memory goes back; and a picture being restored for
+    seconds does not keep a question to Vision waiting.
+    """
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.helper: "_Helper | None" = None
+        self.idle: "threading.Timer | None" = None
+
+    def end(self, idle: "threading.Timer | None" = None) -> None:
+        with self.lock:
+            if idle is not None and idle is not self.idle:
+                return                                      # used again meanwhile
+            if self.idle is not None:
+                self.idle.cancel()
+            if self.helper is not None:
+                self.helper.close()
+            self.helper = self.idle = None
+
+    def ask(self, path: Path, request: dict[str, Any]) -> dict[str, Any]:
+        """One answer, with the lock held by the caller."""
+        if self.idle is not None:
+            self.idle.cancel()
+            self.idle = None
+        if self.helper is None or not self.helper.alive():
+            self.helper = _Helper(path)
+        try:
+            answer = self.helper.ask(request, TIMEOUTS["program"])
+        except (TimeoutError, EOFError, OSError, ValueError) as exc:
+            self.helper.close()
+            self.helper = None
+            raise RuntimeError(f"Core ML gave no answer: {exc}") from exc
+        self.idle = timer = threading.Timer(PROGRAM_IDLE, lambda: self.end(timer))
+        timer.daemon = True
+        timer.start()
+        return answer
 
 
-def _end_programs(idle: "threading.Timer | None" = None) -> None:
-    global _program_helper, _program_idle
-    with _program_lock:
-        if idle is not None and idle is not _program_idle:
-            return                                          # used again meanwhile
-        if _program_idle is not None:
-            _program_idle.cancel()
-        if _program_helper is not None:
-            _program_helper.close()
-        _program_helper = _program_idle = None
+#: One for the pictures being repaired and one for search, so that a search
+#: does not wait for a picture that takes seconds.
+_programs = {"pictures": _Programs(), "search": _Programs()}
 
 
 def end_programs() -> None:
     """Unload the large Core ML programs now, once any running one is done."""
-    _end_programs()
+    for programs in _programs.values():
+        programs.end()
 
 
 def run_program(model: str | Path, given: dict[str, tuple[bytes, tuple[int, ...]]], *,
-                units: str = "gpu") -> dict[str, tuple[bytes, list[int]]]:
+                units: str = "gpu", keep: str = "pictures") -> dict[str, tuple[bytes, list[int]]]:
     """A compiled Core ML program run on 32-bit floats: each input's bytes
-    and shape by name, and each output's. Raises ``RuntimeError``."""
+    and shape by name, and each output's. *keep* names the helper that keeps
+    it loaded. Raises ``RuntimeError``."""
     import tempfile                                            # noqa: PLC0415
-    global _program_helper, _program_idle
     if not wanted() or (path := binary()) is None:
         raise RuntimeError("Core ML is not available in this process")
+    programs = _programs[keep]
     # The pictures pass through files only this user can read, gone at once.
-    with _program_lock, tempfile.TemporaryDirectory(prefix="ninaivu-program-") as folder:
-        if _program_idle is not None:
-            _program_idle.cancel()
-            _program_idle = None
+    with programs.lock, tempfile.TemporaryDirectory(prefix="ninaivu-program-") as folder:
         inputs = {}
         for name, (data, shape) in given.items():
             place = Path(folder) / f"{name}.in"
             place.write_bytes(data)
             inputs[name] = {"path": str(place), "shape": [int(n) for n in shape]}
-        if _program_helper is None or not _program_helper.alive():
-            _program_helper = _Helper(path)
-        try:
-            answer = _program_helper.ask({"op": "program", "path": str(model), "inputs": inputs,
-                                          "out": folder, "units": units}, TIMEOUTS["program"])
-        except (TimeoutError, EOFError, OSError, ValueError) as exc:
-            _program_helper.close()
-            _program_helper = None
-            raise RuntimeError(f"Core ML gave no answer: {exc}") from exc
-        _program_idle = threading.Timer(PROGRAM_IDLE, lambda: _end_programs(timer))
-        timer = _program_idle
-        timer.daemon = True
-        timer.start()
+        answer = programs.ask(path, {"op": "program", "path": str(model), "inputs": inputs,
+                                     "out": folder, "units": units})
         if not answer.get("ok"):
             raise RuntimeError(str(answer.get("error") or "Core ML gave no answer"))
         return {name: ((Path(folder) / f"{name}.f32").read_bytes(), [int(n) for n in shape])

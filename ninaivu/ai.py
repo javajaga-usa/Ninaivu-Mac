@@ -370,6 +370,8 @@ class ClipEngine(Engine):
     nsfw_threshold: float | None = None     # None: use the configured nsfw_threshold
     #: SigLIP scores the explicit-content prompts as independent probabilities.
     sigmoid_scores = False
+    #: What the model multiplies a cosine by, and adds to it, to make a score.
+    logit_scale, logit_bias = 100.0, 0.0
 
     def __init__(self, model_name: str, pretrained: str, device: str | None = None,
                  tokenizer_dir: str | None = None, pretrained_label: str | None = None,
@@ -424,30 +426,35 @@ class ClipEngine(Engine):
             self.tokenizer = open_clip.get_tokenizer(model_name)
         # Stable across machines: a local weights path must not become part of it.
         self.model_id = f"{model_name}/{pretrained_label or pretrained}"
+        self.logit_scale = float(self.model.logit_scale.exp().detach())
         if getattr(self.model, "logit_bias", None) is not None:
-            # SigLIP. Measured on real photographs with ViT-B-16-SigLIP2: a
-            # correct description scores a cosine of about 0.08-0.16, unrelated
-            # text -0.03-0.07 (CLIP: roughly 0.25 against 0.15). These keep the
-            # matches and drop most of the rest.
-            self.search_floor = 0.075
-            self.tag_threshold = 0.085
-            # CLIP's explicit-content check compares a photo against safe and
-            # unsafe descriptions with a softmax. SigLIP's cosines are so close
-            # together that the softmax is nearly even: a plain blue image
-            # scored 0.70 and an ordinary face 0.76, both over the 0.6 line.
-            # SigLIP is trained to give each description its own probability,
-            # so the score is the highest probability of any unsafe one. On
-            # ordinary photographs, faces and flat colours that was at most
-            # 0.0003; flagging at 0.01 leaves a wide margin. How reliably it
-            # catches explicit photographs was not measured.
-            self.sigmoid_scores = True
-            self.nsfw_threshold = 0.01
+            self.logit_bias = float(self.model.logit_bias.detach())
+            self._on_siglips_scale()
         self._text_lock = threading.Lock()
 
         self.concept_matrix = self._embed_prompts(FLAT_CONCEPTS)
         self.nsfw_matrix = self._embed_prompts(NSFW_PROMPTS, templates=("{}",))
 
     # -- helpers ----------------------------------------------------------
+    def _on_siglips_scale(self) -> None:
+        # SigLIP. Measured on real photographs with ViT-B-16-SigLIP2: a
+        # correct description scores a cosine of about 0.08-0.16, unrelated
+        # text -0.03-0.07 (CLIP: roughly 0.25 against 0.15). These keep the
+        # matches and drop most of the rest.
+        self.search_floor = 0.075
+        self.tag_threshold = 0.085
+        # CLIP's explicit-content check compares a photo against safe and
+        # unsafe descriptions with a softmax. SigLIP's cosines are so close
+        # together that the softmax is nearly even: a plain blue image
+        # scored 0.70 and an ordinary face 0.76, both over the 0.6 line.
+        # SigLIP is trained to give each description its own probability,
+        # so the score is the highest probability of any unsafe one. On
+        # ordinary photographs, faces and flat colours that was at most
+        # 0.0003; flagging at 0.01 leaves a wide margin. How reliably it
+        # catches explicit photographs was not measured.
+        self.sigmoid_scores = True
+        self.nsfw_threshold = 0.01
+
     def _embed_prompts(self, prompts: Sequence[str],
                        templates: Sequence[str] = TEMPLATES):
         torch = self.torch
@@ -481,12 +488,20 @@ class ClipEngine(Engine):
 
     def embed_images(self, images: Sequence[Any]):
         """Unit vectors for already-open PIL images, one row each."""
+        return self._picture_rows([self.preprocess(image) for image in images])
+
+    def _picture_rows(self, prepared: Sequence[Any]):
+        """Unit vectors for pictures :attr:`preprocess` made ready."""
         torch = self.torch
-        batch = torch.stack([self.preprocess(image) for image in images])
         with self._gpu_lock, torch.no_grad():
-            feats = self.model.encode_image(batch.to(self.device))
+            feats = self.model.encode_image(torch.stack(list(prepared)).to(self.device))
             feats = feats / feats.norm(dim=-1, keepdim=True)
             return feats.cpu().numpy().astype("float32")
+
+    @staticmethod
+    def _rows(matrix: Any):
+        """The prompts' vectors as NumPy's, wherever the model keeps them."""
+        return matrix if isinstance(matrix, np.ndarray) else matrix.cpu().numpy()
 
     def _load(self, path: Path):
         """(heuristic tags, model input) for one photograph, or None."""
@@ -517,7 +532,6 @@ class ClipEngine(Engine):
     # -- main -------------------------------------------------------------
     def analyse(self, paths: Sequence[Path], *, tag_threshold: float = 0.18,
                 max_tags: int = 8, prepared: list | None = None) -> list[dict[str, Any]]:
-        torch = self.torch
         tensors, valid, heuristics = [], [], []
         if prepared is None or len(prepared) != len(paths):
             prepared = self.prepare(paths)
@@ -536,23 +550,16 @@ class ClipEngine(Engine):
         if not tensors:
             return results
 
-        with self._gpu_lock, torch.no_grad():
-            batch = torch.stack(tensors).to(self.device)
-            feats = self.model.encode_image(batch)
-            feats = feats / feats.norm(dim=-1, keepdim=True)
-
-            concept_sim = feats @ self.concept_matrix.T
-            if self.sigmoid_scores:
-                logits = (self.model.logit_scale.exp() * (feats @ self.nsfw_matrix[NSFW_UNSAFE_FROM:].T)
-                          + self.model.logit_bias)
-                nsfw_t = torch.sigmoid(logits).max(dim=-1).values
-            else:
-                nsfw_logits = 100.0 * (feats @ self.nsfw_matrix.T)
-                nsfw_t = nsfw_logits.softmax(dim=-1)[:, NSFW_UNSAFE_FROM:].sum(dim=-1)
-
-        feats_np = feats.cpu().numpy().astype("float32")
-        sims = concept_sim.cpu().numpy()
-        nsfw = nsfw_t.cpu().numpy()
+        feats_np = self._picture_rows(tensors)
+        sims = feats_np @ self._rows(self.concept_matrix).T
+        unsafe = feats_np @ self._rows(self.nsfw_matrix).T
+        if self.sigmoid_scores:
+            logits = self.logit_scale * unsafe[:, NSFW_UNSAFE_FROM:] + self.logit_bias
+            nsfw = (1.0 / (1.0 + np.exp(-logits))).max(axis=-1)
+        else:
+            logits = 100.0 * unsafe
+            odds = np.exp(logits - logits.max(axis=-1, keepdims=True))
+            nsfw = odds[:, NSFW_UNSAFE_FROM:].sum(axis=-1) / odds.sum(axis=-1)
 
         cursor = 0
         for i, ok in enumerate(valid):
@@ -585,6 +592,44 @@ class ClipEngine(Engine):
             }
             cursor += 1
         return results
+
+
+class CoreMLClipEngine(ClipEngine):
+    """SigLIP 2 on a Mac's own Core ML (runtime/siglip.py), with none of
+    PyTorch, open_clip and transformers.
+
+    Its vectors are PyTorch's to within rounding, so they are stored under the
+    same model id: an index either one made is searched, and added to, by the
+    other.
+    """
+
+    def __init__(self, folder: Path, *, gpu: bool = True) -> None:
+        from .runtime import siglip                              # noqa: PLC0415
+        self._siglip = siglip.SigLip(folder, gpu=gpu)
+        self.preprocess = siglip.prepared
+        #: As PyTorch names a Mac's graphics processor, which the Performance
+        #: page and :attr:`reads_ahead` go by.
+        self.device = "mps" if gpu else "cpu"
+        self.model_id = f"ViT-B-16-SigLIP2/{SIGLIP2_LABEL}"
+        self.logit_scale, self.logit_bias = self._siglip.scale, self._siglip.bias
+        self._on_siglips_scale()
+        self.concept_matrix = self._embed_prompts(FLAT_CONCEPTS)
+        self.nsfw_matrix = self._embed_prompts(NSFW_PROMPTS, templates=("{}",))
+
+    def _embed_prompts(self, prompts: Sequence[str],
+                       templates: Sequence[str] = TEMPLATES):
+        rows = self.embed_texts([tpl.format(prompt) for prompt in prompts for tpl in templates])
+        mean = rows.reshape(len(prompts), len(templates), -1).mean(axis=1)
+        return mean / np.linalg.norm(mean, axis=-1, keepdims=True)
+
+    def encode_text(self, query: str):
+        return self._siglip.sentences([query])[0]
+
+    def embed_texts(self, texts: Sequence[str]):
+        return self._siglip.sentences(list(texts))
+
+    def _picture_rows(self, prepared: Sequence[Any]):
+        return self._siglip.pictures(np.stack(list(prepared)))
 
 
 # ---------------------------------------------------------------------------
@@ -826,13 +871,30 @@ def vision_print(path: Any) -> bytes | None:
 
 
 def siglip2_ready(cfg: Any) -> bool:
-    """Whether search can run on SigLIP 2 through PyTorch: the model is
-    downloaded, its packages are here, and the household has not named
-    another model."""
+    """Whether search can run on SigLIP 2: the model is downloaded, Core ML
+    or PyTorch is here to run it, and the household has not named another
+    model."""
     from .media import model_catalog                             # noqa: PLC0415
     return ((getattr(cfg, "clip_model", "auto") or "auto") == "auto"
             and model_catalog.installed("siglip2")
             and not model_catalog.missing_packages("siglip2"))
+
+
+def siglip2_engine(cfg: Any) -> ClipEngine:
+    """The downloaded SigLIP 2, on Core ML where this Mac has it and on
+    PyTorch otherwise. Core ML first even where PyTorch is installed: it is
+    what the released app has, so a checkout runs what the family runs."""
+    from .media import model_catalog                             # noqa: PLC0415
+    from .runtime import coreml_program                          # noqa: PLC0415
+    gpu = bool(getattr(cfg, "ai_gpu", True))
+    if coreml_program.ready():
+        try:
+            return CoreMLClipEngine(model_catalog.models_root() / "siglip2", gpu=gpu)
+        except Exception as exc:  # noqa: BLE001 - PyTorch may still run it
+            if model_catalog.packages_not_here("siglip2"):
+                raise
+            log.warning("Core ML could not run SigLIP 2, so PyTorch does: %s", exc)
+    return ClipEngine(*clip_choice(cfg), gpu=gpu)
 
 
 def apple_search_ready() -> bool:
@@ -885,16 +947,17 @@ def build_engine(cfg: Any, force: bool = False) -> Engine:
         if choice == "auto":
             choice = getattr(cfg, "ai_engine_resolved", None) or "clip"
 
+        why_not: Exception | None = None
         if choice == "clip" and siglip2_ready(cfg):
             # SigLIP 2 compares the words with the picture itself; Apple's
             # way below compares them with a few labels. So the model goes
             # first wherever it has been downloaded.
             try:
-                _engine = ClipEngine(*clip_choice(cfg),
-                                     gpu=bool(getattr(cfg, "ai_gpu", True)))
+                _engine = siglip2_engine(cfg)
                 log.info("image model ready: %s on %s", _engine.model_id, _engine.device)
                 return _engine
             except Exception as exc:  # noqa: BLE001
+                why_not = exc
                 log.warning("SigLIP 2 is downloaded but could not be loaded: %s", exc)
 
         # An index SigLIP 2 made is not thrown away because the model would not
@@ -911,6 +974,8 @@ def build_engine(cfg: Any, force: bool = False) -> Engine:
 
         if choice == "clip":
             try:
+                if why_not is not None:                    # tried above, and why it failed
+                    raise why_not
                 _engine = ClipEngine(*clip_choice(cfg),
                                      gpu=bool(getattr(cfg, "ai_gpu", True)))
                 log.info("image model ready: %s on %s", _engine.model_id, _engine.device)
@@ -957,9 +1022,18 @@ def clip_choice(cfg: Any) -> tuple[Any, ...]:
                 str(folder), SIGLIP2_LABEL)
     if (made_by := index_search_model(cfg)).startswith("ViT-B-16-SigLIP2"):
         # An index brought from a computer that had SigLIP 2, to one that
-        # has not downloaded it. ViT-B-32 here would throw every vector away
-        # and tag the whole library again with the weaker model: the light
-        # engine instead, with the vectors kept for when SigLIP 2 is here.
+        # has not downloaded it or cannot run it. ViT-B-32 here would throw
+        # every vector away and tag the whole library again with the weaker
+        # model: the light engine instead, with the vectors kept for when
+        # SigLIP 2 is here.
+        if model_catalog.installed("siglip2"):
+            missing = model_catalog.missing_packages("siglip2")
+            raise RuntimeError(
+                f"the search vectors in this index were made by {made_by}. It is downloaded, "
+                "but Core ML cannot run it here"
+                + (f" and these Python packages are not installed: {', '.join(missing)}"
+                   if missing else "")
+                + "; the vectors are kept, and search by description comes back once it can run")
         raise RuntimeError(
             f"the search vectors in this index were made by {made_by}, which is not "
             "downloaded on this computer; they are kept, and search by description "

@@ -182,10 +182,9 @@ def scorer_for(engine: Any) -> Scorer | None:
     embed = getattr(inner, "embed_texts", None)
     if threshold is not None and embed is not None:
         matrix = np.asarray(embed(list(SCREEN_PROMPTS) + list(PHOTO_PROMPTS)))
-        model = getattr(inner, "model", None)
         scale = 100.0
         try:
-            scale = float(model.logit_scale.exp().detach())
+            scale = float(inner.logit_scale)
         except Exception:                                  # noqa: BLE001
             pass
         scorer = Scorer(model_id, matrix, scale, threshold)

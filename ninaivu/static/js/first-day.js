@@ -321,13 +321,15 @@ export class FirstDay {
       body.append(row, el('p', 'hint', hint));
     }
 
-    // The image model is not installed at the first start any more: it is
-    // about 2 GB, so it is offered here, sized, and fetched only on a press.
+    // The image model is not here at the first start: it is a large download,
+    // so it is offered here, sized, and fetched only on a press.
     const image = this.state.image_model || {};
     const box = el('div', 'fd-image-model');
     box.append(el('strong', null, i18n.t('Search by description')),
       el('p', 'hint', image.present
         ? i18n.t('Installed. Photographs are tagged and can be found by what is in them.')
+        : image.model
+        ? i18n.t('Find “the beach at sunset” without anybody tagging it, and get tags and descriptions. The model is a 1.5 GB download.')
         : i18n.t('Find “the beach at sunset” without anybody tagging it, and get tags and descriptions. About 2 GB, then the model itself at the next start. Worth it on a computer with 8 GB of memory or a graphics card; smaller ones keep the light search.')));
     if (!image.present) {
       const add = el('button', 'btn', image.installing ? i18n.t('Installing…') : i18n.t('Add search by description'));
@@ -336,9 +338,12 @@ export class FirstDay {
       add.onclick = async () => {
         add.disabled = true;
         try {
-          await this.json('/api/admin/components/image-model/install', { method: 'POST', body: {} });
+          await this.json(image.model ? `/api/admin/ai-models/${image.model}/download`
+            : '/api/admin/components/image-model/install', { method: 'POST', body: {} });
           add.textContent = i18n.t('Installing…');
-          this.toast(i18n.t('Installing in the background. Restart Ninaivu when Home & extensions → Extras says it is done.'));
+          this.toast(image.model
+            ? i18n.t('Downloading in the background. Restart Ninaivu when the AI models page says it is done.')
+            : i18n.t('Installing in the background. Restart Ninaivu when Home & extensions → Extras says it is done.'));
         } catch (exc) {
           add.disabled = false;
           this.toast(exc.message, true);

@@ -142,6 +142,7 @@ MESSAGES = (
     said('Connect the Google account first.'),
     said('Copying the library to the drive.'),
     said('Core ML is not available in this process'),
+    said("Core ML's answer is not a vector"),
     said('Could not parse Gemini image analysis output.'),
     said('Could not start the restart: {exc}'),
     said('Cover asset not accessible'),
