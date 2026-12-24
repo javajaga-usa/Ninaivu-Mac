@@ -106,7 +106,9 @@ def launcher(folder: Path) -> Path:
 def base_env(home: Path) -> dict[str, str]:
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("NINAIVU_", "PYTHON"))}
-    env.update(HOME=str(home), NINAIVU_NO_DIALOG="1")
+    # Off this Mac's own Spotlight, desktop and Applications (check_portable.py).
+    env.update(HOME=str(home), NINAIVU_NO_DIALOG="1", NINAIVU_SPOTLIGHT="0",
+               NINAIVU_MAC_WIDGETS="0", NINAIVU_MAC_NOTICES="0", NINAIVU_MAC_APP="0")
     return env
 
 

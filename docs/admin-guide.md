@@ -125,8 +125,7 @@ half minute is shown again.
   the firewall does: the Mac's firewall (and *Block all incoming
   connections*).
 - **Drives.** Every folder Ninaivu keeps something in is there: the library
-  folders, its own folder, the copies of the index, the second copy and, on a
-  Secondary, the originals folder. A folder on a drive that is not plugged in
+  folders, its own folder, the copies of the index and the second copy. A folder on a drive that is not plugged in
   is named by the drive. One line per disk says how much is free, and warns
   when a disk is nearly full or when the copies of the index share the
   index's disk.
@@ -1137,9 +1136,7 @@ goes on.
 Ninaivu refuses a folder with no index in it (moving this index somewhere is
 **Move the index**, above), the folder it uses now, an index another Ninaivu
 is using, one a newer Ninaivu last opened, and one that has itself moved
-elsewhere. The setting is never written into `config.json`, and is not
-offered on the Secondary, whose family view is a read-only copy that follows
-the Primary.
+elsewhere. The setting is never written into `config.json`.
 
 ## Environment variables and the state folder
 

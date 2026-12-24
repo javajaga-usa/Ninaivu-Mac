@@ -266,7 +266,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
         "bytes": 920_000_000,
         "for_models": True,
         "label": said("Letters read aloud in Tamil"),
-        "used_for": said("Runs the Tamil voice that reads an old letter aloud (Letters read aloud, Advanced settings): transformers on PyTorch, in the engine's own process. About 920 MB installed with PyTorch; the voice itself is on the AI models page."),
+        "used_for": said("Runs the Tamil voice that reads an old letter aloud (Letters read aloud): transformers on PyTorch, in the engine's own process. About 920 MB installed with PyTorch; the voice itself is on the AI models page."),
         "present": _packages_present("torch", "transformers"),
         "requirement": "transformers>=5.27.1,<6",
         "also": ["--index-url", "https://download.pytorch.org/whl/cpu", "torch>=2.15.0,<3"],

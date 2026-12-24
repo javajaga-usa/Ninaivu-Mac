@@ -31,6 +31,9 @@ final class PanelApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuI
     }
 
     static func run(_ arguments: [String]) {
+        // Scroll bars show only while something scrolls, with a mouse plugged in
+        // too. A default, so "Always" chosen in System Settings still wins.
+        UserDefaults.standard.register(defaults: ["AppleShowScrollBars": "WhenScrolling"])
         let application = NSApplication.shared
         let delegate = PanelApp(arguments: arguments)
         application.delegate = delegate

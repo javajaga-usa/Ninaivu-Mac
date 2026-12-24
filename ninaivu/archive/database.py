@@ -990,15 +990,6 @@ def finished_sizes_among(sizes, destination_root=None):
     return count, total
 
 
-def finished_size(source_path):
-    """The size recorded for *source_path* if it is finished with, else None."""
-    states = ','.join('?' * len(TERMINAL_STATUSES))
-    row = get_db().execute(
-        f'SELECT size FROM files WHERE source_path=? AND status IN ({states})',
-        (source_path, *TERMINAL_STATUSES)).fetchone()
-    return None if row is None else int(row['size'] or 0)
-
-
 def clear_plan_rows():
     """
     Drop the predictions a dry run left behind. They describe what *would*

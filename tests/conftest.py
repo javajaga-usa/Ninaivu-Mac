@@ -1,6 +1,7 @@
 import os
 import shutil
 import sys
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -19,6 +20,10 @@ os.environ.setdefault("NINAIVU_APPLE_AI", "0")
 os.environ.setdefault("NINAIVU_MAC_NOTICES", "0")
 # Nor puts a Ninaivu.app in their Applications folder (desktop/mac_app.py).
 os.environ.setdefault("NINAIVU_MAC_APP", "0")
+
+# Nor touches what the family's own Ninaivu shows on this Mac's desktop, one
+# folder for the whole account (runtime/widgets.py).
+os.environ.setdefault("NINAIVU_WIDGETS_DIR", os.path.join(tempfile.gettempdir(), f"ninaivu-test-widgets-{os.getpid()}"))
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

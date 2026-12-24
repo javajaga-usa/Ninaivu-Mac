@@ -154,7 +154,6 @@ folder in the state folder (`backup-drill/`):
 - **Second disk**: read off the disk.
 - **Off-site copy**: fetched and decrypted.
 - **Google Drive**: downloaded through the same checks a real restore makes.
-- **The Secondary**: read back there over the pairing.
 - **Index backup**: the newest one unpacked and opened.
 
 Each photograph is checked against the library's content fingerprint, not
@@ -186,7 +185,7 @@ folder: it restores there and removes the folder afterwards.
 
 Admin → Health → **Backup health** shows the library and each place a copy is
 kept as rows of their own: the **library** (the originals), the **second
-disk**, **Google Drive**, the **off-site copy** and **the Secondary**. A
+disk**, **Google Drive** and the **off-site copy**. A
 photograph is one fingerprint, however many files in the library have its
 bytes, and it may be kept at several places at once.
 
@@ -197,7 +196,7 @@ For each place:
 - **Uploaded**: the other end took the file.
 - **Checked**: the copy's contents were compared with the photograph within
   the last 90 days. The second disk reads every file back after copying and
-  the whole disk on a schedule; the Secondary confirms each fingerprint.
+  the whole disk on a schedule.
   Google Drive and the off-site bucket only confirm they received the right
   number of bytes, so for them this is shown as unknown, not as good news.
 - **Restored**: the last backup drill's sample from it, and how many matched.

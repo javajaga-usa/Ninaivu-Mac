@@ -3,7 +3,9 @@ stopped and lets new files be indexed, a library move that stops every job
 writing under the old folder, and an HTTPS listener with a bound.
 """
 
+import errno
 import socket
+import ssl
 import threading
 import time
 from pathlib import Path
@@ -235,6 +237,23 @@ def test_connections_beyond_the_bound_wait_and_idle_ones_are_closed(monkeypatch)
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_a_browser_that_has_gone_is_not_a_fault(monkeypatch):
+    """macOS says "Invalid argument" on a connection closed at the other end:
+    each one was a traceback in the log and a problem on the console."""
+    answers = [OSError(errno.EINVAL, "no"), ssl.SSLError("a failure"), OSError(errno.EIO, "no")]
+
+    def refused(*_):
+        raise answers.pop(0)
+    monkeypatch.setattr(ssl.SSLSocket, "recv_into", refused)
+    gone = http.HangingUpSocket.__new__(http.HangingUpSocket)
+    for _ in range(2):
+        with pytest.raises(ConnectionResetError):
+            gone.recv_into(bytearray(4))
+    with pytest.raises(OSError) as other:
+        gone.recv_into(bytearray(4))
+    assert other.value.errno == errno.EIO
 
 
 def test_a_full_listener_still_stops():

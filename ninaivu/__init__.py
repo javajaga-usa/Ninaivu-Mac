@@ -47,7 +47,7 @@ from .server.config import Config
 from .scan_plan import ScanPlanning
 from . import extensions
 
-__version__ = "1.1.2"
+__version__ = "1.1.3"
 
 
 #: Ninaivu-Mac counts its own versions from 1.0.0. It began from the original
@@ -543,12 +543,6 @@ class Services(ScanPlanning):
             except Exception:                                      # noqa: BLE001
                 logging.getLogger(__name__).debug("the straightening survey did not start",
                                                   exc_info=True)
-
-    def _file_phone_backups(self, conn, user_id: int) -> None:
-        """File a person's staged phone backups, the indexer stood down once,
-        as the family app does when a phone has finished (api_phone_backup)."""
-        from .api import api_phone_backup                       # noqa: PLC0415
-        api_phone_backup._file(conn, self.cfg, self.scanner, user_id, user_id)  # noqa: SLF001
 
     def _confirm_face(self, conn, face_id: int, person_id: int) -> None:
         """A face named from a sidecar: confirmed as a person here would, with

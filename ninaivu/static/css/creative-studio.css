@@ -195,7 +195,7 @@
 #creative-studio .cs-rail-body {
   flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
   padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 22px;
-  scrollbar-width: thin; scrollbar-color: var(--cs-line-bright) transparent;
+  scrollbar-width: thin; --bar: var(--cs-line-bright);
 }
 #creative-studio section > :first-child { margin-top: 0; }
 #creative-studio .cs-group-title {
@@ -290,7 +290,7 @@
 #creative-studio .cs-foot .cs-row > * { flex: 1 1 0; }
 #creative-studio .cs-note { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--cs-dim); text-wrap: pretty; }
 
-#creative-studio .cs-stage, #creative-studio .cs-strip, #creative-studio .cs-picker, #creative-studio .cs-modes { scrollbar-color: var(--cs-line-bright) transparent; }
+#creative-studio .cs-stage, #creative-studio .cs-strip, #creative-studio .cs-picker, #creative-studio .cs-modes { --bar: var(--cs-line-bright); }
 
 /* -- Phones: the whole screen, clear of the notch and the home bar ---------
    The breakpoints are Sudar's, so the studio and the editor under it change

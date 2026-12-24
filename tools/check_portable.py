@@ -1,6 +1,6 @@
 """A built portable Ninaivu, checked end to end the way a household uses it.
 
-    python tools/check_portable.py check DOWNLOAD [--work DIR] [--no-ai]
+    python tools/check_portable.py check DOWNLOAD [--work DIR] [--no-ai] [--no-window]
 
 DOWNLOAD is what a release attaches (the Mac .zip) or a folder one was unpacked to. Only the standard library here, and
 the Python inside the download for everything else: nothing on the machine
@@ -18,8 +18,9 @@ running this is what is being checked.
    first administrator is made, and every photograph and the video are
    indexed, with the capture date from EXIF, a thumbnail each, the video's
    length and poster, and names in Tamil and with accents;
-4. the AI models page: ONNX Runtime installed from the Extras list into the
-   folder's own Python, a model downloaded, and run once on a picture;
+4. the AI models page: search by description run on Core ML, and one press
+   of Get bringing a voice with the software it runs on, used, and the app
+   itself left as it was;
 5. a second start on the same folder, and not one photograph changed;
 6. the download's one starter opened, as a double-click opens it
    (``Ninaivu.app``): the
@@ -148,6 +149,11 @@ def without_ffmpeg(path: str) -> str:
     return os.pathsep.join(kept)
 
 
+#: What keeps the check's library off the Mac it runs on.
+MAC_STAYS_OUT = {"NINAIVU_SPOTLIGHT": "0", "NINAIVU_MAC_WIDGETS": "0",
+                 "NINAIVU_MAC_NOTICES": "0", "NINAIVU_MAC_APP": "0"}
+
+
 class Portable:
     """One unpacked download: its Python and what its launcher tells it."""
 
@@ -158,6 +164,9 @@ class Portable:
         base = {key: value for key, value in os.environ.items()
                 if not key.startswith(("NINAIVU_", "PYTHON"))}
         base.update(NINAIVU_NO_DIALOG="1")
+        # Spotlight is the Mac account's whatever HOME says, and its items go
+        # by a photograph's number, so the check's would replace the family's.
+        base.update(MAC_STAYS_OUT)
         base["HOME"] = str(home)
         done = subprocess.run([str(self.launcher()), "--where"], env=base, cwd=str(WORK),
                               capture_output=True, text=True, timeout=120)
@@ -305,20 +314,24 @@ pictures = engine.embed_images([Image.new("RGB", (320, 240), name) for name in n
 print(type(engine).__name__, engine.model_id, (pictures @ words.T).argmax(axis=1).tolist())
 """
 
-RUN_MODEL = r"""
+#: A letter read aloud by the download's own Python, with the software it
+#: runs on found where Ninaivu keeps it (media/packages.py).
+READ_ALOUD = r"""
 import sys
-import numpy as np
-import onnxruntime
-session = onnxruntime.InferenceSession(sys.argv[1], providers=["CPUExecutionProvider"])
-given = session.get_inputs()[0]
-dtype = np.float16 if "float16" in given.type else np.float32
-picture = np.random.rand(1, 3, 32, 32).astype(dtype)
-out = session.run(None, {given.name: picture})[0]
-print(onnxruntime.__version__, list(out.shape))
+from ninaivu.media import model_catalog, packages
+from ninaivu.runtime import voice
+model_catalog.configure(sys.argv[1])
+import sherpa_onnx
+why = voice.ready("en")
+if why:
+    sys.exit(why)
+kept = voice._load({})
+told = voice.speak(kept, sentences=[{"text": "Dear children, we are all well here."}], language="en", out=sys.argv[2])
+print(round(told["duration"], 1), sherpa_onnx.__file__.startswith(str(packages.site_folder())))
 """
 
 
-def check_inside(portable: Portable) -> dict:
+def check_inside(portable: Portable, *, windows: bool = True) -> dict:
     step("What the system would otherwise need installed is inside the download")
     # With every ffmpeg on the PATH taken away, as on a computer that has none.
     bare = {**portable.env, "PATH": without_ffmpeg(portable.env.get("PATH", ""))}
@@ -349,7 +362,7 @@ def check_inside(portable: Portable) -> dict:
     expect(not unknown, f"every other model has what it needs, here or in Extras {unknown or ''}".rstrip())
     for model_id, names in lacking.items():
         print(f"   {model_id} waits for Extras: {', '.join(sorted({FROM_EXTRAS[n] for n in names}))}")
-    if sys.platform == "darwin" or os.environ.get("DISPLAY"):
+    if windows and (sys.platform == "darwin" or os.environ.get("DISPLAY")):
         shown = portable.run(PANEL, timeout=120).strip().splitlines()[-1]
         expect(shown.startswith("panel"), f"the Control Panel opens and draws ({shown})")
     return found
@@ -587,63 +600,46 @@ def search_by_description(portable: Portable, server: Server) -> bool:
     return True
 
 
-class NoBuildYet(Exception):
-    """ONNX Runtime publishes no build for the download's Python yet."""
+def app_files(folder: Path) -> dict[str, tuple[int, int]]:
+    """Every file of the app, with its size and time."""
+    app = folder / "Ninaivu.app"
+    return {str(f.relative_to(app)): (f.stat().st_size, f.stat().st_mtime_ns)
+            for f in app.rglob("*") if f.is_file() and not f.is_symlink()}
 
 
-def ai_models(portable: Portable, server: Server) -> bool:
-    """The ONNX models, end to end; False, said and not failed, when ONNX
-    Runtime has no build for this Python yet (Ninaivu-Mac runs Python 3.15, and
-    its own AI is Apple's, which needs no download)."""
-    step("The AI models page: ONNX Runtime from Extras, a model, and a run")
-    status, body = server.console.post("/api/admin/components/onnxruntime/install")
-    expect(status in (200, 202), f"ONNX Runtime install started ({status} {body!r:.300})")
+def one_feature(portable: Portable, server: Server) -> None:
+    """One Get on the AI models page: a model and the software it runs on
+    together, used, and nothing put inside the app, which an update replaces."""
+    step("The AI models page: one feature got, its model and its software, and used")
+    before = app_files(portable.folder)
+    status, body = server.console.post("/api/admin/ai-models/features/read-english/get")
+    expect(status == 202, f"letters read aloud in English is on its way ({status} {body!r:.200})")
+    expect(body.get("extras_started") == ["sherpa_onnx"], "with the software it runs on")
 
-    def installed():
-        status, body = server.console.get("/api/admin/components")
-        entry = {c["id"]: c for c in body["components"]}["onnxruntime"]
-        if (entry["status"] == "failed" or entry.get("error")) and \
-                "No build of this exists" in str(entry.get("error")):
-            raise NoBuildYet(entry.get("error"))
-        if entry["status"] == "failed" or entry.get("error"):
-            raise Failed(f"ONNX Runtime did not install: {entry.get('error')}\n" + "\n".join(entry.get("log", [])[-30:]))
-        return entry if entry["installed"] or entry["status"] == "installed" else None
+    def ready():
+        _, body = server.console.get("/api/admin/ai-models")
+        entry = {f["id"]: f for f in body["features"]}["read-english"]
+        if entry["state"] in ("failed", "cannot"):
+            raise Failed(f"it was not got: {entry['error'] or entry['cannot']}")
+        return entry["state"] in ("ready", "restart") or None
 
-    try:
-        wait_for("ONNX Runtime installed", installed, AI_PATIENCE, 5.0, server=server)
-    except NoBuildYet as exc:
-        print(f"   warning: ONNX Runtime has no build for this Python yet ({exc}); "
-              "the ONNX models are not checked")
-        return False
-    print("   ok: ONNX Runtime installed into the folder's Python")
-    status, body = server.console.post("/api/admin/ai-models/upscale/download")
-    expect(status in (200, 202), f"the upscale model's download started ({status})")
-
-    def downloaded():
-        status, body = server.console.get("/api/admin/ai-models")
-        entry = {m["id"]: m for m in body["models"]}["upscale"]
-        state = entry.get("download") or {}
-        if state.get("status") in ("failed", "error"):
-            raise Failed(f"the model did not download: {state}")
-        return entry if entry["installed"] else None
-
-    wait_for("the upscale model downloaded", downloaded, AI_PATIENCE, 5.0, server=server)
-    model = next(portable.models.rglob("real_esrgan_x4_fp16.onnx"), None)
-    expect(model is not None and model.resolve().is_relative_to(portable.folder.resolve())
-           or (model is not None and str(portable.models) in str(model)),
-           f"the model is kept in the folder's data ({model})")
-    out = portable.run(RUN_MODEL, str(model), timeout=300).strip()
-    expect("[1, 3, 128, 128]" in out, f"and it runs on this computer: {out}")
-    return True
+    wait_for("the voice and its software", ready, AI_PATIENCE, 5.0, server=server)
+    out = portable.run(READ_ALOUD, str(portable.models), str(WORK / "letter.wav"), timeout=300).strip().splitlines()[-1]
+    seconds, beside = out.split()
+    expect(float(seconds) > 1 and (WORK / "letter.wav").stat().st_size > 20_000, f"a letter is read aloud ({seconds} s)")
+    expect(beside == "True", "by software kept beside the models")
+    after = app_files(portable.folder)
+    changed = sorted(name for name in before.keys() | after.keys() if before.get(name) != after.get(name))
+    expect(not changed, f"the app itself is as it was {changed[:5] or ''}".rstrip())
 
 
-def check(download: Path, work: Path, *, ai: bool) -> None:
+def check(download: Path, work: Path, *, ai: bool, windows: bool = True) -> None:
     logs, photos = work / "logs", work / "Photos"
     step(f"Unpacking {download.name}")
     folder = unpack(download, work / "Downloads")
     print(f"   {folder}")
     portable = Portable(folder, work / "home")
-    found = check_inside(portable)
+    found = check_inside(portable, windows=windows)
     make_library(portable, photos, found)
     before = photo_hashes(photos)
     expect(len(before) == len(PHOTO_NAMES) + 1, f"a library of {len(before)} files made")
@@ -653,7 +649,7 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
         if ai:
             search = search_by_description(portable, server)
         if ai:
-            ai = ai_models(portable, server)
+            one_feature(portable, server)
     finally:
         server.stop()
     step("A second start, on the same folder")
@@ -669,12 +665,11 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
             wait_for("search by description on after a restart", searching, 120, 2.0, server=again)
             print("   ok: search by description is on after a restart")
         if ai:
-            entry = {m["id"]: m for m in body["models"]}["upscale"]
-            expect(entry["installed"] and not entry["missing_packages"],
-                   "the model is ready, with what it needs installed")
+            entry = {f["id"]: f for f in body["features"]}["read-english"]
+            expect(entry["state"] == "ready", f"letters read aloud is ready after a restart ({entry['state']})")
     finally:
         again.stop()
-    if sys.platform == "darwin" or os.environ.get("DISPLAY"):
+    if windows and (sys.platform == "darwin" or os.environ.get("DISPLAY")):
         open_the_starter(portable, photos, logs)
     expect(photo_hashes(photos) == before, "not one photograph was changed")
 
@@ -705,7 +700,7 @@ def open_the_starter(portable: Portable, photos: Path, logs: Path) -> None:
     report.unlink(missing_ok=True)
     # The starter sets the folders itself, as on a double-click.
     env = {key: value for key, value in portable.env.items() if not key.startswith("NINAIVU_")}
-    env.update(NINAIVU_NO_DIALOG="1", NINAIVU_CHECK_OPEN=str(report))
+    env.update(MAC_STAYS_OUT, NINAIVU_NO_DIALOG="1", NINAIVU_CHECK_OPEN=str(report))
     logs.mkdir(parents=True, exist_ok=True)
     with open(logs / "starter.log", "ab") as out:
         opened = subprocess.Popen([str(program)], env=env, cwd=str(WORK), stdout=out, stderr=subprocess.STDOUT)
@@ -826,6 +821,8 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("download", type=Path)
     one.add_argument("--work", type=Path, default=None)
     one.add_argument("--no-ai", action="store_true", help="leave out the AI models step")
+    one.add_argument("--no-window", action="store_true",
+                     help="leave out what opens a window, on a Mac somebody is using")
     args = parser.parse_args(argv)
     work = (args.work or Path(tempfile.mkdtemp(prefix=f"ninaivu-{args.what}-"))).resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -833,7 +830,7 @@ def main(argv: list[str] | None = None) -> int:
     WORK = work
     download = args.download.resolve()
     try:
-        check(download, work, ai=not args.no_ai)
+        check(download, work, ai=not args.no_ai, windows=not args.no_window)
     except (Failed, subprocess.SubprocessError, OSError) as exc:
         print(f"\nFAILED: {exc}", file=sys.stderr)
         for log in sorted((work / "logs").glob("*.log")):

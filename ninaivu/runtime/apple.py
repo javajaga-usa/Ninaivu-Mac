@@ -317,16 +317,6 @@ def can(capability: str) -> bool:
     return False
 
 
-def why_not_describe() -> str | None:
-    """Why the on-device language model cannot describe pictures, or None."""
-    facts = hello()
-    if not facts.get("ok"):
-        return "Apple's AI is not available in this process"
-    if facts.get("describe"):
-        return None
-    return str(facts.get("describe_why_not") or "Apple Intelligence is not available")
-
-
 def read_text(path: str | Path) -> list[tuple[str, float]] | None:
     """The lines of text Vision reads in a picture, each with its confidence;
     None when Vision gave no answer (the caller then uses its own reader)."""
