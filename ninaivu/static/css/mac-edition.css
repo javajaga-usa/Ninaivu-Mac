@@ -594,14 +594,15 @@ html[data-edition="mac"] .panel tbody tr:hover {
    The selection, the scrollbar: the edition in the places nobody looks for,
    which is where a custom look lives or dies. The scrollbar's thumb is the
    purple mixed into the page's own third-colour text — visible, never loud —
-   and it warms toward the accent under the thumb. */
+   and it warms toward the accent under the pointer. Only while the bar is in
+   use (premium.css, "Scroll bars"). */
 html[data-edition="mac"] ::selection {
   background: color-mix(in srgb, var(--spec-purple) 30%, transparent);
 }
-html[data-edition="mac"] ::-webkit-scrollbar-thumb {
+html[data-edition="mac"] .bars-on::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--spec-purple) 35%, var(--text-3));
 }
-html[data-edition="mac"] ::-webkit-scrollbar-thumb:hover {
+html[data-edition="mac"] .bars-on::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--spec-blue) 40%, var(--text-3));
 }
 

@@ -113,3 +113,9 @@
   .send:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
   button:focus-visible { outline: none; box-shadow: var(--ring); }
   @media (prefers-reduced-motion: reduce) { .send, .langs button, input, textarea { transition: none; } }
+
+/* The scroll bar stays out of sight unless it is in use (js/scrollbars.js). */
+@supports (scrollbar-color: auto) {
+  :where(*), html { scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  :where(.bars-on), html.bars-on { scrollbar-color: rgba(128, 128, 128, .6) transparent; }
+}

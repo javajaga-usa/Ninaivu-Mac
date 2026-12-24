@@ -652,11 +652,10 @@
   flex-direction: column;
   gap: 18px;
   scrollbar-width: thin;
-  scrollbar-color: var(--ap-line-bright) transparent;
+  --bar: var(--ap-line-bright);
 }
 
 .ap-tools-body::-webkit-scrollbar { width: 5px; }
-.ap-tools-body::-webkit-scrollbar-thumb { background: var(--ap-line-bright); border-radius: 3px; }
 
 /* Group Headers */
 .ap-group-title {

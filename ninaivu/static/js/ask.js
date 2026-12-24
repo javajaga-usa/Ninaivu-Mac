@@ -4,6 +4,9 @@
    only authority here. It is shown faces by number and nothing else: no names
    the family already uses, no dates, no places. */
 import * as i18n from './i18n.js';
+import { hideScrollBarsUntilUsed } from './scrollbars.js';
+
+hideScrollBarsUntilUsed();
 
 const TOKEN = document.body.dataset.askToken;
 const APP = document.body.dataset.appName || 'Ninaivu';

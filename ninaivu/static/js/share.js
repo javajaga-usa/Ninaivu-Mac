@@ -3,6 +3,9 @@
    session and no business loading the gallery's machinery — and every URL it
    uses carries the token, because that token is the only authority here. */
 import * as i18n from './i18n.js';
+import { hideScrollBarsUntilUsed } from './scrollbars.js';
+
+hideScrollBarsUntilUsed();
 
 const TOKEN = document.body.dataset.shareToken;
 const main = document.getElementById('main');

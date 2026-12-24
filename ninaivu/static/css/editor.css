@@ -336,7 +336,7 @@
   display: grid; grid-template-columns: 64px minmax(0, 1fr);
   overflow: auto; border-left: 1px solid var(--pe-line);
   background: linear-gradient(to right, var(--pe-rail) 0 63px, var(--pe-rail-border) 63px 64px, var(--pe-panel) 64px);
-  scrollbar-width: thin; scrollbar-color: var(--pe-line-bright) transparent;
+  scrollbar-width: thin; --bar: var(--pe-line-bright);
 }
 .photo-editor .pe-tools {
   position: sticky; top: 0; align-self: start;
@@ -686,7 +686,7 @@
 /* The faces: Everyone, then each person, in a strip that scrolls sideways if there are many. */
 .pp-faces {
   display: flex; gap: 8px; padding: 2px 2px 10px; margin: 0 -2px 10px; overflow-x: auto;
-  scrollbar-width: thin; scrollbar-color: var(--pp-line-bright) transparent;
+  scrollbar-width: thin; --bar: var(--pp-line-bright);
 }
 .pp-faces[hidden] { display: none; }
 .pp .pp-face {
