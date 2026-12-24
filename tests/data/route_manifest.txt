@@ -749,3 +749,7 @@ admin | GET                  | /static/<path:filename> | anyone | reads | - | st
 home  | GET                  | /static/<path:filename> | anyone | reads | - | static | -
 admin | GET                  | /sw.js | anyone | reads | - | api.service_worker | -
 home  | GET                  | /sw.js | anyone | reads | - | api.service_worker | -
+admin | GET                  | /tv | anyone | reads | - | api.tv_page | -
+home  | GET                  | /tv | anyone | reads | - | api.tv_page | -
+admin | GET                  | /tv/<path:rest> | anyone | reads | - | api.tv_page | -
+home  | GET                  | /tv/<path:rest> | anyone | reads | - | api.tv_page | -

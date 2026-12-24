@@ -239,6 +239,17 @@ function showTvStatus(status) {
     line = i18n.t('Not running: {reason}', { reason: status.problem || i18n.t('starting…') });
   }
   $('#tv-status').textContent = line;
+  const typed = status.browser_addresses || [];
+  const browser = $('#tv-browser');
+  browser.hidden = !typed.length && !status.browser_problem;
+  if (typed.length > 1) {
+    browser.textContent = i18n.t('In a TV\'s web browser, type {address}. If the TV cannot find it, type {other}.',
+      { address: typed[0], other: typed[1] });
+  } else if (typed.length) {
+    browser.textContent = i18n.t('In a TV\'s web browser, type {address}.', { address: typed[0] });
+  } else if (status.browser_problem) {
+    browser.textContent = i18n.t('The page for a TV\'s web browser is not running: {reason}', { reason: status.browser_problem });
+  }
   const list = $('#tv-addresses');
   list.replaceChildren();
   for (const address of status.addresses || []) list.appendChild(el('li', '', address));

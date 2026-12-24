@@ -228,6 +228,30 @@ sent as they are. The firewall must let the TV reach `tv_port` (TCP) and
 UDP port 1900, which is where TVs look for media servers; if 1900 cannot be
 had, the TV album still runs and the TV can be given its address by hand.
 
+### In the TV's web browser
+
+The same album plays as a full-screen slideshow in a TV's web browser. Type
+`ninaivu.local/tv`, or the computer's address followed by `/tv` (such as
+`192.168.1.10/tv`) on a TV that cannot find `.local` names; the TV album block
+in the console shows both. If the browser insists on `https`, type `http://`
+in front. Bookmark the page and the address never has to be typed again; for
+the one with numbers, keep the computer's address fixed in the router.
+
+There is no sign-in, and the same limits as above hold: that one album, only
+what a family member could see, and only on the home network. A request passed
+on by a tunnel or proxy, or for a name that is not a home's, is refused. It
+shows photographs, not videos: each for 15 seconds, in a shuffled order, with
+the day it was taken and a clock. **OK** on the remote makes it full screen,
+then pauses and carries on; left and right change the photograph. A silent
+black video plays behind the photographs, which is what stops a TV from going
+to its own screensaver.
+
+With HTTPS on, the family app is on another port with a certificate TVs do not
+trust, so Ninaivu answers plain HTTP on port 80 (8080 if another program has
+80) with this page and nothing else, for as long as a TV album is chosen. The
+photographs of that album then cross the home network unencrypted, as they do
+to a TV's media player. With HTTPS off, the family app answers `/tv` itself.
+
 ## Tuning to the machine
 
 The Mac edition runs on one machine and has everything at its best:

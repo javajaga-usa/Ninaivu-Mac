@@ -419,6 +419,9 @@ class Services(ScanPlanning):
         # administrator chooses one. See ninaivu/server/tv_album.py.
         from .server.tv_album import TvAlbum                     # noqa: PLC0415
         self.tv_album = TvAlbum(cfg, lambda: db.connect(cfg.db_path))
+        # The same album in a TV's web browser, at ninaivu.local/tv.
+        from .server.tv_page import TvPage                       # noqa: PLC0415
+        self.tv_page = TvPage(self.tv_album)
         self.power = PowerPolicy()
         self.guardian = ArchiveGuardian(is_scanning)
         # One supervisor for the background loops (server/supervisor.py),
@@ -740,6 +743,9 @@ class Services(ScanPlanning):
             # nothing it does not need.
             threading.Thread(target=self.tv_album.start, name="tv-album-start",
                              daemon=True).start()
+            from .server import tv_page                      # noqa: PLC0415
+            threading.Thread(target=self.tv_page.sync, args=(tv_page.WAIT,),
+                             name="tv-page-start", daemon=True).start()
 
         # Said before anything slow, so a page opened during start-up shows the
         # import that is about to carry on instead of nothing at all.
@@ -1421,6 +1427,8 @@ class Services(ScanPlanning):
         attempt("the copy of the index", self.index_copy.stop)
         if getattr(self, "tv_album", None) is not None:
             attempt("the TV album", self.tv_album.close)
+        if getattr(self, "tv_page", None) is not None:
+            attempt("the TV album's page", self.tv_page.close)
         for name, label in (("mirror", "the second copy"), ("offsite", "the off-site copy"),
                             ("repairer", "the repair"), ("xmp", "the sidecars"),
                             ("xmp_reader", "reading the sidecars"),
@@ -1931,6 +1939,10 @@ def _base_app(services: Services, face: str, template: str) -> Flask:
                 # door as a share link: the token is the only authority.
                 or path.startswith("/api/ask/")
                 or path.startswith("/ask/")
+                # The TV album's slideshow, which has rules of its own: the
+                # home network only, and that one album (server/tv_page.py).
+                or path == "/tv"
+                or path.startswith("/tv/")
                 or path == "/sw.js"
                 or path == "/healthz"
                 or path == "/readyz"

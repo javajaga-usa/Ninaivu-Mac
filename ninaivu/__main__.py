@@ -854,6 +854,7 @@ def _run(cfg, args) -> int:
               f"also in {auth.setup_code_path(cfg.state_dir)})")
     print()
 
+    services.tv_page.https = bool(ssl_files)
     services.start(rescan=args.rescan)
 
     if args.open:

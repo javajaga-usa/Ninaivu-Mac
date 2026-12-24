@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The TV album plays in a TV's web browser, at `ninaivu.local/tv`.** Nothing to sign in to, no port and no certificate warning: the album chosen under System → Server → TV album fills the screen, a new photograph every 15 seconds in a shuffled order, with the day it was taken and a clock. OK on the remote makes it full screen, then pauses; left and right change the photograph. The console shows what to type, with the Mac's address for a TV that cannot find `.local` names. Only devices on the home network are answered, and only with that album. With HTTPS on, Ninaivu now answers plain HTTP on port 80 for this page and nothing else, while a TV album is chosen ([the details](admin-guide.md#in-the-tvs-web-browser)).
+
 ## 1.1.1 — 23 December 2026
 
 - **Straightening a photograph in the editor works as it should.** The picture now turns while the slider is dragged; before, nothing moved until it was let go. A wide photograph no longer comes out with blank corners. A blemish healed before straightening, turning or cropping stays healed where it was.

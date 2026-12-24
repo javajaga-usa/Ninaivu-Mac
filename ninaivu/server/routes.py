@@ -92,6 +92,7 @@ OPEN: dict[str, tuple[str, str]] = {
     "api.healthz": ("anyone", "whether the server answers"),
     "api.readyz": ("anyone", "whether the server is ready"),
     "api.certificate_authority": ("anyone", "this computer's certificate authority, public by nature"),
+    "api.tv_page": ("anyone", "the TV album's slideshow: the home network only, and only that album"),
     # The gallery's reads. Those marked GATE ask the one visibility gate
     # (server/visibility.Viewer, proposal 6) directly; any other route that
     # reads photographs takes the same limits through api._viewer, _roots and
