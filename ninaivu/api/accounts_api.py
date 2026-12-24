@@ -23,7 +23,7 @@ from flask import Blueprint, abort, current_app, has_app_context, jsonify, reque
 from PIL import Image
 
 from ._body import json_body, refuse_oversized_json
-from ..server import auth, hosts
+from ..server import auth, hosts, passkeys
 from ..storage import db
 from ..server.config import clean_home_name, home_name_for, house_name
 from ..server.auth import (
@@ -168,6 +168,9 @@ def auth_state():
     }
     if face == "home":
         payload["profiles"] = [_picker_entry(p) for p in auth.pickable_profiles(conn)]
+    # Whether to offer Touch ID or Face ID: only once somebody has set it up
+    # at this address, so the button is never one that cannot work.
+    payload["passkeys"] = bool(passkeys.people_at(conn, _rp_id()))
     # So a page opened on a locked session shows the lock screen straight away.
     payload["lock"] = _lock_payload(conn)
     return jsonify(payload)
@@ -829,6 +832,7 @@ def _lock_payload(conn) -> dict[str, Any]:
     state = auth.lock_state(conn, _session_token(), _lock_after()) or {
         "locked": False, "lock_after": _lock_after(), "locks_in": None}
     return {"signed_in": True, **state, "unlock_with": auth.unlock_with(user),
+            "passkey": user.id in passkeys.people_at(conn, _rp_id()),
             "user": user.public()}
 
 
@@ -917,6 +921,223 @@ def logout():
     # Signing out empties it; browsers honour this over HTTPS.
     response.headers["Clear-Site-Data"] = '"cache"'
     return response
+
+
+# ---------------------------------------------------------------------------
+# Touch ID and Face ID (see ninaivu/server/passkeys.py)
+# ---------------------------------------------------------------------------
+
+#: Refused answers from one address before it waits. Nobody guesses a
+#: signature; this only bounds the work a stranger can ask for.
+_PASSKEY_MAX_ATTEMPTS = 20
+
+_PASSKEY_REFUSED = ("That didn't match a device set up for Ninaivu. "
+                    "Sign in with your password or PIN, then add this device again.")
+
+
+def _netlocs() -> list[str]:
+    """The host and port the browser used, as the cross-origin check reads
+    them: a forwarded name counts only when a proxy is known to be there."""
+    found = [request.host]
+    if int(getattr(_cfg(), "trusted_proxies", 0) or 0) > 0:
+        found += [h.strip() for h in request.headers.get("X-Forwarded-Host", "").split(",")
+                  if h.strip()]
+    return [h.lower() for h in found]
+
+
+def _rp_id() -> str:
+    """The name a passkey made on this page belongs to."""
+    return hosts._name(hosts.checked_host(request.headers, request.host, _cfg()))
+
+
+def _passkey_purpose(what: str) -> str:
+    """What a challenge is good for: signing in on this app, or this very
+    session doing *what*."""
+    if what == "login":
+        return f"login|{_face()}"
+    return f"{what}|{_face()}|{current_user().id}|{auth.session_key(_session_token())}"
+
+
+def _passkey_key() -> str:
+    return f"{request.remote_addr}|passkey"
+
+
+@accounts.post("/api/auth/passkey/options")
+def passkey_options():
+    """The question a device answers to sign in or, for somebody whose screen
+    is locked (``unlock``), to open it again. Says nothing about who has a
+    passkey: signing in names nobody."""
+    data = _json_object()
+    if not passkeys.usable_name(_rp_id()):
+        return jsonify({"error": PASSKEY_ADDRESS}), 400
+    if not data.get("unlock"):
+        return jsonify(passkeys.request_options(_rp_id(), _passkey_purpose("login")))
+    user = current_user()
+    if user.id == 0:
+        return jsonify({"error": "Sign in to do that.", "status": 401}), 401
+    return jsonify(passkeys.request_options(_rp_id(), _passkey_purpose("unlock"),
+                                            passkeys.listed(_conn(), user.id)))
+
+
+def _passkey_answer(conn, what: str, user_id: int | None = None):
+    """The passkey that answered, or the response that refuses it."""
+    data = _json_object()
+    key = _passkey_key()
+    if not reserve([(key, _PASSKEY_MAX_ATTEMPTS, _WINDOW)]):
+        return None, (jsonify({
+            "error": "Too many attempts. Wait a few minutes and try again."}), 429)
+    try:
+        found = passkeys.verify(conn, data, rp_id=_rp_id(), netlocs=_netlocs(),
+                                purpose=_passkey_purpose(what), user_id=user_id)
+    except passkeys.Refused as exc:
+        log.info("passkey refused: %s", exc)
+        return None, (jsonify({"error": _PASSKEY_REFUSED, "status": 403}), 403)
+    release(key)
+    return found, None
+
+
+@accounts.post("/api/auth/passkey/login")
+def passkey_login():
+    """Sign in with a device's answer. The guess allowances of the password
+    and the PIN are neither spent nor asked: there is nothing here to guess,
+    and somebody else's wrong passwords must not keep the owner's own phone
+    out."""
+    conn = _conn()
+    found, refused = _passkey_answer(conn, "login")
+    if refused:
+        return refused
+    user = auth.get_user(conn, found.user_id)
+    if user is None or not user.active:
+        return jsonify({"error": _PASSKEY_REFUSED, "status": 403}), 403
+    if _face() == "admin" and not user.is_admin:
+        return jsonify({
+            "error": "This console is for administrators. "
+                     "Use the family app to sign in.",
+        }), 403
+    conn.execute("UPDATE users SET last_login=? WHERE id=?", (time.time(), user.id))
+    token, expires = auth.start_session(conn, user.id, request.user_agent.string,
+                                        face=_face())
+    auth.audit(conn, user.id, "login_passkey", found.name)
+    response = jsonify({"ok": True, "user": user.public()})
+    return auth.set_session_cookie(response, token, expires, _secure(), face=_face())
+
+
+@accounts.post("/api/auth/passkey/unlock")
+def passkey_unlock():
+    """Open a locked screen: only with a passkey of the person it belongs to."""
+    user = current_user()
+    if user.id == 0:
+        return jsonify({"error": "Sign in to do that.", "status": 401}), 401
+    conn = _conn()
+    _found, refused = _passkey_answer(conn, "unlock", user.id)
+    if refused:
+        return refused
+    auth.unlock_session(conn, _session_token())
+    return jsonify(_lock_payload(conn))
+
+
+PASSKEY_ADDRESS = ("Touch ID and Face ID work only at Ninaivu's name, "
+                   "not at a number like 192.168.1.10.")
+
+
+def _own_account():
+    """The signed-in person, or the response that says nobody is."""
+    user = current_user()
+    if user.id == 0:
+        return None, (jsonify({"error": "Sign in first."}), 401)
+    return user, None
+
+
+def _passkey_list(conn, user) -> dict[str, Any]:
+    scheme = current_app.config.get("MV_SCHEME") or "http"
+    # The family's name for the console too: a passkey goes by the name and
+    # not the port, so one made there opens both apps.
+    name = (current_app.config.get("MV_HOSTNAMES") or {}).get("family") or ""
+    port = _cfg().admin_port if _face() == "admin" else _cfg().port
+    address = ""
+    if scheme == "https" and name:
+        address = f"https://{name}" + ("" if port == 443 else f":{port}")
+    return {
+        "passkeys": [p.public() for p in passkeys.listed(conn, user.id)],
+        "here": _rp_id(),
+        "name_ok": passkeys.usable_name(_rp_id()),
+        # Where to open Ninaivu instead, for a page this cannot work on.
+        "address": address,
+        "asks": auth.unlock_with(user),
+    }
+
+
+@accounts.get("/api/me/passkeys")
+def my_passkeys():
+    user, refused = _own_account()
+    return refused or jsonify(_passkey_list(_conn(), user))
+
+
+@accounts.post("/api/me/passkeys/options")
+def my_passkey_options():
+    """Start adding this device. The password or PIN is asked again: a page
+    left open must not be enough to give somebody a key of their own."""
+    user, refused = _own_account()
+    if refused:
+        return refused
+    data = _json_object()
+    if not passkeys.usable_name(_rp_id()):
+        return jsonify({"error": PASSKEY_ADDRESS}), 400
+    kind = auth.unlock_with(user)
+    if kind == "none":
+        # Anybody at home opens this profile with a tap, so anybody could
+        # give their own phone a key to it, and that key would then open it
+        # from outside too, where a profile with no PIN does not open.
+        return jsonify({"error": "This profile opens with a tap, so there is nothing to "
+                                 "unlock. Ask the administrator to give it a PIN first."}), 409
+    if user.must_change:
+        return jsonify({"error": "Set your own password first."}), 409
+    conn = _conn()
+    if len(passkeys.listed(conn, user.id)) >= passkeys.MAX_PER_PERSON:
+        return jsonify({"error": "That is as many devices as one person can have. "
+                                 "Remove one first."}), 409
+    secret = str(data.get("secret", ""))
+    right = (verify_pin_limited if kind == "pin" else reauthenticate_limited)(
+        conn, user.id, secret)
+    if right is None:
+        return jsonify({"error": "Too many attempts. Wait a few minutes and try again."}), 429
+    if not right:
+        return jsonify({"error": "That PIN isn't right." if kind == "pin"
+                        else "That password isn't right."}), 403
+    return jsonify(passkeys.creation_options(conn, user, _rp_id(), house_name(_cfg()),
+                                             _passkey_purpose("add")))
+
+
+@accounts.post("/api/me/passkeys")
+def add_passkey():
+    """Finish adding this device: only an answer to a question that was given
+    to this session after its password or PIN."""
+    user, refused = _own_account()
+    if refused:
+        return refused
+    data = _json_object()
+    conn = _conn()
+    try:
+        made = passkeys.register(conn, user.id, data, rp_id=_rp_id(), netlocs=_netlocs(),
+                                 purpose=_passkey_purpose("add"),
+                                 name=passkeys.device_name(request.user_agent.string))
+    except passkeys.Refused as exc:
+        log.info("passkey not added: %s", exc)
+        return jsonify({"error": "This device could not be added. Try again."}), 400
+    auth.audit(conn, user.id, "passkey_added", made.name)
+    return jsonify({"ok": True, **_passkey_list(conn, user)})
+
+
+@accounts.delete("/api/me/passkeys/<int:passkey_id>")
+def remove_passkey(passkey_id: int):
+    user, refused = _own_account()
+    if refused:
+        return refused
+    conn = _conn()
+    if not passkeys.remove(conn, user.id, passkey_id):
+        return jsonify({"error": "That device is not on the list any more."}), 404
+    auth.audit(conn, user.id, "passkey_removed", user.username)
+    return jsonify({"ok": True, **_passkey_list(conn, user)})
 
 
 # ---------------------------------------------------------------------------
@@ -1174,6 +1395,9 @@ def _person_payload(conn, user: auth.User) -> dict[str, Any]:
         "SELECT COUNT(*) n FROM sessions WHERE user_id=? AND expires_at > ?",
         (user.id, time.time()),
     ).fetchone()["n"]
+    # Devices set up for Touch ID or Face ID: each can sign in with nobody
+    # signed in now, so "Sign out everywhere" is offered for them too.
+    payload["passkeys"] = len(passkeys.listed(conn, user.id))
     # What deleting this profile would cost — shown in the confirmation.
     payload["favorites"] = conn.execute(
         "SELECT COUNT(*) n FROM user_assets WHERE user_id=? AND favorite=1",

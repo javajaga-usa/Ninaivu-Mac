@@ -38,6 +38,17 @@ sign-in, and the SMTP password in `config.json` (session tokens are stored
 hashed, so the copy in it opens nothing). Keep it on the machine or encrypt
 it if it moves.
 
+## Touch ID and Face ID
+
+These are passkeys (`ninaivu/server/passkeys.py`): the device keeps the private
+key and Ninaivu the public one, which signs nobody in if the index is read.
+Adding one asks for the password or PIN again. Each answer is checked for the
+name and port it was given at, for the device having recognised its owner, and
+for being used once. They are another way in, not a second step: the password
+or PIN still works by itself, so keep it a good one. With iCloud Keychain a
+passkey is on every device of that Apple account. Signing a person out
+everywhere removes theirs; a password reset from the People page keeps them.
+
 ## Plain HTTP
 
 Some ways of running Ninaivu serve the family app over plain HTTP: the Linux

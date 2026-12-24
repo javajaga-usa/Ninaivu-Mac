@@ -241,9 +241,10 @@ function personCard(person) {
   };
   actions.appendChild(reset);
 
-  if (person.sessions) {
+  if (person.sessions || person.passkeys) {
     const signout = el('button', 'btn small ghost', i18n.t('Sign out everywhere'));
     signout.type = 'button';
+    signout.title = i18n.t('Every device, Touch ID and Face ID included. They sign in again with their password or PIN.');
     signout.onclick = async () => {
       await accountsApi.signOutPerson(person.id);
       toast(i18n.t('{name} was signed out.', { name: person.name }));

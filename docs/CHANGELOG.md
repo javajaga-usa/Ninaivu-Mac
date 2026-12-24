@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Sign in with Touch ID or Face ID.** Under **Your profile**, **Set up Touch ID** (or Face ID) asks for the password or PIN once and adds the device. After that the sign-in page and the lock screen have a button for it, in the family app and the console. Passwords and PINs keep working. The finger or face never leaves the device; Ninaivu keeps only a public key. It works over HTTPS at Ninaivu's name (`https://ninaivu.local`, on any port, or the Tailscale name), not at a bare address such as `https://192.168.1.10`, and each name needs its own set-up. **Sign out everywhere**, a password reset on the computer Ninaivu runs on, and a new PIN from an administrator remove a person's devices.
+
 ## 1.1.0 — 22 December 2026
 
 - **Nothing is blurred while it loads.** The family app stood soft pictures in for sharp ones: a blurred sketch behind each tile, a small thumbnail stretched over it while scrolling fast, and the gallery's thumbnail stretched over the whole screen when a photograph or a video was opened. A tile now shows the photograph's own colour and then the sharp picture, at any scrolling speed and on any connection. Sharp pictures are fetched ahead of the scroll, 300 each way at home, so a fast one finds them there; far from home a fast scroll shows more plain colour. A photograph opened shows its colour until all of it is here, and is asked for as its tile is pressed, so it is usually here already; the one after it is decoded and waiting. A video shows its colour, then its first frame.

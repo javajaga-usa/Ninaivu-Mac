@@ -33,6 +33,25 @@ it asks for their password, never a PIN, and they still sign in to the console
 with their username. You can change your own name, colour and picture whatever
 your role.
 
+### Touch ID and Face ID
+
+Open **Your profile** and press **Set up Touch ID** (on an iPhone or iPad, **Set
+up Face ID or Touch ID**). Type your password or PIN once, then let the device
+recognise you. From then on the sign-in page and the lock screen have a button
+for it. Your password or PIN always works too, so a lost phone locks nobody out.
+
+- It needs Ninaivu's secure address, by name: `https://ninaivu.local`, with
+  whatever port your household uses. Browsers do not allow it over plain HTTP
+  or at a number such as `https://192.168.1.10`.
+- The device has to trust [Ninaivu's certificate](troubleshooting.md#the-browser-warns-about-the-certificate).
+- It goes by the name: a device set up at `ninaivu.local` also opens the
+  console there, and is set up once more at the Tailscale name if you use one.
+- With iCloud Keychain on, one set-up covers your other Apple devices too.
+- A profile that opens with a tap has nothing to unlock, so it is not offered.
+
+Your profile lists the devices set up, each with **Remove**. Your finger or face
+never reaches Ninaivu; the device only tells it that it recognised you.
+
 Forgot your password or PIN? Press **Forgot your password?** under the box,
 then **Let an administrator know**. The administrator sees it in the console
 and gives you a temporary password, and you choose your own when you next
@@ -581,8 +600,8 @@ works.
 
 ## The screen lock
 
-After 15 minutes without use, the app locks; your PIN or password opens it
-again, and anything in progress carries on meanwhile.
+After 15 minutes without use, the app locks; your PIN or password (or
+Touch ID or Face ID, once set up) opens it again, and anything in progress carries on meanwhile.
 
 ## Sound recordings
 
