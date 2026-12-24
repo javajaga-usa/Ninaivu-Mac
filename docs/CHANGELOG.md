@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 — 23 December 2026
 
 - **Straightening a photograph in the editor works as it should.** The picture now turns while the slider is dragged; before, nothing moved until it was let go. A wide photograph no longer comes out with blank corners. A blemish healed before straightening, turning or cropping stays healed where it was.
 - **Straighten looks at turns it used to pass over.** Photographs turned by the old face detector, before the orientation model was downloaded, were never checked again, though that detector is often wrong. The next search looks at each as it is shown now, and Undo gives back what was there. So does a turn that was applied and lost by a rescan. Turns set by hand are still never touched.
