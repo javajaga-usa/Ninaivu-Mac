@@ -174,7 +174,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     "onnxruntime": {
         "kind": "package",
         "label": said("The ONNX models"),
-        "used_for": said("Running the models on the AI models page — tidying up, upscaling, restoring and colouring. Without it they download and then cannot be used."),
+        "used_for": said("A second way to run the models on the AI models page: tidying up, upscaling, restoring and colouring. A Mac runs them through Core ML without it."),
         "present": _package_present("onnxruntime"),
         # The plain build, which on a Mac carries Core ML as well.
         "requirement": "onnxruntime>=1.24,<2",

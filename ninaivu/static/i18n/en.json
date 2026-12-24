@@ -5700,7 +5700,7 @@
   "Every device, Touch ID and Face ID included. They sign in again with their password or PIN.": "Every device, Touch ID and Face ID included. They sign in again with their password or PIN.",
   "Apple Intelligence is not available on this Mac (System Settings, Apple Intelligence & Siri)": "Apple Intelligence is not available on this Mac (System Settings, Apple Intelligence & Siri)",
   "ONNX Runtime is not installed (The ONNX models, under Extras on the Home & extensions page)": "ONNX Runtime is not installed (The ONNX models, under Extras on the Home & extensions page)",
-  "Running the models on the AI models page — tidying up, upscaling, restoring and colouring. Without it they download and then cannot be used.": "Running the models on the AI models page — tidying up, upscaling, restoring and colouring. Without it they download and then cannot be used.",
+  "A second way to run the models on the AI models page: tidying up, upscaling, restoring and colouring. A Mac runs them through Core ML without it.": "A second way to run the models on the AI models page: tidying up, upscaling, restoring and colouring. A Mac runs them through Core ML without it.",
   "The ONNX models": "The ONNX models",
   "the Mac is too hot": "the Mac is too hot"
 }
