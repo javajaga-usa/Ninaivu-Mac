@@ -468,9 +468,11 @@ export class PhotoEditor {
     const sw = turned ? this.source.height : this.source.width;
     const sh = turned ? this.source.width : this.source.height;
     // Straightening rotates the frame, so the usable rectangle shrinks; the
-    // alternative is blank corners, which is never what anybody wanted.
+    // alternative is blank corners, which is never what anybody wanted. By the
+    // longer side over the shorter, whichever way the photograph lies: a wide
+    // one was enlarged too little and kept its blank corners.
     const radians = Math.abs(straighten * Math.PI / 180);
-    const shrink = radians ? (Math.cos(radians) + Math.sin(radians) * sh / sw) : 1;
+    const shrink = radians ? (Math.cos(radians) + Math.sin(radians) * Math.max(sw / sh, sh / sw)) : 1;
     const box = crop || { x: 0, y: 0, w: 1, h: 1 };
     return {
       sw, sh, shrink, degrees: quarter + straighten, straighten,
@@ -530,11 +532,49 @@ export class PhotoEditor {
     this.session?.touch();            // the people have moved in the frame: their faces, and what is drawn over them, follow
   }
 
-  /** One retouch operation, replayed at whatever scale the target is. */
+  /**
+   * The photograph while its straighten slider is being dragged: turned at the
+   * preview's size alone. The full-size stage, which is what is saved, is made
+   * once, when the slider is let go (buildStage).
+   */
+  draftStraighten() {
+    const w = this.preview.width, h = this.preview.height;
+    if (!this.draft) {
+      // As sharp as the preview is, and no larger: drawn from this, a frame
+      // does not go through all 24 megapixels.
+      const scale = Math.min(1, w / this.stage.width * 1.45);      // the most a straighten enlarges
+      this.draft = canvas(Math.max(1, Math.round(this.source.width * scale)), Math.max(1, Math.round(this.source.height * scale)));
+      this.draft.getContext('2d').drawImage(this.source, 0, 0, this.draft.width, this.draft.height);
+    }
+    const ctx = this.preview.getContext('2d');
+    ctx.save();
+    ctx.clearRect(0, 0, w, h);
+    ctx.setTransform(this.placement(this.draft.width, this.draft.height, w, h));
+    ctx.drawImage(this.draft, 0, 0);
+    ctx.restore();
+    for (const op of this.retouchOps) this.applyOp(this.preview, op);
+    this.original = ctx.getImageData(0, 0, w, h);
+    this.showMask();
+    this.render();
+  }
+
+  /** From the photograph's own space (0 to 1 each way) to a picture of the stage. */
+  onStage(target) { return this.placement(1, 1, target.width, target.height); }
+
+  /** How many of *target*'s pixels one pixel of the photograph covers. */
+  stageScale(target) {
+    const m = this.placement(this.source.width, this.source.height, target.width, target.height);
+    return Math.hypot(m.a, m.b);
+  }
+
+  /** One retouch operation, replayed at whatever scale the target is. It is
+   *  kept in the photograph's own space, so a spot healed before a straighten,
+   *  a turn or a crop stays on its blemish. */
   applyOp(target, op) {
     const ctx = target.getContext('2d');
-    const x = op.x * target.width, y = op.y * target.height;
-    const r = Math.max(2, op.r * target.width);
+    const place = this.onStage(target);
+    const { x, y } = place.transformPoint({ x: op.x, y: op.y });
+    const r = Math.max(2, op.r * this.source.width * this.stageScale(target));
     if (op.kind === 'redeye') {
       const x0 = Math.max(0, Math.round(x - r)), y0 = Math.max(0, Math.round(y - r));
       const w = Math.min(target.width - x0, Math.round(r * 2)), h = Math.min(target.height - y0, Math.round(r * 2));
@@ -558,8 +598,7 @@ export class PhotoEditor {
       return;
     }
     // Blemish: borrow the cleanest nearby patch and feather it in.
-    const donor = op.donor || { x: op.x, y: op.y };
-    const dx = donor.x * target.width, dy = donor.y * target.height;
+    const { x: dx, y: dy } = place.transformPoint(op.donor || { x: op.x, y: op.y });
     const patch = canvas(Math.round(r * 2), Math.round(r * 2));
     patch.getContext('2d').drawImage(target, Math.round(dx - r), Math.round(dy - r),
       Math.round(r * 2), Math.round(r * 2), 0, 0, patch.width, patch.height);
@@ -947,15 +986,22 @@ export class PhotoEditor {
       this.remember(); this.geometry.crop = null; this.geometry.straighten = 0;
       this.buildStage(); this.syncSettings(); this.editedPreview(); this.render();
     };
-    let straightening = false;
-    q('#pe-straighten').oninput = (e) => {
-      if (!straightening) { this.remember(); straightening = true; }
-      this.geometry.straighten = Number(e.target.value);
+    const slider = q('#pe-straighten');
+    let straightening = false, frame = 0;
+    slider.oninput = () => {
+      if (!straightening) { this.remember(); straightening = true; this.editedPreview(); }
+      this.geometry.straighten = Number(slider.value);
       q('[data-value="straighten"]').value = `${this.geometry.straighten.toFixed(1)}°`;
+      // Turned as it is dragged: a horizon is levelled by eye.
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (straightening) this.draftStraighten(); });
     };
-    q('#pe-straighten').onchange = () => {
-      straightening = false; this.buildStage(); this.editedPreview(); this.render();
+    // Let go of: also where no "change" comes, as when it ends where it began.
+    const settle = () => {
+      if (!straightening) return;
+      straightening = false; cancelAnimationFrame(frame); frame = 0; this.draft = null;
+      this.buildStage(); this.editedPreview(); this.render();
     };
+    slider.onchange = settle; slider.onpointerup = settle; slider.onpointercancel = settle; slider.onblur = settle;
     const crop = q('#pe-crop');
     crop.querySelectorAll('[data-handle]').forEach((handle) => {
       handle.onpointerdown = (e) => {
@@ -1142,6 +1188,10 @@ export class PhotoEditor {
       x: p.x / this.preview.width, y: p.y / this.preview.height, r: radius,
     };
     if (op.kind === 'heal') op.donor = this.findDonor(op.x, op.y, op.r);
+    const back = this.onStage(this.preview).inverse();
+    const own = (at) => { const { x, y } = back.transformPoint({ x: at.x * this.preview.width, y: at.y * this.preview.height }); return { x, y }; };
+    Object.assign(op, own(op), { r: radius * this.preview.width / this.stageScale(this.preview) / this.source.width });
+    if (op.donor) op.donor = own(op.donor);
     this.retouchOps.push(op);
     this.buildStage(); this.syncSettings(); this.editedPreview(); this.render();
     this.status(op.kind === 'heal' ? 'Blemish healed from the skin beside it.' : 'Red drained, catchlight kept.');

@@ -36,7 +36,7 @@ from typing import Any, Callable, Iterable, Iterator
 import numpy as np
 from PIL import Image
 
-from . import audio_art, media, revealing, screens, upright
+from . import audio_art, media, orientnet, revealing, screens, upright
 from ..models.faces import engine as faces_mod
 from .. import engine as jobs
 from ..archive import dates as capture_dates
@@ -714,6 +714,13 @@ def build_record(root: Path, rel_path: str, st: os.stat_result, cfg: Config,
                 engine=engine if cfg.orientation_ai else None,
                 enabled=cfg.detect_orientation,
             )
+            if verdict is not None and verdict.source == "model" and verdict.turns \
+                    and not orientnet.agrees_all_ways(source, verdict.rotation):
+                # The survey's second witness, asked here too: a picture with
+                # no way up of its own was turned as it was indexed, with
+                # nothing to review and no Undo. Left as it is; the survey
+                # looks at it next, and at whether anybody is in it.
+                verdict = None
             if verdict is not None and verdict.source in ("model", "faces", "ai") \
                     and verdict.turns:
                 source = upright.apply(source, verdict.rotation)

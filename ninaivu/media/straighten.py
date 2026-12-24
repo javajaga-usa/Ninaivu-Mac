@@ -114,6 +114,42 @@ def drop_outdated(conn) -> int:
     return cur.rowcount or 0
 
 
+def turn_faces_left_behind(conn) -> int:
+    """Once: turn the face boxes of photographs straightened before the pass
+    did so itself, and have their faces found again the right way up.
+
+    The turn used to change the picture and leave its faces where they were on
+    the sideways one, read lying down: wrong places, and poor likenesses for
+    telling people apart. A photograph whose faces were found since its turn
+    is left alone. Returns how many photographs were put right."""
+    if db.get_meta(conn, FACES_KEY):
+        return 0
+    rows = conn.execute(
+        "SELECT a.id, a.width, a.height, p.rotation - p.prev_rotation AS step "
+        "FROM orientation_proposals p JOIN assets a ON a.id = p.asset_id "
+        "WHERE p.status='applied' AND a.rot_source='model' AND a.rotation = p.rotation "
+        "AND a.face_version <> 0 "
+        "AND NOT EXISTS (SELECT 1 FROM faces f WHERE f.asset_id = a.id "
+        "                AND f.created_at >= p.applied_at)").fetchall()
+    for row in rows:
+        _turn_faces(conn, row["id"], row["step"], row["width"], row["height"])
+    with db._write_lock:                                    # noqa: SLF001
+        db.set_meta(conn, FACES_KEY, "1")
+        conn.commit()
+    if rows:
+        log.info("straighten: the faces in %d photographs turned earlier are "
+                 "looked for again, the right way up", len(rows))
+    return len(rows)
+
+
+def _turn_faces(conn, asset_id: int, step: int, width: Any, height: Any) -> None:
+    """Turn a photograph's faces with it. *width* and *height* are its size
+    after the turn; the boxes are in the picture as it was before."""
+    if step % 180:
+        width, height = height, width
+    db.turn_faces(conn, asset_id, step, (width or 0, height or 0))
+
+
 class Progress:
     """What the console shows while a pass is running."""
 
@@ -185,6 +221,19 @@ def _file_orientation(path: Path) -> Any:
         return None
 
 
+#: Whose turn a survey may look at again. Nobody's ('none'), and one worked out
+#: without the orientation model ('faces', 'ai'): a library indexed before the
+#: model was downloaded had its turns from the old face detector, which is
+#: often wrong, and no survey ever looked at them again. Also a photograph
+#: whose applied turn a rescan lost: the index says one thing and the turn that
+#: was approved another, so the picture is asked which it is.
+_OPEN_TO_REVIEW = (
+    "(rot_source IN ('none','','faces','ai') "
+    " OR (rot_source='model' AND EXISTS ("
+    "     SELECT 1 FROM orientation_proposals p WHERE p.asset_id = assets.id "
+    "     AND p.status='applied' AND p.rotation <> assets.rotation)))"
+)
+
 #: Photographs nobody has expressed an opinion about. A turn somebody set by
 #: hand, or one already applied from a previous survey, is left alone — the
 #: whole point is that this never overwrites a human decision. Nothing an
@@ -193,7 +242,7 @@ def _file_orientation(path: Path) -> Any:
 _CANDIDATES = (
     "SELECT id, root, rel_path, thumb, rotation, rot_source, orientation, indexed_at "
     "FROM assets "
-    "WHERE kind='picture' AND trashed=0 AND rot_source IN ('none','') "
+    f"WHERE kind='picture' AND trashed=0 AND {_OPEN_TO_REVIEW} "
     f"AND {db.AI_MAY_READ} "
     "AND root IN ({roots}) "
     "AND NOT EXISTS (SELECT 1 FROM orientation_seen s "
@@ -205,7 +254,7 @@ _CANDIDATES = (
 #: covers: what it carries on from after a restart.
 _ALREADY_SEEN = (
     "SELECT COUNT(*) FROM assets "
-    "WHERE kind='picture' AND trashed=0 AND rot_source IN ('none','') "
+    f"WHERE kind='picture' AND trashed=0 AND {_OPEN_TO_REVIEW} "
     f"AND {db.AI_MAY_READ} "
     "AND root IN ({roots}) "
     "AND EXISTS (SELECT 1 FROM orientation_seen s "
@@ -224,6 +273,10 @@ POLICY_KEY = "straighten_policy"
 #: orientnet.agrees_all_ways. Named with a version so that a better second
 #: witness later can look at the library again the same way.
 WHOLE_LIBRARY = "whole-library-1"
+
+#: In meta once the faces of photographs turned by an earlier version have
+#: been turned with them (:func:`turn_faces_left_behind`).
+FACES_KEY = "straighten_faces_turned"
 
 #: The most photographs judged at once, however large the machine.
 MAX_READERS = 8
@@ -694,6 +747,7 @@ class Straightener:
             conn.execute("DELETE FROM orientation_seen")
             conn.commit()
         self._look_again_for_the_whole_library(conn, requires_face)
+        turn_faces_left_behind(conn)
 
         rows = self._candidates(conn, roots, limit, skip_unreadable=self._governed,
                                 added_since=added_since)
@@ -710,8 +764,13 @@ class Straightener:
                      earlier, len(rows))
         judged: list[tuple] = []
 
+        # Already answered, one way or the other, except a turn that was
+        # applied and lost since (_OPEN_TO_REVIEW).
         seen = {r["asset_id"] for r in conn.execute(
-            "SELECT asset_id FROM orientation_proposals").fetchall()}
+            "SELECT p.asset_id FROM orientation_proposals p "
+            "JOIN assets a ON a.id = p.asset_id "
+            "WHERE NOT (p.status='applied' AND a.rot_source='model' "
+            "           AND p.rotation <> a.rotation)").fetchall()}
 
         # Every proposal of this run is stamped with when the run began, the
         # very number the auto-apply asks for (_turn_what_was_found). Stamped
@@ -750,6 +809,9 @@ class Straightener:
                 work = shown.convert("RGB")
                 work.thumbnail((survey_edge, survey_edge),
                                Image.Resampling.BILINEAR)
+                # Judged as the family sees it now, so the answer is how much
+                # further it has to go: nothing, for one already right.
+                work = upright.apply(work, row["rotation"] or 0)
                 verdict = upright.decide(
                     work,
                     exif_orientation=tag,
@@ -864,7 +926,9 @@ class Straightener:
                 stale.append(row["id"])
                 self.progress._bump(doubtful=1, skipped=1)
                 continue
-            pending.append((row["id"], verdict.rotation, verdict.confidence,
+            # What is kept is the whole turn, from the file as it is.
+            pending.append((row["id"], ((row["rotation"] or 0) + verdict.rotation) % 360,
+                            verdict.confidence,
                             row["rotation"], row["rot_source"], now,
                             row["indexed_at"]))
             self.progress._bump(proposed=1)
@@ -999,7 +1063,7 @@ class Straightener:
         # A proposal made before the photograph was edited, or turned by
         # hand, turned the corrected file by the old verdict.
         drop_outdated(conn)
-        sql = ("SELECT p.asset_id, p.rotation, a.root, a.rel_path, a.thumb "
+        sql = ("SELECT p.asset_id, p.rotation, a.rotation AS was, a.root, a.rel_path, a.thumb "
                "FROM orientation_proposals p JOIN assets a ON a.id=p.asset_id "
                f"WHERE p.status='pending' AND p.confidence >= ? AND {CURRENT}")
         rows = conn.execute(sql + " ORDER BY p.asset_id", (min_confidence,)).fetchall()
@@ -1139,6 +1203,8 @@ class Straightener:
     @staticmethod
     def _record_turn(conn, row, fields: dict[str, Any], batch: int, now: float) -> None:
         db.update_asset(conn, row["asset_id"], **fields)
+        _turn_faces(conn, row["asset_id"], row["rotation"] - row["was"],
+                    fields["width"], fields["height"])
         # Under the write lock and committed at once, like every other write.
         # Left open, it held the database through the next photograph's
         # decode and thumbnails while this thread waited for the lock others
@@ -1225,7 +1291,7 @@ class Straightener:
 
     def _undo_all(self, conn, batch: int) -> None:
         rows = conn.execute(
-            "SELECT p.asset_id, p.prev_rotation, p.prev_rot_source, "
+            "SELECT p.asset_id, p.prev_rotation, p.prev_rot_source, a.rotation AS was, "
             "       a.root, a.rel_path, a.thumb "
             "FROM orientation_proposals p JOIN assets a ON a.id=p.asset_id "
             "WHERE p.status='applied' AND p.batch=?", (batch,)).fetchall()
@@ -1234,6 +1300,8 @@ class Straightener:
 
         def record(row, fields) -> None:
             db.update_asset(conn, row["asset_id"], **fields)
+            _turn_faces(conn, row["asset_id"], row["prev_rotation"] - row["was"],
+                        fields["width"], fields["height"])
             # Only what was put back is pending again: a photograph that
             # could not be read is still turned, and says so.
             with db._write_lock:                            # noqa: SLF001

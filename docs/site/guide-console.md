@@ -226,9 +226,11 @@ Activity log.
 
 Photographs the model thinks are on their side, strongest guess first, each
 shown the way it would be left. Click one to skip it; **Straighten them**
-turns the rest in one batch. It only ever suggests a quarter turn, and
-by default only for photographs with a person in them — a found face is a
-second witness that this way up is the way a person stands. By default the
+turns the rest in one batch. It only ever suggests a quarter or half turn. A
+found face is a second witness that this way up is the way a person stands; a
+photograph with nobody in it is suggested only when the model gives the same
+answer however it is shown. Turns made before the model was downloaded are
+checked again; one set by hand never is. By default the
 looking happens by itself after every scan, over what the scan indexed, and
 what it finds is turned straight away, as one batch. **Undo** puts back the
 last batch exactly, thumbnails included. Two switches at the top change this:

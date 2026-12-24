@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Straightening a photograph in the editor works as it should.** The picture now turns while the slider is dragged; before, nothing moved until it was let go. A wide photograph no longer comes out with blank corners. A blemish healed before straightening, turning or cropping stays healed where it was.
+- **Straighten looks at turns it used to pass over.** Photographs turned by the old face detector, before the orientation model was downloaded, were never checked again, though that detector is often wrong. The next search looks at each as it is shown now, and Undo gives back what was there. So does a turn that was applied and lost by a rescan. Turns set by hand are still never touched.
+- **Faces turn with the photograph.** Straightening left the faces where they were on the sideways picture. They now turn with it and are found again the right way up, and those left behind by earlier runs are put right once, at the next search.
+- **A scan is as careful as the search.** A photograph with no way up of its own (coins on a table, a page from above) could be turned as it was indexed, with nothing to review. It now needs the same second check.
+- **The Straighten page keeps up.** Suggestions already turned went on being offered after a quick run; tall photographs were cut off; the cards were rebuilt every second; one missed answer stopped the page updating. It also says how many photographs could not be read.
+
 ## 1.1.0 — 22 December 2026
 
 - **Nothing is blurred while it loads.** The family app stood soft pictures in for sharp ones: a blurred sketch behind each tile, a small thumbnail stretched over it while scrolling fast, and the gallery's thumbnail stretched over the whole screen when a photograph or a video was opened. A tile now shows the photograph's own colour and then the sharp picture, at any scrolling speed and on any connection. Sharp pictures are fetched ahead of the scroll, 300 each way at home, so a fast one finds them there; far from home a fast scroll shows more plain colour. A photograph opened shows its colour until all of it is here, and is asked for as its tile is pressed, so it is usually here already; the one after it is decoded and waiting. A video shows its colour, then its first frame.
