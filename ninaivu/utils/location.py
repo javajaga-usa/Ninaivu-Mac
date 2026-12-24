@@ -322,7 +322,8 @@ class LocationFreeCopies:
             if png:
                 image.save(buffer, "PNG", optimize=False)
             else:
-                image.convert("RGB").save(buffer, "JPEG", quality=95, subsampling=0)
+                frame, colours = media.for_saving(image)
+                frame.save(buffer, "JPEG", quality=95, subsampling=0, **colours)
         out.write_bytes(buffer.getvalue())
 
     def _trim(self) -> None:

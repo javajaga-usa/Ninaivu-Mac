@@ -765,6 +765,10 @@ What counts as the same photograph (`SURE_BITS`, `MAYBE_BITS`, `SURE_LOOK`
 and `MAYBE_LOOK` in `ninaivu/features/find_print/media.py`) is a guess that has not
 been tried on the family's real prints yet.
 
+## HDR photographs (a trial)
+
+`hdr_photos`, off for now, opens an iPhone's HDR photographs with their bright highlights on a screen that can show them (Safari 26 or Chrome). Try it first on a few: **Show HDR highlights** in the viewer does it for the one photograph open. The copies are made once each, without the place it was taken, and count towards the same cache as the other viewing copies.
+
 ## Photo stacks (a trial)
 
 `photo_stacks`, on by itself since 3.1 (`false` in `config.json`, or `NINAIVU_PHOTO_STACKS=0` for one launch, turns it off), shows a burst, and a photograph with the copies

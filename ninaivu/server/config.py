@@ -1079,6 +1079,13 @@ class Config:
     #: folders screen still list every frame. See ninaivu/features/stacks/storage.py.
     photo_stacks: bool = setting(True, env="NINAIVU_PHOTO_STACKS")
 
+    #: HDR photographs opened with their bright highlights, on a screen and in
+    #: a browser that can show them (Safari 26 and Chrome). Off while it is
+    #: being tried: each iPhone photograph has an HDR button in the viewer's
+    #: More menu instead, which shows that one photograph both ways. The
+    #: gallery's tiles and every other screen look the same either way.
+    hdr_photos: bool = setting(False, env="NINAIVU_HDR_PHOTOS")
+
     # --- Server ----------------------------------------------------------
     #: Which addresses to serve on. ``0.0.0.0`` means "every address this
     #: machine has", which is what makes phones and tablets on the same Wi-Fi

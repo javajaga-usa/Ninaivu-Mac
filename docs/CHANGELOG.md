@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **iPhone photographs in their true colours.** An iPhone takes photographs in stronger colours than an ordinary picture file can say without a note beside it (its colour profile), and Ninaivu left that note out of the gallery's tiles and of the large view of a HEIC, so strong reds and greens looked duller than in the photograph. Both keep it now, as do exports, the family archive's smaller copies, the TV album's tiles and the emailed memory. Tiles made before are remade once, in the background, by the first scan after the update: only photographs that need it, giving way to whoever is using the library, and carrying on where it was if stopped. The photographs themselves were never affected.
+- **HDR photographs, to try.** On a screen that can show it, a HEIC photograph has **Show HDR highlights** in the viewer: skies, lamps and reflections as bright as the iPhone took them, for that one photograph, and pressed again as before. It needs Safari 26 or Chrome; some early versions of Safari 26 show it without the highlights. `hdr_photos` on the Advanced settings page opens every such photograph that way; it is off while this is being tried.
+
 ## 1.1.0 — 22 December 2026
 
 - **Nothing is blurred while it loads.** The family app stood soft pictures in for sharp ones: a blurred sketch behind each tile, a small thumbnail stretched over it while scrolling fast, and the gallery's thumbnail stretched over the whole screen when a photograph or a video was opened. A tile now shows the photograph's own colour and then the sharp picture, at any scrolling speed and on any connection. Sharp pictures are fetched ahead of the scroll, 300 each way at home, so a fast one finds them there; far from home a fast scroll shows more plain colour. A photograph opened shows its colour until all of it is here, and is asked for as its tile is pressed, so it is usually here already; the one after it is decoded and waiting. A video shows its colour, then its first frame.

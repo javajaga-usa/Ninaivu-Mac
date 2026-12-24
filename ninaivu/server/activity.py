@@ -55,6 +55,7 @@ SCAN_PHASES = {
     "reading": said("Reading text in photos"),
     "faces": said("Finding faces"),
     "covers": said("Drawing pictures for sound files"),
+    "colours": said("Bringing back the colours of iPhone photos"),
     "fingerprinting": said("Fingerprinting files"),
     "finishing": said("Finishing up"),
     "paused": said("Indexing"),

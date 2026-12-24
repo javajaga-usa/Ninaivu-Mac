@@ -499,6 +499,7 @@ export const SCAN_COUNTS = {
   reading: (done, total) => `Reading text in ${done} / ${total}`,
   faces: (done, total) => `Looking for faces in ${done} / ${total}`,
   covers: (done, total) => `Drawing pictures for ${done} / ${total} sound files`,
+  colours: (done, total) => `Checking the colours of ${done} / ${total}`,
 };
 
 // How long is left, in the words somebody would use out loud. Rounded hard on

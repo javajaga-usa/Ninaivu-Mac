@@ -82,8 +82,8 @@ def thumbnail_bytes(cfg: Any, item: dict[str, Any]) -> bytes | None:
 
         with Image.open(path) as image:
             out = BytesIO()
-            image.convert("RGB").save(
-                out, EMBED_FORMAT, quality=EMBED_QUALITY, optimize=True)
+            frame, colours = media.for_saving(image)
+            frame.save(out, EMBED_FORMAT, quality=EMBED_QUALITY, optimize=True, **colours)
             return out.getvalue()
     except Exception as exc:                               # noqa: BLE001
         log.debug("could not prepare %s for sending: %s", path, exc)

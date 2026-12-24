@@ -6,6 +6,7 @@ Everything here degrades gracefully: missing ``ffmpeg``, ``cv2`` or
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import io
@@ -1295,6 +1296,74 @@ def thumb_file(base_name: str, size: int, fmt: str = "WEBP") -> str:
     return f"{base_name}_{size}.{ext}"
 
 
+#: The largest colour profile a tile carries as it is. A phone's or a camera's
+#: is about half a kilobyte; a scanner's can be larger than the tile.
+PROFILE_MAX_BYTES = 4096
+
+
+@functools.lru_cache(maxsize=64)
+def _profile_kind(icc: bytes) -> str:
+    """What a colour profile asks of a copy: ``"plain"`` (nothing: it is sRGB,
+    which is what a picture without one is taken for, or no profile of an RGB
+    picture), ``"keep"`` (the copy has to carry it) or ``"convert"`` (too
+    large to carry on every tile: the colours are converted to sRGB)."""
+    if len(icc) < 128 or icc[16:20] != b"RGB ":
+        return "plain"
+    try:
+        from PIL import ImageCms                         # noqa: PLC0415
+        name = ImageCms.getProfileDescription(
+            ImageCms.ImageCmsProfile(io.BytesIO(icc)))
+    except Exception:  # noqa: BLE001 - a damaged profile is ignored, as browsers do
+        return "plain"
+    if "srgb" in name.lower():
+        return "plain"
+    return "keep" if len(icc) <= PROFILE_MAX_BYTES else "convert"
+
+
+def has_wide_colours(img: Image.Image) -> bool:
+    """Whether a copy of *img* saved without its colour profile would show
+    the wrong colours."""
+    icc = img.info.get("icc_profile")
+    return bool(icc) and _profile_kind(icc) != "plain"
+
+
+def as_srgb(img: Image.Image) -> Image.Image:
+    """*img* in RGB with its colours converted to sRGB, for what has nowhere
+    to keep a profile (a page's plain colour, a sketch)."""
+    rgb = img if img.mode == "RGB" else img.convert("RGB")
+    if not has_wide_colours(img):
+        return rgb
+    try:
+        from PIL import ImageCms                         # noqa: PLC0415
+        return ImageCms.profileToProfile(
+            rgb, ImageCms.ImageCmsProfile(io.BytesIO(img.info["icc_profile"])),
+            ImageCms.createProfile("sRGB"), outputMode="RGB") or rgb
+    except Exception as exc:  # noqa: BLE001 - the colours as they were, not no picture
+        log.debug("colours not converted: %s", exc)
+        return rgb
+
+
+def for_saving(img: Image.Image, *, copy: bool = True) -> tuple[Image.Image, dict[str, bytes]]:
+    """*img* in RGB, and what ``save`` needs to be given for its colours to
+    be shown as they are.
+
+    An iPhone's photographs are in Display P3, and the numbers in them mean
+    stronger colours than the same numbers in sRGB. Pillow writes a JPEG or
+    a WebP without the profile unless it is passed in, and a browser then
+    takes the numbers for sRGB: every red and green came out duller than in
+    the photograph itself.
+
+    A copy, unless *copy* is False: a picture already in RGB is then handed
+    back as it is.
+    """
+    icc = img.info.get("icc_profile")
+    kind = _profile_kind(icc) if icc else "plain"
+    if kind == "convert":
+        return as_srgb(img), {}
+    rgb = img if img.mode == "RGB" and not copy else img.convert("RGB")
+    return rgb, {"icc_profile": icc} if kind == "keep" else {}
+
+
 def write_thumbnails(
     source: Image.Image,
     thumbs_dir: Path,
@@ -1323,7 +1392,7 @@ def write_thumbnails(
     the name: the blur placeholder and the grid colour are made from it, a
     few hundred pixels across, rather than from the decoded photograph.
     """
-    rgb = source if source.mode == "RGB" else source.convert("RGB")
+    rgb, colours = for_saving(source, copy=False)
     webp = fmt.upper() == "WEBP"
     ext = "webp" if webp else "jpg"
     webp_method = 0 if fast else 4
@@ -1344,9 +1413,10 @@ def write_thumbnails(
         # nothing else would ever overwrite or remove it.
         try:
             if webp:
-                prev.save(tmp, "WEBP", quality=quality, method=webp_method)
+                prev.save(tmp, "WEBP", quality=quality, method=webp_method, **colours)
             else:
-                prev.save(tmp, "JPEG", quality=quality, optimize=True, progressive=True)
+                prev.save(tmp, "JPEG", quality=quality, optimize=True, progressive=True,
+                          **colours)
             tmp.replace(out)
         except BaseException:
             tmp.unlink(missing_ok=True)
