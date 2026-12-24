@@ -182,6 +182,18 @@ jobs:
       - name: Run the extension tests
         run: pytest -q tests/test_gemini_key.py tests/test_gemini_media.py tests/test_extensions.py tests/test_ai_server.py tests/test_generative_editing.py tests/test_data_security_gemini.py tests/test_data_security_cloud.py tests/test_audit_2026_09_29_security.py tests/test_audit_2026_10_06_gemini.py tests/test_audit_2026_10_06_studio.py tests/test_review_fixes_control.py tests/test_audit_2026_10_10_egress.py tests/test_audit_2026_10_10_gemini_key.py
 
+      # A test that reaches past its own folders reaches, on the family's Mac,
+      # their real ones: a browser run emptied their desktop widgets' folder.
+      # Here those folders are not there to begin with, so one made is a leak.
+      - name: Nothing was left in the Mac account's own folders
+        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
+        run: |
+          found=0
+          for place in "$HOME/.ninaivu" "$HOME/Library/Application Support/Ninaivu" "$HOME/Library/Logs/Ninaivu" "$HOME/Library/LaunchAgents/local.ninaivu.start.plist" "$HOME/Pictures/Ninaivu" "$HOME/Applications/Ninaivu.app"; do
+            if [ -e "$place" ]; then found=1; echo "::error::the tests made $place"; find "$place" | head -40; fi
+          done
+          exit $found
+
   upgrade:
     # 6.0: a checkout updated from the latest release (git pull and a
     # restart, as the Mac Studio is updated) must take the index over, a
@@ -350,6 +362,16 @@ jobs:
 
       - name: Run browser tests
         run: python tests/run_browser_tests.py --engine ${{ matrix.engine }}
+
+      # As in the Full tier job above.
+      - name: Nothing was left in the Mac account's own folders
+        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
+        run: |
+          found=0
+          for place in "$HOME/.ninaivu" "$HOME/Library/Application Support/Ninaivu" "$HOME/Library/Logs/Ninaivu" "$HOME/Library/LaunchAgents/local.ninaivu.start.plist" "$HOME/Pictures/Ninaivu" "$HOME/Applications/Ninaivu.app"; do
+            if [ -e "$place" ]; then found=1; echo "::error::the tests made $place"; find "$place" | head -40; fi
+          done
+          exit $found
 
   audit:
     name: Dependency audit

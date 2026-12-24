@@ -1,4 +1,6 @@
 """Threaded HTTP/TLS listener."""
+import errno
+import ssl
 import threading
 
 from werkzeug.serving import ThreadedWSGIServer, WSGIRequestHandler, load_ssl_context
@@ -14,6 +16,21 @@ DEFAULT_CONNECTIONS = 32
 IDLE_SECONDS = 30
 #: Seconds a new HTTPS connection has to finish saying hello.
 HANDSHAKE_SECONDS = 10
+
+
+class HangingUpSocket(ssl.SSLSocket):
+    """A connection whose browser has gone says so. macOS answers a read on
+    one with "Invalid argument", which Werkzeug took for a fault of the
+    page's: a traceback in the log and a problem on the console each time a
+    page was closed in the middle of an answer."""
+
+    def recv_into(self, buffer, nbytes=None, flags=0):
+        try:
+            return super().recv_into(buffer, nbytes, flags)
+        except OSError as exc:
+            if exc.errno != errno.EINVAL:
+                raise
+            raise ConnectionResetError(errno.ECONNRESET, "the browser has gone") from exc
 
 
 class IdleClosingHandler(WSGIRequestHandler):
@@ -61,6 +78,7 @@ class ExclusiveThreadedServer(ThreadedWSGIServer):
                 ssl_context = load_ssl_context(*ssl_context)
             # Accepting a connection takes no time at all; the handshake is
             # the handler's (see IdleClosingHandler.handle).
+            ssl_context.sslsocket_class = HangingUpSocket
             self.socket = ssl_context.wrap_socket(
                 self.socket, server_side=True, do_handshake_on_connect=False)
             self.ssl_context = ssl_context
