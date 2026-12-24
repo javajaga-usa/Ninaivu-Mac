@@ -651,7 +651,7 @@ export class ServerPanel {
       const selection = getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      this.toast(i18n.t('Selected the log — press Ctrl+C to copy it.'));
+      this.toast(i18n.t('Selected the log — press ⌘C to copy it.'));
     }
   }
 

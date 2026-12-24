@@ -175,7 +175,7 @@ export class PhotoEditor {
 
         <label class="pe-zoom">Zoom
           <select id="pe-zoom"><option value="1">Fit</option><option value="1.5">150%</option><option value="2">200%</option></select></label>
-        <button type="button" class="pe-theme-toggle" id="pe-palette-btn" title="Commands (Ctrl/⌘ K)" aria-label="Command palette">
+        <button type="button" class="pe-theme-toggle" id="pe-palette-btn" title="Commands (⌘K)" aria-label="Command palette">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         </button>
         <button type="button" class="pe-theme-toggle" id="pe-theme-btn" title="Theme (T)" aria-label="Toggle theme">

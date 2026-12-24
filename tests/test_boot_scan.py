@@ -319,7 +319,7 @@ def drive(services, cfg, tmp_path, monkeypatch):
     root = volumes / "Red" / "MasterArchive"
     root.mkdir(parents=True)
     monkeypatch.setattr(Services, "VOLUMES", volumes)
-    monkeypatch.setattr("ninaivu.sys.platform", "darwin")
+    monkeypatch.setattr("sys.platform", "darwin")
     monkeypatch.setattr(new_files, "writable", lambda _root: False)
     now = time.time()
     os.utime(volumes, (now - 7200, now - 7200))            # mounted two hours ago
@@ -358,7 +358,7 @@ def test_a_folder_not_on_a_mounted_drive_is_walked(services, drive, cfg):
 
 def test_elsewhere_than_a_mac_it_is_walked(services, drive, monkeypatch):
     _, root = drive
-    monkeypatch.setattr("ninaivu.sys.platform", "win32")
+    monkeypatch.setattr("sys.platform", "win32")
     assert services._scan_worth_it(root) is True
 
 

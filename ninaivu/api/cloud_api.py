@@ -481,7 +481,7 @@ def restore_start():
         target = Path(destination).expanduser()
         if not target.is_absolute():
             return jsonify({"error": "Give the whole path of the folder to "
-                            r"restore into, like D:\Restored.", "status": 400}), 400
+                            "restore into, like /Volumes/Restored.", "status": 400}), 400
         probe = target if target.exists() else target.parent
         if not probe.is_dir() or not _can_be_library(probe, cfg):
             return jsonify({"error": _root_refusal(target, cfg), "status": 403}), 403

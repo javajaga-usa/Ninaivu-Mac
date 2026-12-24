@@ -31,8 +31,8 @@ export function openPlayground({item=null, returnFocus=document.activeElement, c
       </div>
       <div class="ap-bar">
         <div class="ap-cluster" role="group" aria-label="${i18n.t('History actions')}">
-          <button type="button" class="btn" data-undo title="${i18n.t('Undo (Ctrl+Z)')}" disabled>${i18n.t('Undo')}</button>
-          <button type="button" class="btn" data-redo title="${i18n.t('Redo (Ctrl+Y)')}" disabled>${i18n.t('Redo')}</button>
+          <button type="button" class="btn" data-undo title="${i18n.t('Undo (⌘Z)')}" disabled>${i18n.t('Undo')}</button>
+          <button type="button" class="btn" data-redo title="${i18n.t('Redo (⇧⌘Z)')}" disabled>${i18n.t('Redo')}</button>
           <button type="button" class="btn" data-reset title="${i18n.t('Reset to original')}">${i18n.t('Reset all')}</button>
         </div>
         <div class="ap-cluster ap-view-modes" role="group" aria-label="${i18n.t('Preview mode')}">
@@ -161,7 +161,7 @@ export function openPlayground({item=null, returnFocus=document.activeElement, c
               <div class="ap-prompt-box">
                 <textarea id="ap-prompt" rows="3" maxlength="2000" placeholder="${i18n.t('e.g. Lift shadows, soften highlights, warm white balance, crop to 4:5')}" disabled></textarea>
                 <div class="ap-prompt-bar">
-                  <span class="ap-prompt-shortcut">${i18n.t('Ctrl+Enter to plan')}</span>
+                  <span class="ap-prompt-shortcut">${i18n.t('⌘ Return to plan')}</span>
                   <button class="btn primary u-8c98e2" type="submit" disabled >${i18n.t('Plan edits')}</button>
                 </div>
               </div>

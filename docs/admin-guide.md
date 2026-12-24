@@ -530,7 +530,7 @@ file's size and modified time. Nothing on disk changes: the year/month/day
 folders stay as they are, and the fingerprints are only an index over them.
 
 - **Moving or renaming keeps everything.** A photograph dragged to another
-  day's folder in Finder or Explorer, or a folder renamed, used to be indexed
+  day's folder in Finder, or a folder renamed, used to be indexed
   as a new file, and the faces, story, albums, favourites and edits of the old
   one were dropped with it. With fingerprints, a scan that finds a file gone
   and a new file with the same bytes keeps the row under the new name. A date

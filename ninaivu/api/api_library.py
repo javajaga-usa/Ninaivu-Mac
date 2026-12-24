@@ -16,7 +16,7 @@ from flask import abort, jsonify, request
 from ..server import auth
 from ..server.auth import current_user, require_admin
 from ..storage import nested_roots
-from ..server.config import Config, default_browse_roots, is_browsable, is_forbidden_root, shell_namespace_hint
+from ..server.config import Config, default_browse_roots, is_browsable, is_forbidden_root
 from ._body import folder_text, json_object
 
 # The blueprints and the shared helpers stay in api.py: these routes
@@ -25,15 +25,6 @@ from ._body import folder_text, json_object
 from .api import admin_only, _cfg, _conn, _safe_under, _scanner
 
 log = logging.getLogger(__name__)
-
-#: What to do instead of reading a phone directly, in the words of the computer
-#: Ninaivu runs on: a Mac has no Explorer and no Windows Import.
-_COPY_FIRST = {
-    "darwin": "Copy the photographs into a folder first — in Finder, or with "
-              "Image Capture or the Photos app — and point Ninaivu at that.",
-}.get(sys.platform, "Copy the photographs into a folder first and point "
-                    "Ninaivu at that.")
-
 
 #: A folder of media, against a system folder, as this computer writes them.
 _MEDIA_EXAMPLE = {
@@ -188,12 +179,6 @@ def browse():
 
     # Kernel filesystems are refused as typed, on any host: on Windows "/proc"
     # resolves to C:\proc, which the rules would no longer recognise.
-    # A phone or camera over USB is not a folder on a disk. Say that, rather
-    # than "not a directory", which is true and tells nobody anything.
-    hint = shell_namespace_hint(raw)
-    if hint:
-        abort(400, description=f"{hint} {_COPY_FIRST}")
-
     if raw and not is_browsable(target):
         abort(403, description=_root_refusal(target, cfg))
 
