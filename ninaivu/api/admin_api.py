@@ -679,6 +679,48 @@ def backup_now():
     return jsonify({"ok": True, **keeper.state()})
 
 
+@admin_bp.get("/api/admin/backups/places")
+@require_admin
+def backup_places():
+    """The connected disks the copies of the index could be kept on."""
+    from ..storage import backup                              # noqa: PLC0415
+    return jsonify({"places": backup.places(_cfg())})
+
+
+@admin_bp.post("/api/admin/backups/folder")
+@require_admin
+def backup_folder():
+    """Keep the copies of the index in another folder from now on, or, with
+    an empty one, beside the index again. Nothing already made is moved."""
+    from ..server import setup_check                          # noqa: PLC0415
+    from ..storage import backup                              # noqa: PLC0415
+
+    keeper = current_app.config.get("MV_BACKUPS")
+    if keeper is None:
+        return jsonify({"error": "Backups are not configured."}), 400
+    data = json_body()
+    if not isinstance(data, dict) or not isinstance(data.get("folder"), str):
+        return jsonify({"error": "folder is a path"}), 400
+    cfg = _cfg()
+    before = cfg.backup_dir
+    try:
+        folder = backup.use_folder(cfg, folder_text(data["folder"]))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    try:
+        cfg.save()
+    except OSError:
+        cfg.backup_dir = before
+        raise
+    # Both keep an answer that was about the old folder.
+    setup_check.forget()
+    safety = getattr(current_app.config.get("MV_SERVICES"), "safety", None)
+    if safety is not None:
+        safety.forget()
+    auth.audit(_conn(), current_user().id, "backup_folder", folder or "(beside the index)")
+    return jsonify({"ok": True, **keeper.state()})
+
+
 @admin_bp.post("/api/admin/backups/verify")
 @require_admin
 def verify_backup():

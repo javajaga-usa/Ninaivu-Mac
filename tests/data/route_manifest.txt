@@ -18,7 +18,9 @@ admin | GET                  | /api/admin/backup-health | admin | reads | - | cl
 admin | POST                 | /api/admin/backup-health/before-delete | admin | writes | same origin | cloud.backup_health_before_delete | -
 admin | GET                  | /api/admin/backup-health/gaps | admin | reads | - | cloud.backup_health_gaps | -
 admin | GET                  | /api/admin/backups | admin | reads | - | admin.backups | -
+admin | POST                 | /api/admin/backups/folder | admin | writes | same origin | admin.backup_folder | -
 admin | POST                 | /api/admin/backups/now | admin | writes | same origin | admin.backup_now | -
+admin | GET                  | /api/admin/backups/places | admin | reads | - | admin.backup_places | -
 admin | POST                 | /api/admin/backups/verify | admin | writes | same origin | admin.verify_backup | -
 admin | GET                  | /api/admin/components | admin | reads | - | components.listing | -
 admin | POST                 | /api/admin/components/<component_id>/install | admin | writes | same origin | components.install | -

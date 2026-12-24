@@ -35,6 +35,13 @@ authority's private key and every name in the index, so:
     and webhook on the Settings page. Ninaivu makes a new certificate
     authority, so each phone and computer is told to trust Ninaivu once more.
   The off-site copy's secret is never in a bundle.
+- To choose the folder, open the console's Health page. While the copies are
+  on the same disk as the index, **Copies of the index** says so and offers
+  each other connected disk by name, or any folder. The first copy is made
+  there straight away. Copies already made stay where they are.
+- While the chosen disk is not connected, the scheduled copies go to
+  `backups` in the state folder, and the console says so. They go back to
+  the disk by themselves once it is connected.
 - `ninaivu backup --out <folder>` writes the **full** bundle, keys and
   passwords included: it is the one to keep for a complete recovery, somewhere
   only you can read (an encrypted disk, say). When the folder is outside the

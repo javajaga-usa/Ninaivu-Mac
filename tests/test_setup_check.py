@@ -67,7 +67,10 @@ def by_key(checks, key):
 # --- ports -----------------------------------------------------------------
 
 def test_a_computer_set_up_well_says_so(tmp_path):
-    result = sc.run_all(config(tmp_path), probes())
+    copies = tmp_path / "copies"                        # of the index, on another disk
+    copies.mkdir()
+    result = sc.run_all(config(tmp_path, backup_dir=str(copies)),
+                        probes(device=lambda path: 2 if path == str(copies) else 1))
     assert result["counts"]["fix"] == 0
     assert result["counts"]["warn"] == 0
     areas = {c["area"] for c in result["checks"]}
@@ -175,6 +178,14 @@ def test_copies_of_the_index_on_the_index_disk_are_worth_a_look(tmp_path):
     backups.mkdir()
     checks = sc.check_drives(config(tmp_path, backup_dir=str(backups)), probes())
     assert by_key(checks, "backup-disk").state == "warn"
+
+
+def test_no_folder_chosen_for_the_copies_is_worth_a_look_too(tmp_path):
+    """The default: beside the index, which nothing warned about."""
+    checks = sc.check_drives(config(tmp_path), probes())
+    assert by_key(checks, "backup-disk").state == "warn"
+    off = sc.check_drives(config(tmp_path, backup_every_hours=0), probes())
+    assert not [c for c in off if c.key == "backup-disk"]
 
 
 # --- tailscale -------------------------------------------------------------

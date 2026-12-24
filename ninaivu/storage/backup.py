@@ -32,8 +32,10 @@ import itertools
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
+import sys
 import tarfile
 import tempfile
 import threading
@@ -944,6 +946,98 @@ def _device(path: Path) -> int | None:
     return None
 
 
+def _whole_disk(path: Path) -> str:
+    """The disk *path* is on, as macOS names it (``disk3``), or ''.
+
+    One APFS disk holds several volumes that share its space, each with a
+    device number of its own: a second volume on the Mac's own disk looks
+    like another disk by :func:`_device` and dies with the first.
+    """
+    if sys.platform != "darwin":
+        return ""
+    try:
+        import psutil                                    # noqa: PLC0415
+        wanted = _device(path)
+        for part in psutil.disk_partitions(all=False):
+            found = re.match(r"/dev/(disk\d+)", part.device or "")
+            if found and wanted is not None and _device(Path(part.mountpoint)) == wanted:
+                return found.group(1)
+    except Exception:                                    # noqa: BLE001
+        log.debug("could not name the disk of a folder", exc_info=True)
+    return ""
+
+
+def same_disk(one: Path | str, other: Path | str) -> bool:
+    """Whether losing one disk would take both folders. False when that
+    cannot be told."""
+    here, there = _device(Path(one)), _device(Path(other))
+    if here is None or there is None:
+        return False
+    if here == there:
+        return True
+    disk = _whole_disk(Path(one))
+    return bool(disk) and disk == _whole_disk(Path(other))
+
+
+#: The folder made for the copies on a disk picked by its name in the console.
+FOLDER_ON_A_DISK = "Ninaivu index copies"
+
+
+def places(cfg) -> list[dict[str, Any]]:
+    """The disks connected now that the copies could be kept on, for the
+    console to offer by name: never the one the index is on, nor one that
+    cannot be written to. Those holding no photographs of the library first."""
+    from ..utils import drives                           # noqa: PLC0415
+
+    libraries = [str(r) for r in (getattr(cfg, "library_roots", None)
+                                  or getattr(cfg, "roots", None) or []) if r]
+    found = []
+    for drive in drives.connected():
+        if drive.kind != "drive" or not drive.readable or not os.access(drive.path, os.W_OK):
+            continue
+        folder = Path(drive.path) / FOLDER_ON_A_DISK
+        try:
+            check_folder(folder, cfg)
+        except ValueError:
+            continue
+        if same_disk(drive.path, cfg.state_dir):
+            continue
+        found.append({"label": drive.label, "folder": str(folder), "free": drive.free,
+                      "holds_library": any(drives.is_within(r, drive.path) for r in libraries)})
+    return sorted(found, key=lambda p: (p["holds_library"], p["label"].casefold()))
+
+
+def use_folder(cfg, folder: str) -> str:
+    """Keep the copies in *folder* from now on ('' for beside the index).
+    ValueError, in words for the console, when they cannot be. The caller
+    saves the settings. Copies already made stay where they are."""
+    from ..utils import drives                           # noqa: PLC0415
+
+    if os.environ.get("NINAIVU_BACKUP_DIR"):
+        raise ValueError("NINAIVU_BACKUP_DIR sets this folder where Ninaivu is started. "
+                         "Change it there, or remove it to choose here.")
+    if not folder:
+        cfg.backup_dir = ""
+        return ""
+    target = Path(folder).expanduser()
+    if not target.is_absolute():
+        raise ValueError("Give the whole path to the folder.")
+    if drives.drive_missing(str(target)):
+        raise ValueError("That folder is not there. Is the disk plugged in?")
+    check_folder(target, cfg)
+    try:
+        # Only the last folder: a mistyped path is an error, not a new tree.
+        target.mkdir(mode=0o700, exist_ok=True)
+        with tempfile.TemporaryFile(dir=target):
+            pass
+    except FileNotFoundError:
+        raise ValueError("That folder is not there. Is the disk plugged in?") from None
+    except OSError:
+        raise ValueError("Ninaivu cannot write to that folder.") from None
+    cfg.backup_dir = str(target)
+    return str(target)
+
+
 def prune(out_dir: Path | str, keep: int) -> list[str]:
     """Keep the newest *keep* bundles and remove the rest.
 
@@ -1057,8 +1151,19 @@ class BackupKeeper:
     # -- where and how often ----------------------------------------------
     @property
     def folder(self) -> Path:
+        """Where the copies go now: the folder chosen, or beside the index
+        while the disk that folder is on is not connected. A disk that is
+        carried about must not mean no copy at all until it is back."""
         chosen = getattr(self.cfg, "backup_dir", "") or ""
-        return Path(chosen) if chosen else Path(self.cfg.state_dir) / "backups"
+        if chosen and not self.away:
+            return Path(chosen)
+        return Path(self.cfg.state_dir) / "backups"
+
+    @property
+    def away(self) -> str:
+        """The disk chosen for the copies, when it is not connected; or ''."""
+        from ..utils.drives import drive_missing             # noqa: PLC0415
+        return drive_missing(getattr(self.cfg, "backup_dir", "") or "") or ""
 
     @property
     def every(self) -> float:
@@ -1192,17 +1297,19 @@ class BackupKeeper:
             return None
         try:
             self.last_error = None
+            # Asked once: the disk can come or go while the bundle is made.
+            folder = self.folder
             try:
                 # Checked when it is saved too (settings_groups), but a library
                 # folder can be added after the backup folder was chosen.
-                check_folder(self.folder, self.cfg)
+                check_folder(folder, self.cfg)
             except ValueError as exc:
                 self.last_error = str(exc)
                 log.error("backup not written: %s", exc)
                 return None
             state_dir = Path(self.cfg.state_dir)
-            away = away_from_home(self.folder, state_dir)
-            made = snapshot(state_dir, self.folder, leave_out=KEPT_HOME if away else (),
+            away = away_from_home(folder, state_dir)
+            made = snapshot(state_dir, folder, leave_out=KEPT_HOME if away else (),
                             blank_secrets=away)
             if made:
                 # Verify before pruning. The other way round, the oldest
@@ -1211,7 +1318,7 @@ class BackupKeeper:
                 # fails its check is removed; the older ones stay.
                 result = self._verify(made)
                 if result["ok"]:
-                    prune(self.folder, self.keep)
+                    prune(folder, self.keep)
                     self._retry_at = self._retry_wait = 0.0
                 else:
                     self._failed()
@@ -1221,7 +1328,7 @@ class BackupKeeper:
                         log.warning("could not remove the failed backup %s: %s",
                                     made.name, exc)
                     self.last_error = f"the new backup did not verify: {result['error']}"
-                    prune(self.folder, self.keep)
+                    prune(folder, self.keep)
             else:
                 self.last_error = "the snapshot could not be written"
                 self._failed()
@@ -1262,7 +1369,7 @@ class BackupKeeper:
         if not result["ok"]:
             log.error("backup %s did not verify: %s", archive.name, result["error"])
         try:
-            (self.folder / VERIFIED_FILE).write_text(json.dumps(result), encoding="utf-8")
+            (archive.parent / VERIFIED_FILE).write_text(json.dumps(result), encoding="utf-8")
         except OSError as exc:
             log.warning("could not record the backup check: %s", exc)
         return result
@@ -1282,15 +1389,13 @@ class BackupKeeper:
         directory — so out of the box it is always on the same drive as the
         index. Saying so is the only way most households find out.
         """
-        here = _device(self.folder)
-        if here is None:
-            return []
+        folder = self.folder
         shared = []
-        if _device(Path(self.cfg.state_dir)) == here:
+        if same_disk(folder, self.cfg.state_dir):
             shared.append("the library index")
         libraries = list(getattr(self.cfg, "libraries", None) or []) \
             or list(getattr(self.cfg, "roots", None) or [])
-        if any(_device(Path(root)) == here for root in libraries if root):
+        if any(same_disk(folder, root) for root in libraries if root):
             shared.append("the photo library")
         return shared
 
@@ -1300,6 +1405,10 @@ class BackupKeeper:
         return {
             "verified": self.last_verification(),
             "same_drive_as": self.shares_a_drive_with(),
+            # One failing disk takes the index and every copy of it.
+            "one_disk": same_disk(self.folder, self.cfg.state_dir),
+            "chosen": str(getattr(self.cfg, "backup_dir", "") or ""),
+            "away": self.away,
             "folder": str(self.folder),
             "every_hours": self.every / 3600 if self.every else 0,
             "keep": self.keep,

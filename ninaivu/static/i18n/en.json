@@ -1390,7 +1390,6 @@
   "newest {count} kept": "newest {count} kept",
   "day": "day",
   "{hours} h": "{hours} h",
-  "These copies are on the same drive as {places}. They protect against mistakes, not against that drive failing. Set NINAIVU_BACKUP_DIR, or \"backup_dir\" in config.json in the state folder, to a folder on another drive.": "These copies are on the same drive as {places}. They protect against mistakes, not against that drive failing. Set NINAIVU_BACKUP_DIR, or \"backup_dir\" in config.json in the state folder, to a folder on another drive.",
   "The last attempt failed: {reason}": "The last attempt failed: {reason}",
   "Copies are written to {folder}. To put one back, stop Ninaivu and run ninaivu restore <file>.": "Copies are written to {folder}. To put one back, stop Ninaivu and run ninaivu restore <file>.",
   "Restore check passed {when}: the newest backup unpacks, matches its checksums and opens as a library of {items}.": "Restore check passed {when}: the newest backup unpacks, matches its checksums and opens as a library of {items}.",
@@ -4855,7 +4854,6 @@
   "Away from home, the household uses {provider}, not Tailscale.": "Away from home, the household uses {provider}, not Tailscale.",
   "Checked {when}": "Checked {when}",
   "Checking this computer…": "Checking this computer…",
-  "Choose a folder on another disk for them (Copies of the index, under Advanced settings), so one failing disk cannot take both.": "Choose a folder on another disk for them (Copies of the index, under Advanced settings), so one failing disk cannot take both.",
   "Close the other program, or turn off the setting that uses that port, then restart Ninaivu from the Server page. Until then, use the addresses on the Server page.": "Close the other program, or turn off the setting that uses that port, then restart Ninaivu from the Server page. Until then, use the addresses on the Server page.",
   "Connect it to the Wi-Fi or plug in its network cable, then check again. Phones can reach Ninaivu only through the same network, or through Tailscale.": "Connect it to the Wi-Fi or plug in its network cable, then check again. Phones can reach Ninaivu only through the same network, or through Tailscale.",
   "Copied": "Copied",
@@ -5690,5 +5688,15 @@
   "Use my iPhone": "Use my iPhone",
   "No photographs came from the iPhone.": "No photographs came from the iPhone.",
   "No pictures could be read from this video.": "No pictures could be read from this video.",
-  "This browser cannot play what is inside this file, so Ninaivu is making a copy it can. This happens once.": "This browser cannot play what is inside this file, so Ninaivu is making a copy it can. This happens once."
+  "This browser cannot play what is inside this file, so Ninaivu is making a copy it can. This happens once.": "This browser cannot play what is inside this file, so Ninaivu is making a copy it can. This happens once.",
+  "Choose a disk only the family can open: the copies hold every name in the library. Passwords and keys are left out of copies on another disk.": "Choose a disk only the family can open: the copies hold every name in the library. Passwords and keys are left out of copies on another disk.",
+  "Choose a folder…": "Choose a folder…",
+  "Choose another disk for them under Copies of the index on the Health page, so one failing disk cannot take both.": "Choose another disk for them under Copies of the index on the Health page, so one failing disk cannot take both.",
+  "Choose where the copies of the index are kept": "Choose where the copies of the index are kept",
+  "If this disk fails, the names on faces, albums, corrected dates and voice stories go with it: the index and these copies of it are on the same disk. Keep the copies on another disk.": "If this disk fails, the names on faces, albums, corrected dates and voice stories go with it: the index and these copies of it are on the same disk. Keep the copies on another disk.",
+  "Keep them on this computer": "Keep them on this computer",
+  "Keep them on {disk} ({free} free)": "Keep them on {disk} ({free} free)",
+  "The disk chosen for them is not connected, so they are kept on this computer until it is back.": "The disk chosen for them is not connected, so they are kept on this computer until it is back.",
+  "The disk for these copies ({disk}) is not connected. Until it is back, copies are kept on this computer.": "The disk for these copies ({disk}) is not connected. Until it is back, copies are kept on this computer.",
+  "They are on the same disk as the index, and voice stories are in no other copy. Choose another disk for them on the Health page.": "They are on the same disk as the index, and voice stories are in no other copy. Choose another disk for them on the Health page."
 }
