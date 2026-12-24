@@ -94,7 +94,7 @@ def missing_package() -> str | None:
     import importlib.util                                      # noqa: PLC0415
     from ..words import said                                   # noqa: PLC0415
     if importlib.util.find_spec("llama_cpp") is None:
-        return said("the language runner is not installed (Writing, under Extras on the Home & extensions page)")
+        return said("the language runner is not installed (AI models page)")
     return None
 
 

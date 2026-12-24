@@ -60,7 +60,6 @@ CONSOLE = {
     "console-handover": "handover",
     "console-ai-models": "ai-models",
     "console-ai-server": "ai-server",
-    "console-settings": "settings",
     "console-server": "server",
     "console-activity": "activity",
     "console-performance": "performance",
@@ -101,7 +100,7 @@ def make_household(work: Path) -> tuple[Path, Path]:
                     "--count", "40"], check=True, stdout=subprocess.DEVNULL)
     state = work / "state"
     state.mkdir()
-    # The household's name as the Home & extensions page would have saved it. The
+    # The household's name as the Server page would have saved it. The
     # first day is left to open, since two of the pictures are of it.
     # Creative Studio on, as the guides show it (Sudar's studio, the AI server page),
     # when it is installed here: pip install --no-deps -e extensions/creative-studio

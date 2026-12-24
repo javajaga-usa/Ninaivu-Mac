@@ -50,7 +50,7 @@ def ready() -> str | None:
     if speech.apple_ready():
         return None
     if importlib.util.find_spec("sherpa_onnx") is None:
-        return said("the speech reader is not installed (Voice stories as words, under Extras on the Home & extensions page)")
+        return said("the speech reader is not installed (AI models page)")
     if speech.chosen_model() is None:
         return said("no speech model is downloaded (AI models page)")
     return None

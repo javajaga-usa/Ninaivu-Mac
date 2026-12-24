@@ -341,11 +341,17 @@ overwrites a file that is already there.
 
 ![AI models](../screens/console-ai-models.jpg)
 
-What the scan does with AI — naming places, reading text, finding faces,
-describing videos by several moments, searching inside videos — each switch saying which model it
-needs and whether that model is here, then the models themselves with their
-downloads. Everything on this page runs on this machine. [More on
-AI.](ai.md)
+Every AI feature, one row each, saying whether it is ready on this computer.
+**Get** on a row brings its model and the software that runs it together;
+**Download all** says what everything still missing adds up to, then brings
+it in one go. Both are kept when Ninaivu is updated. Each model and its
+software one by one, to delete or fetch again, are folded below the list.
+
+Then what the scan does with AI — naming places, reading text, finding faces,
+describing videos by several moments, searching inside videos — and the
+**extensions**, each saying on its switch what leaves this computer when it is
+on, and whether family members may send photographs to one that goes outside
+the house. [More on AI.](ai.md)
 
 ### AI server
 
@@ -354,13 +360,6 @@ heavy jobs to it. This page belongs to the Creative Studio extension and
 appears only while it is on.
 
 ## System
-
-### Home & extensions
-
-This home's name and the version of Ninaivu; the **extensions** installed,
-each saying on its switch what it does when it is on, and whether family
-members may send photographs to one that goes outside the house; and
-**Extras**, the optional packages — search by description among them.
 
 ### Server
 
@@ -375,6 +374,9 @@ access](remote-access.md#home-and-the-internet)), a
 restart, the log, the **HTTPS** switch (off by default; turning it on restarts
 Ninaivu), and, while on HTTPS, the certificate. The ports are shown here; they
 are set when Ninaivu starts (`--port`, `--admin-port`).
+
+At the end of the page are this home's name, and **Extras**: ffmpeg, iPhone
+photo support and the other helpers that are not AI models.
 
 ### Activity
 

@@ -1,9 +1,10 @@
 /**
- * The Extras section of Settings — what Ninaivu can run without, installed
- * from here.
+ * The Extras section of the Server page — what Ninaivu can run without,
+ * installed from here — and, with `forModels`, the software the AI models run
+ * on, in the list on the AI models page.
  *
  * Self-contained like the other panels: the console hands it a toast function
- * and it owns the `#extras-block` section of Settings. It polls while it
+ * and it owns the `#extras-block` section. It polls while it
  * is on screen and something is installing or missing (so an install done
  * outside Ninaivu is noticed), and it shows the installer's own
  * output, because "it failed" without the reason is one more thing to go and
@@ -35,8 +36,9 @@ async function json(url, options = {}) {
 }
 
 export class ComponentsPanel {
-  constructor({ toast }) {
+  constructor({ toast, forModels = false }) {
     this.toast = toast || (() => {});
+    this.forModels = forModels;
     this.timer = null;
     this.visible = false;
     this.wasInstalling = new Set();
@@ -80,13 +82,14 @@ export class ComponentsPanel {
   }
 
   render(data) {
-    const list = $('#ex-list');
+    const list = $(this.forModels ? '#am-software' : '#ex-list');
     if (!list) return;
     list.replaceChildren();
     let busy = false;
     let missing = 0;
 
-    for (const item of data.components || []) {
+    const items = (data.components || []).filter((item) => !!item.for_models === this.forModels);
+    for (const item of items) {
       busy ||= item.installing;
       if (!item.installed) missing += 1;
       // Say how it ended, once, rather than leaving the row to be compared
@@ -153,13 +156,13 @@ export class ComponentsPanel {
       list.append(row);
     }
 
-    const summary = $('#ex-summary');
+    const summary = this.forModels ? null : $('#ex-summary');
     if (summary) {
       summary.textContent = missing
-        ? i18n.t('{missing} of {total} not installed', { missing, total: (data.components || []).length })
+        ? i18n.t('{missing} of {total} not installed', { missing, total: items.length })
         : i18n.t('Everything optional is installed');
     }
-    const manager = $('#ex-manager');
+    const manager = this.forModels ? null : $('#ex-manager');
     if (manager) {
       manager.textContent = data.manager_label && !data.downloads
         ? i18n.t('Tools are installed with {manager}.', { manager: data.manager_label })

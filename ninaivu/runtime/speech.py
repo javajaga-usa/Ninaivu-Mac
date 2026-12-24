@@ -136,7 +136,7 @@ def read_samples(path: str | Path, ffmpeg: str | None = None, *,
             raise ValueError(f"ffmpeg could not read the recording: {message[-1] if message else done.returncode}")
         return np.frombuffer(done.stdout, dtype=np.float32).copy()
     if path.suffix.lower() != ".wav":
-        raise Unavailable("ffmpeg is needed to read this recording; it is on the Home & extensions page")
+        raise Unavailable("ffmpeg is needed to read this recording; it is on the Server page, under Extras")
     with wave.open(str(path), "rb") as handle:
         width, channels, rate = handle.getsampwidth(), handle.getnchannels(), handle.getframerate()
         raw = handle.readframes(handle.getnframes())
@@ -241,8 +241,7 @@ def _load(setup: dict[str, Any]) -> dict[str, Any]:
     try:
         import sherpa_onnx                                     # noqa: PLC0415
     except ImportError:
-        raise Unavailable("the speech reader is not installed (Voice stories as words, "
-                          "under Extras on the Home & extensions page)") from None
+        raise Unavailable("the speech reader is not installed (AI models page)") from None
     from ..media import model_catalog                          # noqa: PLC0415
     from .devices import sherpa_provider                       # noqa: PLC0415
     model_id = chosen_model()

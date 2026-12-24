@@ -343,7 +343,7 @@ export class FirstDay {
           add.textContent = i18n.t('Installing…');
           this.toast(image.model
             ? i18n.t('Downloading in the background. Restart Ninaivu when the AI models page says it is done.')
-            : i18n.t('Installing in the background. Restart Ninaivu when Home & extensions → Extras says it is done.'));
+            : i18n.t('Installing in the background. Restart Ninaivu when the AI models page says it is done.'));
         } catch (exc) {
           add.disabled = false;
           this.toast(exc.message, true);

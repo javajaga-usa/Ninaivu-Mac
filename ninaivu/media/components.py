@@ -16,8 +16,9 @@ So the console fetches them. Three kinds, because they arrive in three ways:
   build per computer Ninaivu ships for, checked against its size and SHA-256,
   and kept in Ninaivu's own folder. Anywhere else Ninaivu says where to
   download it, rather than pretending.
-* **A package**, from an allowlist, installed with pip into the environment
-  Ninaivu is already running in. Never an arbitrary name: the id chooses the
+* **A package**, from an allowlist, installed with pip: into the environment
+  of a checkout, and for the app into a folder beside the AI models, which an
+  update leaves alone (media/packages.py). Never an arbitrary name: the id chooses the
   pinned requirement, so nothing a request says can decide what is installed.
 * **A model**, which Ninaivu already knows how to fetch, verify and install
   (media/model_catalog.py, models/faces/engine.py, media/orientnet.py). Listed here so
@@ -30,6 +31,7 @@ show what happened rather than only whether it worked.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import importlib.util
 import logging
 import os
@@ -46,6 +48,7 @@ from platform import machine as _machine
 from typing import Any, Callable
 
 from ..words import said
+from . import packages
 
 log = logging.getLogger(__name__)
 
@@ -131,10 +134,14 @@ def _package_present(*modules: str) -> Callable[[], bool]:
     return present
 
 
-#: Everything the console offers, in the order it shows them.
+#: Everything the console offers, in the order it shows them. ``bytes`` is
+#: about how much each adds to the disk with what it brings along (measured on
+#: Apple silicon, December 2026), for the total shown before an install;
+#: ``for_models`` marks what the AI models run on.
 CATALOGUE: dict[str, dict[str, Any]] = {
     "ffmpeg": {
         "kind": "tool",
+        "bytes": 57_000_000,
         "label": "ffmpeg",
         "used_for": said("Video poster frames, durations, and converting clips a browser will not play. Also lets the Archive listen to a sound file before it decides it is music."),
         "present": _ffmpeg_present,
@@ -149,6 +156,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "heif": {
         "kind": "package",
+        "bytes": 12_000_000,
         "label": said("iPhone photos (HEIC)"),
         "used_for": said("Opening the HEIC and HEIF photographs an iPhone takes."),
         "present": _package_present("pillow_heif"),
@@ -157,6 +165,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "opencv": {
         "kind": "package",
+        "bytes": 95_000_000,
         "label": said("Video frames without ffmpeg"),
         "used_for": said("A second way to take a poster frame from a video, and the face and orientation models' own reader."),
         "present": _package_present("cv2"),
@@ -165,6 +174,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "exifread": {
         "kind": "package",
+        "bytes": 1_000_000,
         "label": said("A second EXIF reader"),
         "used_for": said("Capture dates Pillow cannot read, which the Archive uses to file a photograph under the day it was taken."),
         "present": _package_present("exifread"),
@@ -173,6 +183,10 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "onnxruntime": {
         "kind": "package",
+        # ONNX Runtime has no build for Python 3.15 (microsoft/onnxruntime#33271).
+        "before_python": (3, 15),
+        "bytes": 60_000_000,
+        "for_models": True,
         "label": said("The ONNX models"),
         "used_for": said("A second way to run the models on the AI models page: tidying up, upscaling, restoring and colouring. A Mac runs them through Core ML without it."),
         "present": _package_present("onnxruntime"),
@@ -182,6 +196,8 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "image-model": {
         "kind": "package",
+        "bytes": 2000_000_000,
+        "for_models": True,
         "label": said("Search by description, through PyTorch"),
         "used_for": said('PyTorch, a second way to run search by description. A Mac does not need it: download AI search (SigLIP 2) on the AI models page instead, which runs through Core ML. About 2 GB installed. On a computer with less than 8 GB of memory and no graphics card Ninaivu keeps the light search even with this installed.'),
         "present": _package_present("open_clip"),
@@ -194,6 +210,10 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "ocr": {
         "kind": "package",
+        # ONNX Runtime has no build for Python 3.15 (microsoft/onnxruntime#33271).
+        "before_python": (3, 15),
+        "bytes": 150_000_000,
+        "for_models": True,
         "label": said("Reading the words in photographs"),
         "used_for": said("Searching for what a sign, a menu or a screenshot says. About 150 MB installed."),
         # Two package names answer to this; `rapidocr` is the one that
@@ -228,6 +248,8 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "llama_cpp": {
         "kind": "package",
+        "bytes": 90_000_000,
+        "for_models": True,
         "label": said("Writing"),
         "used_for": said("The on-device AI engine's language runner (llama.cpp), which drafts the chapters of a memory film and will answer Ask Ninaivu. Built for this computer when installed (on a Mac it uses the graphics processor, and needs Apple's command-line tools); a few minutes to install. The model itself is on the AI models page."),
         "present": _package_present("llama_cpp"),
@@ -241,8 +263,10 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     # build of PyTorch, from its own index, as for Search by description.
     "transformers": {
         "kind": "package",
+        "bytes": 920_000_000,
+        "for_models": True,
         "label": said("Letters read aloud in Tamil"),
-        "used_for": said("Runs the Tamil voice that reads an old letter aloud (Letters read aloud, Advanced settings): transformers on PyTorch, in the engine's own process. About 2 GB installed with PyTorch; the voice itself is on the AI models page."),
+        "used_for": said("Runs the Tamil voice that reads an old letter aloud (Letters read aloud, Advanced settings): transformers on PyTorch, in the engine's own process. About 920 MB installed with PyTorch; the voice itself is on the AI models page."),
         "present": _packages_present("torch", "transformers"),
         "requirement": "transformers>=5.27.1,<6",
         "also": ["--index-url", "https://download.pytorch.org/whl/cpu", "torch>=2.15.0,<3"],
@@ -252,6 +276,8 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "sherpa_onnx": {
         "kind": "package",
+        "bytes": 45_000_000,
+        "for_models": True,
         "label": said("Voice stories as words"),
         "used_for": said("The on-device AI engine's speech reader, which writes down what is said in voice stories. It carries its own copy of the ONNX runtime and runs in the engine's own process. About 45 MB installed; the speech models are on the AI models page."),
         "present": _package_present("sherpa_onnx"),
@@ -563,10 +589,12 @@ class Installs:
                         step(lambda line: self._note(component_id, line))
                         code = 0
                         continue
+                    pip = step[1:4] == ["-m", "pip", "install"]
+                    env = packages.pip_environment() if pip else None
                     process = runner(step, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True,
                                      encoding="utf-8", errors="replace",
-                                     **_OWN_GROUP)
+                                     **({"env": env} if env else {}), **_OWN_GROUP)
                     code = self._follow(component_id, process)
                 except subprocess.TimeoutExpired:
                     minutes = INSTALL_TIMEOUT // 60
@@ -809,7 +837,14 @@ def held_versions(installing: list[str] | tuple[str, ...] = ()) -> list[str]:
     held: dict[str, str] = {}
     for dist in metadata.distributions():
         name = dist.metadata["Name"] if dist.metadata else None
-        if not name or not dist.version or _key(name) in free:
+        if not name or not dist.version:
+            continue
+        if packages.site_folder() is None:
+            if _key(name) in free:
+                continue
+        elif _key(name) in _NOT_HELD or packages.is_here(dist):
+            # With a folder for extras, what is in it is pip's to change and
+            # the program's own copies never are, asked for or not.
             continue
         try:
             Version(dist.version)
@@ -827,7 +862,7 @@ def _requested(step: list[str]) -> list[str]:
         if skip:
             skip = False
         elif word.startswith("-"):
-            skip = word in ("--index-url", "-c", "--constraint")
+            skip = word in ("--index-url", "-c", "--constraint", "--prefix")
         else:
             cut = len(word)
             for mark in "<>=!~;[ ":
@@ -922,7 +957,7 @@ def install_command(component_id: str, manager: str | None = None) -> list[str] 
     """
     entry = catalogue_entry(component_id)
     if entry["kind"] == "package":
-        command = [own_python(), "-m", "pip", "install"]
+        command = [own_python(), "-m", "pip", "install", *packages.pip_arguments()]
         if entry.get("no_deps"):
             command.append("--no-deps")
         return command + [entry["requirement"]]
@@ -959,20 +994,45 @@ def install_steps(component_id: str, manager: str | None = None) -> list[list[st
     entry = catalogue_entry(component_id)
     steps = []
     if entry["kind"] == "package" and entry.get("also"):
-        steps.append([own_python(), "-m", "pip", "install", *entry["also"]])
+        steps.append([own_python(), "-m", "pip", "install", *packages.pip_arguments(),
+                      *entry["also"]])
     steps.append(install_command(component_id, manager))
     return steps
+
+
+def is_present(component_id: str) -> bool:
+    """Whether it is here and still fits this Ninaivu: a package kept across
+    an update may be older than the one the new version asks for."""
+    entry = catalogue_entry(component_id)
+    if not entry["present"]():
+        return False
+    if entry["kind"] != "package" or entry.get("also") and entry.get("no_deps"):
+        return True
+    return packages.fits([entry["requirement"]])
+
+
+def outgrown(component_id: str) -> bool:
+    """Here from before an update, and no longer enough for this Ninaivu."""
+    return bool(catalogue_entry(component_id)["present"]()) and not is_present(component_id)
+
+
+def not_on_this_python(component_id: str) -> str:
+    """Why there is no build of it for the Python Ninaivu runs on, or ""."""
+    before = catalogue_entry(component_id).get("before_python")
+    if before and sys.version_info[:2] >= before:
+        return said("There is no version of this for the Python Ninaivu runs on yet; nothing to install.")
+    return ""
 
 
 def describe(component_id: str) -> dict[str, Any]:
     """One component, as the console shows it."""
     entry = catalogue_entry(component_id)
     state = installs.state(component_id)
-    present = bool(entry["present"]())
+    present = is_present(component_id)
     manager = available_manager() if entry["kind"] == "tool" else None
     try:
         steps = install_steps(component_id, manager)
-        refusal = ""
+        refusal = not_on_this_python(component_id)
     except ValueError as exc:
         steps = []
         refusal = str(exc)
@@ -981,6 +1041,10 @@ def describe(component_id: str) -> dict[str, Any]:
         "label": entry["label"],
         "kind": entry["kind"],
         "used_for": entry["used_for"],
+        # What the AI models run on is on the AI models page with them; the
+        # rest is on the Server page.
+        "for_models": bool(entry.get("for_models")),
+        "bytes": int(entry.get("bytes") or 0),
         "installed": present,
         "status": "installed" if present else state.get("status", "missing"),
         "error": state.get("error", ""),
@@ -1009,8 +1073,10 @@ def describe_all() -> list[dict[str, Any]]:
 def install(component_id: str) -> tuple[bool, str]:
     """Start an install. Returns (started, why not)."""
     entry = catalogue_entry(component_id)
-    if entry["present"]():
+    if is_present(component_id):
         return False, f"{entry['label']} is already installed."
+    if refusal := not_on_this_python(component_id):
+        return False, refusal
     try:
         steps = _hold_installed(install_steps(component_id), component_id)
     except ValueError as exc:
@@ -1025,6 +1091,7 @@ def install(component_id: str) -> tuple[bool, str]:
                 os.unlink(name)
             except OSError:
                 pass
+        importlib.invalidate_caches()
         refresh_tools()
 
     if not installs.start(component_id, steps, on_done=finished):

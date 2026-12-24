@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from ninaivu.api import ai_models_api
-from ninaivu.media import model_catalog
+from ninaivu.media import ai_features, model_catalog
 from ninaivu.storage import db, resume
 
 
@@ -175,7 +175,9 @@ def test_a_waiting_model_can_be_taken_out_of_the_queue(toys):
 def test_needed_is_one_model_per_job(cfg, monkeypatch):
     monkeypatch.setattr(model_catalog, "missing_packages", lambda m: [])
     monkeypatch.setattr(model_catalog, "installed", lambda m: m == "orientation")
-    monkeypatch.setattr(ai_models_api, "_large_memory", lambda: True)
+    from ninaivu.runtime import speech
+    monkeypatch.setattr(ai_features, "_large_memory", lambda: True)
+    monkeypatch.setattr(speech, "apple_ready", lambda: False)
     cfg.ai_enabled = True
     cfg.ai_runtime = True
     cfg.colour_photos = True
@@ -193,17 +195,47 @@ def test_needed_is_one_model_per_job(cfg, monkeypatch):
     assert "voice-english" in needed and "voice-tamil" not in needed
 
 
-def test_a_model_without_its_packages_is_listed_as_skipped(cfg, monkeypatch):
+def test_a_mac_that_writes_speech_down_itself_needs_no_speech_model(cfg, monkeypatch):
+    from ninaivu.runtime import speech
+    monkeypatch.setattr(speech, "apple_ready", lambda: True)
+    monkeypatch.setattr(model_catalog, "installed", lambda m: False)
+    cfg.ai_runtime = True
+    assert not {"speech", "speech-quick"} & set(ai_models_api.needed_models(cfg)["ids"])
+
+
+def test_a_model_and_its_software_are_asked_for_together(cfg, monkeypatch):
+    _fake_extras(monkeypatch, {})
     monkeypatch.setattr(model_catalog, "installed", lambda m: False)
     monkeypatch.setattr(model_catalog, "missing_packages",
                         lambda m: ["llama_cpp"] if m in ("text-model", "vision-part") else [])
     cfg.ai_runtime = True
     cfg.memory_films = True
     needed = ai_models_api.needed_models(cfg)
-    assert "text-model" not in needed["ids"]
+    assert "text-model" in needed["ids"] and "llama_cpp" in needed["extras"]["ids"]
+    assert not needed["skipped"]
+    assert needed["bytes"] == sum(model_catalog.total_bytes(m) for m in needed["ids"])
+    assert needed["total_bytes"] == needed["bytes"] + needed["extras"]["bytes"] > needed["bytes"]
+
+
+def test_a_model_whose_software_cannot_be_installed_is_left_out(cfg, monkeypatch):
+    _fake_extras(monkeypatch, {"llama_cpp": "cannot"})
+    monkeypatch.setattr(model_catalog, "installed", lambda m: False)
+    monkeypatch.setattr(model_catalog, "missing_packages",
+                        lambda m: ["llama_cpp"] if m in ("text-model", "vision-part") else [])
+    cfg.ai_runtime = True
+    cfg.memory_films = True
+    needed = ai_models_api.needed_models(cfg)
+    assert "text-model" not in needed["ids"], "7 GB that could not be used"
     assert {"id": "text-model", "label": model_catalog.MODELS["text-model"]["label"],
             "packages": ["llama_cpp"]} in needed["skipped"]
-    assert needed["bytes"] == sum(model_catalog.total_bytes(m) for m in needed["ids"])
+
+
+def test_what_is_already_on_its_way_is_not_counted_again(cfg, monkeypatch):
+    monkeypatch.setattr(model_catalog, "installed", lambda m: False)
+    monkeypatch.setattr(model_catalog.downloads, "state",
+                        lambda m: {"status": "downloading"} if m == "faces" else {})
+    monkeypatch.setattr(ai_models_api, "_models_waiting", ["orientation"])
+    assert not {"faces", "orientation"} & set(ai_models_api.needed_models(cfg)["ids"])
 
 
 # ---------------------------------------------------------------------------
@@ -240,52 +272,114 @@ def _fake_extras(monkeypatch, state):
     return components
 
 
-def test_download_all_brings_in_the_extras_that_are_missing(cfg, monkeypatch):
-    components = _fake_extras(monkeypatch, {"ffmpeg": "installed", "heif": "installing",
-                                            "opencv": "cannot"})
-    extras = ai_models_api.needed_extras(cfg)
-    assert "ffmpeg" not in extras["ids"] and "heif" not in extras["ids"] \
-        and "opencv" not in extras["ids"], "here, being installed, or not installable"
-    assert "onnxruntime" in extras["ids"] and "llama_cpp" in extras["ids"]
-    assert "image-model" not in extras["ids"], "the 2 GB PyTorch engine stays out"
-    assert "transformers" not in extras["ids"], "the Tamil voice's PyTorch is for Letters read aloud"
-    assert extras["labels"]["onnxruntime"] == components.CATALOGUE["onnxruntime"]["label"]
-    cfg.letters_aloud = True
+def test_download_all_brings_in_the_software_that_is_missing(cfg, monkeypatch):
+    _fake_extras(monkeypatch, {"ffmpeg": "installed", "heif": "installing", "opencv": "cannot"})
+    monkeypatch.setattr(ai_features, "_mac_reads", lambda: True)
+    needed = {"text-model": ["llama_cpp"], "voice-tamil": ["torch", "transformers"]}
+    monkeypatch.setattr(model_catalog, "missing_packages", lambda m: needed.get(m, []))
     monkeypatch.setattr(model_catalog, "installed", lambda m: False)
-    assert "transformers" not in ai_models_api.needed_extras(cfg)["ids"], "2 GB nobody asked for"
+    cfg.ai_runtime = cfg.memory_films = cfg.letters_aloud = cfg.ocr_enabled = True
+    extras = ai_models_api.needed_models(cfg)["extras"]["ids"]
+    assert extras == ["llama_cpp", "exifread"], \
+        "not what is here, on its way or not installable, nor what Core ML and macOS do already"
+    # The Tamil voice's PyTorch is for a household that chose the voice.
     monkeypatch.setattr(model_catalog, "installed", lambda m: m == "voice-tamil")
-    assert "transformers" in ai_models_api.needed_extras(cfg)["ids"]
+    assert "transformers" in ai_models_api.needed_models(cfg)["extras"]["ids"]
 
 
-def test_extras_install_one_after_another_and_then_the_models_they_unblock(cfg, monkeypatch):
+@pytest.fixture()
+def installer(monkeypatch):
+    """Nothing is installed; the order it would happen in is kept."""
     from ninaivu.media import components
     order = []
-    running = {"onnxruntime": 2}                       # still "installing" for two looks
-    monkeypatch.setattr(components, "install", lambda cid: order.append(("install", cid)) or (True, ""))
 
     class Installs:
         def running(self, cid):
-            running[cid] = running.get(cid, 0) - 1
-            return running[cid] > 0
+            return False
+
+        def state(self, cid):
+            return {}
+
+    monkeypatch.setattr(components, "install", lambda cid: order.append(("install", cid)) or (True, ""))
     monkeypatch.setattr(components, "installs", Installs())
-    monkeypatch.setattr("time.sleep", lambda _s: None)
-    queued = threading.Event()
-    monkeypatch.setattr(ai_models_api, "needed_models", lambda c: {"ids": ["text-model"], "extras": {"ids": []}})
+    monkeypatch.setattr(ai_models_api, "_software_waiting", [])
+    monkeypatch.setattr(ai_models_api, "_models_waiting", [])
+    order_done = threading.Event()
     monkeypatch.setattr(ai_models_api, "queue_model_downloads",
-                        lambda path, ids: order.append(("models", list(ids))) or queued.set())
+                        lambda path, ids: order.append(("models", list(ids))) or order_done.set() or list(ids))
+    return order, order_done
+
+
+def test_software_installs_one_after_another_and_then_the_models_it_unblocks(
+        scanned, monkeypatch, installer):
+    cfg, conn, _ = scanned
+    order, done = installer
+    monkeypatch.setattr(model_catalog, "missing_packages",
+                        lambda m: ["sherpa_onnx"] if m == "speech" else [])
     started = ai_models_api.install_extras_then_models(
-        cfg.db_path, cfg, ["onnxruntime", "llama_cpp", "no-such-extra"])
-    assert started == ["onnxruntime", "llama_cpp"]
-    assert queued.wait(5)
-    assert order == [("install", "onnxruntime"), ("install", "llama_cpp"),
-                     ("models", ["text-model"])], "one pip at a time, the models after"
+        cfg.db_path, ["sherpa_onnx", "llama_cpp", "no-such-extra"], ["text-model", "speech", "gone"])
+    assert started == ["sherpa_onnx", "llama_cpp"]
+    assert done.wait(5)
+    assert order == [("install", "sherpa_onnx"), ("install", "llama_cpp"),
+                     ("models", ["text-model"])], "a model whose software failed is not downloaded"
+    assert ai_models_api.EXTRAS_RESUME not in resume.wanted(conn), "finished, so forgotten"
+
+
+def test_a_restart_carries_the_software_on(cfg, monkeypatch):
+    from ninaivu import Services
+    services = Services(cfg)
+    resume.want(db.connect(cfg.db_path), ai_models_api.EXTRAS_RESUME,
+                {"extras": ["llama_cpp"], "models": ["text-model"]})
+    calls = []
+    monkeypatch.setattr(ai_models_api, "install_extras_then_models",
+                        lambda path, extras, then: calls.append((extras, then)))
+    services._resume_jobs(jobs=False)
+    assert calls == [(["llama_cpp"], ["text-model"])]
+
+
+def test_one_feature_gets_its_model_and_its_software(as_admin, monkeypatch, installer):
+    order, done = installer
+    _fake_extras(monkeypatch, {})
+    missing = {"text-model": ["llama_cpp"], "vision-part": ["llama_cpp"]}
+    monkeypatch.setattr(model_catalog, "missing_packages",
+                        lambda m: [] if ("install", "llama_cpp") in order else missing.get(m, []))
+    monkeypatch.setattr(model_catalog, "installed", lambda m: False)
+    response = as_admin.post("/api/admin/ai-models/features/photo-talk/get", json={})
+    assert response.status_code == 202, response.get_json()
+    assert response.get_json()["extras_started"] == ["llama_cpp"]
+    for _ in range(100):
+        if ("models", ["text-model", "vision-part"]) in order:
+            break
+        time.sleep(0.02)
+    assert ("models", ["text-model", "vision-part"]) in order
+    assert as_admin.post("/api/admin/ai-models/features/nothing/get", json={}).status_code == 404
+
+
+def test_every_feature_says_whether_it_is_ready(as_admin, monkeypatch):
+    monkeypatch.setattr(ai_features, "_mac_reads", lambda: True)
+    monkeypatch.setitem(ai_features.FEATURES["words"], "built_in", lambda: True)
+    monkeypatch.setitem(ai_features.FEATURES["descriptions"], "built_in", lambda: False)
+    features = {f["id"]: f for f in as_admin.get("/api/admin/ai-models").get_json()["features"]}
+    assert set(features) == set(ai_features.FEATURES)
+    assert features["words"]["state"] == "built_in"
+    assert features["descriptions"]["state"] == "cannot" and features["descriptions"]["cannot"]
+    assert features["people"]["state"] == "missing"
+    assert features["people"]["bytes"] == model_catalog.total_bytes("faces")
+
+
+def test_every_model_belongs_to_a_feature_and_its_software_has_a_name(cfg):
+    from ninaivu.media import components
+    used = {m for f in ai_features.FEATURES.values() if f.get("models") for m in f["models"](cfg)}
+    assert set(model_catalog.MODELS) - used <= {"faces-arcface", "speech", "speech-quick"}
+    for extra in ai_features.BRINGS.values():
+        assert extra in components.CATALOGUE
 
 
 def test_download_all_with_only_extras_still_starts(as_admin, scanned, monkeypatch):
     cfg, conn, _ = scanned
     monkeypatch.setattr(ai_models_api, "needed_models", lambda c: {
         "ids": [], "bytes": 0, "skipped": [], "extras": {"ids": ["onnxruntime"], "labels": {}}})
-    monkeypatch.setattr(ai_models_api, "install_extras_then_models", lambda path, c, ids: list(ids))
+    monkeypatch.setattr(ai_models_api, "install_extras_then_models", lambda path, ids, then: list(ids))
     response = as_admin.post("/api/admin/ai-models/download-needed", json={})
     assert response.status_code == 202 and response.get_json()["extras_started"] == ["onnxruntime"]
     row = conn.execute("SELECT detail FROM audit WHERE action='ai_model_download'").fetchone()
