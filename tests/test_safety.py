@@ -124,6 +124,20 @@ def test_a_fresh_local_backup_is_ok_once_the_index_is_also_in_drive(services):
     assert check(services, "backups")[0]["status"] == safety.OK
 
 
+def test_voice_stories_on_one_disk_are_worth_a_look_even_with_a_copy_in_drive(services):
+    """The copy in Drive leaves the recordings out."""
+    import json
+    from pathlib import Path
+
+    state = Path(services.cfg.state_dir)
+    (state / "stories").mkdir(exist_ok=True)
+    (state / "stories" / "a.m4a").write_bytes(b"sound")
+    assert services.backups.run() is not None
+    (state / "cloud-index-copy.json").write_text(json.dumps({"at": time.time()}))
+    found, _ = check(services, "backups")
+    assert found["status"] == safety.ATTENTION and "voice stories" in str(found)
+
+
 # -- drives, archive and storage ------------------------------------------------------------
 
 def test_a_failing_drive_ninaivu_uses_is_named(services, monkeypatch):

@@ -9,6 +9,8 @@
 - **Turning the files of a selection starts from how they are seen.** A photograph or video already turned in the library lost that turn when its file was turned.
 - **A scan is as careful as the search.** A photograph with no way up of its own (coins on a table, a page from above) could be turned as it was indexed, with nothing to review. It now needs the same second check.
 - **The Straighten page keeps up.** Suggestions already turned went on being offered after a quick run; tall photographs were cut off; the cards were rebuilt every second; one missed answer stopped the page updating. It also says how many photographs could not be read.
+- **The copies of the index are easy to keep on another disk.** Names, albums, corrected dates and voice stories live in Ninaivu's index, and unless a folder was chosen its daily copy went on the same disk, with Setup check saying nothing about it. Setup check now does, and the Health page offers each other connected disk with one button and makes the first copy there at once. Where the family has recorded voice stories, *Is everything safe?* says when they are on one disk only, because the copy in Google Drive leaves them out.
+- **A disk that is unplugged no longer stops the copies.** Until it is back they are kept on this computer, and the console says so.
 
 ## 1.1.0 — 22 December 2026
 

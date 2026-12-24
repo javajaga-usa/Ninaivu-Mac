@@ -479,14 +479,16 @@ def check_drives(cfg: Any, probes: Probes) -> list[Check]:
     # takes both.
     state = str(cfg.state_dir)
     backup = str(getattr(cfg, "backup_dir", "") or "")
+    if not backup and float(getattr(cfg, "backup_every_hours", 24) or 0) > 0:
+        backup = state                  # none chosen: they are kept beside the index
     if backup and probes.exists(backup) and probes.exists(state):
         same = probes.device(backup) is not None and probes.device(backup) == probes.device(state)
         if same:
             found.append(Check(
                 "drives", "backup-disk", "warn",
                 _words(said("The copies of the index are on the same disk as the index.")),
-                fix=_words(said("Choose a folder on another disk for them (Copies of the index, under Advanced settings), so one failing disk cannot take both.")),  # noqa: E501
-                page="advanced"))
+                fix=_words(said("Choose another disk for them under Copies of the index on the Health page, so one failing disk cannot take both.")),  # noqa: E501
+                page="health"))
     return found
 
 
@@ -720,6 +722,12 @@ def cached(cfg: Any, *, fresh: bool = False, **kwargs: Any) -> dict[str, Any]:
     with _held_lock:
         _held.update(at=now, cfg=cfg, value=value, looking=False)
     return value
+
+
+def forget() -> None:
+    """A setting it answers about has changed: look again when asked."""
+    with _held_lock:
+        _held.pop("value", None)
 
 
 def _look_again(cfg: Any, kwargs: dict[str, Any]) -> None:

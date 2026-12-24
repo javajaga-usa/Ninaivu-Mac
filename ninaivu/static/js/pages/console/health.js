@@ -14,6 +14,8 @@ const adminApi = {
   copies: () => admin.getAdminCopies(),
   backups: () => admin.getAdminBackups(),
   backupNow: () => admin.postAdminBackupsNow(),
+  backupPlaces: () => admin.getAdminBackupsPlaces(),
+  backupFolder: (folder) => admin.postAdminBackupsFolder({ body: { folder } }),
   verifyBackup: () => admin.postAdminBackupsVerify(),
   clearProblems: () => admin.postAdminProblemsClear(),
   drill: () => admin.getAdminBackupDrill(),
@@ -512,15 +514,14 @@ async function loadBackups() {
   $('#backup-every').textContent = data.every_hours
     ? (data.every_hours === 24 ? i18n.t('day') : i18n.t('{hours} h', { hours: data.every_hours }))
     : i18n.t('off');
-  const sharedWith = data.same_drive_as || [];
-  const driveWarning = $('#backup-drive-warning');
-  if (driveWarning) {
-    driveWarning.hidden = !sharedWith.length;
-    driveWarning.textContent = sharedWith.length
-      ? i18n.t('These copies are on the same drive as {places}. They protect against mistakes, not against that drive failing. Set NINAIVU_BACKUP_DIR, or "backup_dir" in config.json in the state folder, to a folder on another drive.',
-        { places: sharedWith.join(', ') })
-      : '';
+  const warning = $('#backup-drive-warning');
+  if (warning) {
+    warning.hidden = !data.away && !data.one_disk;
+    warning.textContent = data.away
+      ? i18n.t('The disk for these copies ({disk}) is not connected. Until it is back, copies are kept on this computer.', { disk: data.away })
+      : i18n.t('If this disk fails, the names on faces, albums, corrected dates and voice stories go with it: the index and these copies of it are on the same disk. Keep the copies on another disk.');
   }
+  loadBackupPlaces(data);
   $('#backup-where').textContent = data.error
     ? i18n.t('The last attempt failed: {reason}', { reason: data.error })
     : i18n.t('Copies are written to {folder}. To put one back, stop Ninaivu and run ninaivu restore <file>.',
@@ -541,6 +542,55 @@ async function loadBackups() {
           { when: whenShort(verified.at), reason: verified.error });
     }
   }
+}
+
+/** Where the copies are kept: a button for each other disk that is connected,
+ *  and any folder at all. Once they are on another disk, only a way to change it. */
+async function loadBackupPlaces(data) {
+  const row = $('#backup-places');
+  if (!row) return;
+  const button = (label, press, main = false) => {
+    const node = el('button', main ? 'btn primary small' : 'btn ghost small', label);
+    node.type = 'button';
+    node.onclick = press;
+    return node;
+  };
+  const browse = button(i18n.t('Choose a folder…'), () => shell.openFolderPicker({
+    title: i18n.t('Choose where the copies of the index are kept'),
+    cta: i18n.t('Use this folder'),
+    anyFolder: true,
+    start: data.away ? '/Volumes' : (data.chosen || '/Volumes'),
+    pick: (path) => keepBackupsIn(path),
+  }));
+  const back = data.chosen
+    ? [button(i18n.t('Keep them on this computer'), () => keepBackupsIn(''))] : [];
+  row.replaceChildren(browse, ...back);
+  $('#backup-places-hint').hidden = !data.one_disk || Boolean(data.away);
+  if (!data.one_disk || data.away) return;
+  let places = [];
+  try {
+    ({ places } = await adminApi.backupPlaces());
+  } catch { /* the folder picker is still there */ }
+  if (!browse.isConnected) return;          // drawn again meanwhile
+  row.prepend(...places.map((place, i) => button(
+    i18n.t('Keep them on {disk} ({free} free)', { disk: place.label, free: bytesShort(place.free) }),
+    () => keepBackupsIn(place.folder), i === 0)));
+}
+
+async function keepBackupsIn(folder) {
+  const buttons = [...$('#backup-places').children];
+  buttons.forEach((node) => { node.disabled = true; });
+  try {
+    await adminApi.backupFolder(folder);
+  } catch (exc) {
+    toast(exc.message, true);
+    buttons.forEach((node) => { node.disabled = false; });
+    return;
+  }
+  await loadBackups();
+  // The first copy there now, not tomorrow: until then the disk protects nothing.
+  if (folder) await backupNow();
+  shell.loadAttention();
 }
 
 /* --- the weekly photograph ---------------------------------------------
