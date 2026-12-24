@@ -48,6 +48,7 @@ const FALLBACK_PHASES = {
   reading: i18n.key('Reading text in photos'),
   faces: i18n.key('Finding faces'),
   covers: i18n.key('Drawing pictures for sound files'),
+  colours: i18n.key('Bringing back the colours of iPhone photos'),
   finishing: i18n.key('Finishing up'),
   paused: i18n.key('Indexing'),
 };

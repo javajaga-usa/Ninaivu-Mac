@@ -1460,11 +1460,19 @@ def _thumb_version(row: dict[str, Any]) -> str:
 AWAY_VIEW_COPY_OVER = 1_500_000
 
 
+def _may_be_hdr(row: dict[str, Any]) -> bool:
+    """Whether this could be an HDR photograph the browser is given a copy
+    of. An HDR JPEG is not one of these: it is sent as it is."""
+    return ((row.get("kind") or "") == "picture"
+            and str(row.get("ext") or "").lower().lstrip(".") in ("heic", "heif"))
+
+
 def _view_url(row: dict[str, Any]) -> str:
     """Where the viewer fetches something the browser can decode."""
     native = f".{row['ext']}" in BROWSER_NATIVE
     if not native:
-        return f"/api/preview/{row['id']}"
+        hdr = "?hdr=1" if _may_be_hdr(row) and getattr(_cfg(), "hdr_photos", False) else ""
+        return f"/api/preview/{row['id']}{hdr}"
     if (g.get("away") and (row.get("kind") or "") == "picture"
             and int(row.get("size") or 0) > AWAY_VIEW_COPY_OVER
             and str(row.get("ext") or "").lower().lstrip(".") not in NO_LOCATION_EXTS):
@@ -1515,6 +1523,11 @@ def _public(row: dict[str, Any], scores: dict[int, float] | None = None) -> dict
         # ordinary JPEG this is the file itself; for HEIC or raw it is the
         # converted viewing copy.
         "view": _view_url(row),
+        # The same photograph with its bright highlights kept, to try with the
+        # viewer's HDR button. None once `hdr_photos` is on: `view` is it.
+        "hdr": (f"/api/preview/{row['id']}?hdr=1"
+                if _may_be_hdr(row) and not getattr(_cfg(), "hdr_photos", False)
+                else None),
         # A video the browser cannot open can still be watched through a
         # converted copy. The viewer asks for one rather than giving up.
         "needs_proxy": (proxies.needs_proxy(row.get("ext") or "", row.get("kind") or "")
@@ -1924,7 +1937,29 @@ def still_preview(asset_id: int):
         # the viewer is away from home and asked for one that fits the
         # screen rather than the camera's whole file (_view_url).
         return original(asset_id)
+    if request.args.get("hdr") and _may_be_hdr(row):
+        response = _hdr_copy(row, path)
+        if response is not None:
+            return response
     return _viewing_copy(row, path)
+
+
+def _hdr_copy(row: dict[str, Any], path: Path):
+    """The viewing copy with an HDR photograph's highlights kept in a gain
+    map. ``X-Ninaivu-HDR`` says whether it has any: a photograph that is not
+    HDR is answered with the plain copy. None when neither could be made."""
+    asset_id = int(row["id"])
+    store = _still_store()
+    ready = store.ready(asset_id, path, variant=stills.HDR) or store.build_hdr(
+        asset_id, path, orient=media._open_oriented)          # noqa: SLF001
+    if ready is None:
+        return None
+    response = send_file(ready, conditional=True, mimetype="image/jpeg", max_age=86400,
+                         etag=f"p{asset_id}-v{stills.RENDITION_VERSION}{stills.HDR}"
+                              f"-{int(row.get('mtime') or 0)}")
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    response.headers["X-Ninaivu-HDR"] = "1" if stills.is_hdr(ready) else "0"
+    return response
 
 
 @bp.get("/api/download/<int:asset_id>")
@@ -1992,6 +2027,9 @@ def _converted(path: Path, options: dict) -> bytes:
         args = {"quality": options["quality"]} if options["fmt"] != "PNG" else {}
         if exif:
             args["exif"] = exif
+        if media.has_wide_colours(image):
+            # An iPhone's colours are only right with the profile beside them.
+            args["icc_profile"] = image.info["icc_profile"]
         buffer = io.BytesIO()
         image.save(buffer, options["fmt"], **args)
         return buffer.getvalue()

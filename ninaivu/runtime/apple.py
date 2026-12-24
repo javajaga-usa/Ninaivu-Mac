@@ -297,7 +297,7 @@ def hello() -> dict[str, Any]:
 def can(capability: str) -> bool:
     """Whether this Mac does *capability*: ``"text"``, ``"looks"``, ``"see"``,
     ``"faces"``, ``"portraits"`` and ``"prints"`` (Vision), ``"embed"`` (Natural Language's
-    sentence vectors), ``"picture"`` (Image I/O), ``"frame"``
+    sentence vectors), ``"picture"`` (Image I/O), ``"hdr"`` (Core Image), ``"frame"``
     (AVFoundation), ``"describe"`` and ``"plan"`` (the on-device language
     model)."""
     facts = hello()
@@ -305,7 +305,7 @@ def can(capability: str) -> bool:
         return False
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
-    if capability in ("describe", "plan", "embed", "picture", "frame",
+    if capability in ("describe", "plan", "embed", "picture", "hdr", "frame",
                       "faces", "portraits", "prints", "lift", "rectangles", "listen", "qr",
                       "net"):
         return bool(facts.get(capability))
@@ -416,6 +416,15 @@ def picture(path: str | Path, out: str | Path, *, edge: int) -> tuple[int, int] 
         return int(answer["width"]), int(answer["height"])
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def hdr(path: str | Path, out: str | Path, *, edge: int) -> bool:
+    """Write a viewing copy of the HDR photograph at *path* to *out*: a JPEG,
+    at most *edge* pixels on its long side, upright, without metadata, whose
+    gain map carries the bright highlights. False, with nothing to use at
+    *out*, for a photograph that is not HDR or could not be read."""
+    answer = _ask("hdr", path=str(path), out=str(out), edge=int(edge))
+    return bool(answer and answer.get("ok") and answer.get("hdr"))
 
 
 def frame(path: str | Path, out: str | Path, *, at: float = 1.0,

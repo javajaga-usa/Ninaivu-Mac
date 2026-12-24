@@ -89,7 +89,8 @@ def explicit_points(duration: float) -> tuple[float, ...]:
 
 #: Phases whose progress is the count of items finished (``tagged`` out of
 #: ``tag_total``) rather than the count of files walked.
-ITEM_PHASES = frozenset({"tagging", "videos", "naming", "reading", "faces", "covers"})
+ITEM_PHASES = frozenset({"tagging", "videos", "naming", "reading", "faces", "covers",
+                         "colours"})
 
 
 @dataclass
@@ -803,8 +804,9 @@ def build_record(root: Path, rel_path: str, st: os.stat_result, cfg: Config,
                 cfg.thumb_format, cfg.thumb_quality, return_smallest=True,
             )
             record["thumb"] = base
-            record["blurhash"] = media.blurhash_encode(smallest)
-            record["color"] = media.dominant_color(smallest)
+            flat = media.as_srgb(smallest)
+            record["blurhash"] = media.blurhash_encode(flat)
+            record["color"] = media.dominant_color(flat)
             grey = None
             # Not for sound files: their tiles are drawn, and an album's tracks
             # look alike by design — they would be offered as duplicates.
@@ -2087,6 +2089,7 @@ class Scanner:
             # Told by what the scan found and by the folder's count and newest
             # id, so items deleted or put back from the bin between scans, and
             # a scan stopped before linking, still leave the linking owed.
+            self._owe_true_colours(conn, str(root))
             if found:
                 self._index(conn, root, found, known)
             if self._stop.is_set():
@@ -2198,6 +2201,7 @@ class Scanner:
             # Text and faces as one list of tasks, side by side on worker
             # processes (ninaivu/engine).
             passes.append(self._derive)
+            passes.append(self._remake_dull_tiles)
             # Last: it reads every byte once, and nothing a family member
             # sees waits for it.
             passes.append(self._fingerprint)
@@ -3986,6 +3990,130 @@ class Scanner:
             status="covers", turn="index", name="pictures for sound files",
             says=lambda total, size: (f"Drawing pictures for {total:,} sound files "
                                       f"on {size} processes…"))
+
+    # -- true colours -------------------------------------------------------
+    #: How many photographs are recorded as remade at a time, and the longest
+    #: that waits (seconds). Each record gives open galleries new addresses
+    #: for those tiles, so it is done seldom, not once per photograph.
+    REMADE_AT_ONCE = 500
+    REMADE_EVERY = 60.0
+
+    def _owe_true_colours(self, conn, root: str) -> str:
+        """Note, before anything new is indexed, which photographs' tiles were
+        made by a version that left the colour profile out: every one here
+        now. Kept as ``<last id looked at>:<last id to look at>``."""
+        key = f"tile_colours:{root}"
+        owed = db.get_meta(conn, key)
+        if owed is None:
+            last = conn.execute("SELECT COALESCE(MAX(id), 0) FROM assets WHERE root=?",
+                                (root,)).fetchone()[0]
+            owed = f"0:{last}"
+            db.set_meta(conn, key, owed)
+            conn.commit()
+        return owed
+
+    def _remake_dull_tiles(self, conn, root: str) -> None:
+        """Make the tiles of wide-colour photographs again, once.
+
+        Up to 1.1 a tile was written without the photograph's colour profile,
+        so an iPhone's reds and greens looked duller in the gallery than in
+        the photograph. Each picture indexed before that has its header read;
+        only one whose colours need the profile is decoded and remade. Where
+        this has got to is kept, so a scan that stops carries on from there.
+        """
+        at, last = (int(n) for n in self._owe_true_colours(conn, root).split(":"))
+        if at >= last or not Path(root).is_dir():
+            return
+        where = "root=? AND kind='picture' AND thumb IS NOT NULL AND id>? AND id<=?"
+        total = conn.execute(f"SELECT COUNT(*) FROM assets WHERE {where}",
+                             (root, at, last)).fetchone()[0]
+        started, looked, remade = time.time(), 0, 0
+        workers = max(1, min(4, int(self.cfg.workers or 1)))
+        self.progress.update(status="colours", tag_total=total, tagged=0,
+                             message=f"Checking the colours of {total:,} photographs…")
+
+        def keep(done: list[tuple[dict[str, Any], dict[str, Any]]], upto: int) -> None:
+            with db._write_lock:
+                for row, fields in done:
+                    # Only while it is still turned as it was when its tiles
+                    # were made: a turn since then has made them itself.
+                    changed = conn.execute(
+                        "UPDATE assets SET blurhash=?, color=?, indexed_at=? "
+                        "WHERE id=? AND rotation=?",
+                        (fields["blurhash"], fields["color"], time.time(),
+                         row["id"], row["rotation"])).rowcount
+                    if not changed:
+                        again.append(int(row["id"]))
+                db.set_meta(conn, f"tile_colours:{root}", f"{upto}:{last}")
+                conn.commit()
+
+        again: list[int] = []
+        waiting: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        kept_at = time.time()
+        with ThreadPoolExecutor(workers, thread_name_prefix="ninaivu-colours") as pool:
+            while at < last:
+                rows = [dict(r) for r in conn.execute(
+                    f"SELECT id, rel_path, thumb, rotation FROM assets WHERE {where} "
+                    "ORDER BY id LIMIT 32", (root, at, last))]
+                if not rows:
+                    at = last
+                    break
+                if not self._take_turn("index") or self._stop.is_set():
+                    break
+                for row, fields in zip(rows, pool.map(
+                        lambda row: self._true_colours(root, row), rows), strict=True):
+                    if fields is not None:
+                        waiting.append((row, fields))
+                        remade += 1
+                at = rows[-1]["id"]
+                looked += len(rows)
+                self.progress.update(tagged=min(looked, total), tag_total=total)
+                self._notify({"phase": "colours"})
+                if len(waiting) >= self.REMADE_AT_ONCE \
+                        or time.time() - kept_at >= self.REMADE_EVERY:
+                    keep(waiting, at)
+                    waiting, kept_at = [], time.time()
+        keep(waiting, at)
+        # Turned by somebody while their tiles were being made: made once more
+        # the way they are turned now.
+        for asset_id in again[:]:
+            row = conn.execute("SELECT id, rel_path, thumb, rotation FROM assets "
+                               "WHERE id=? AND thumb IS NOT NULL", (asset_id,)).fetchone()
+            fields = self._true_colours(root, dict(row)) if row else None
+            if fields is not None:
+                keep([(dict(row), fields)], at)
+        log.info("true colours: %s of %s photographs in %s given new tiles in %s",
+                 f"{remade:,}", f"{looked:,}", root, took(started))
+
+    def _true_colours(self, root: str, row: dict[str, Any]) -> dict[str, Any] | None:
+        """New tiles for one photograph whose colours need its profile: what
+        to record, or None when its tiles are right as they are."""
+        cfg = self.cfg
+        path = Path(root) / row["rel_path"]
+        # A camera's RAW is shown by the preview inside it, which says nothing
+        # about its colours; reading one is tens of megabytes. An iPhone's
+        # ProRAW (.dng) does say.
+        if media.is_raw(path) and path.suffix.lower() != ".dng":
+            return None
+        try:
+            if not media.is_raw(path):
+                with Image.open(path) as header:
+                    if not media.has_wide_colours(header):
+                        return None
+            source, _size = media.open_for_index(path, max(cfg.thumb_sizes))
+            with source:
+                if not media.has_wide_colours(source):
+                    return None
+                smallest = media.write_thumbnails(
+                    upright.apply(source, int(row["rotation"] or 0)), cfg.thumbs_dir,
+                    row["thumb"], cfg.thumb_sizes, cfg.thumb_format, cfg.thumb_quality,
+                    return_smallest=True)
+                flat = media.as_srgb(smallest)
+                return {"blurhash": media.blurhash_encode(flat),
+                        "color": media.dominant_color(flat)}
+        except Exception as exc:  # noqa: BLE001 - its tile stays as it was
+            log.debug("no new tile for %s: %s", path, exc)
+            return None
 
     # -- video keyframes ---------------------------------------------------
     #: Where in a clip to look, as fractions of its length. Never the very

@@ -18,6 +18,9 @@
 //    "edge": 640, "out": "..."}           made by Image I/O (HEIC, RAW,
 //                                         ProRAW), written as a JPEG that
 //                                         keeps the original's metadata
+//   {"op": "hdr", "path": "...",          a viewing copy that keeps an HDR
+//    "edge": 2560, "out": "..."}          photograph's bright highlights: a
+//                                         JPEG with an ISO gain map
 //   {"op": "frame", "path": "...",        one frame of a video, decoded by
 //    "at": 1.0, "edge": 640, "out": "..."} the media engine (AVFoundation)
 //   {"op": "plan", "system": "...",       a search question read into
@@ -91,6 +94,9 @@ struct Helper {
             case "picture":
                 return try picture(url(request), edge: request["edge"] as? Int ?? 640,
                                    out: output(request))
+            case "hdr":
+                return try hdr(url(request), edge: request["edge"] as? Int ?? 2560,
+                               out: output(request))
             case "frame":
                 return try await frame(url(request), at: request["at"] as? Double ?? 1.0,
                                        edge: request["edge"] as? Int ?? 0, out: output(request))
@@ -176,7 +182,7 @@ struct Helper {
     // -- what this Mac can do ------------------------------------------------
 
     static func hello() -> [String: Any] {
-        var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "frame": true,
+        var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "hdr": true, "frame": true,
                                   "faces": true, "portraits": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true, "net": true]
         out["embed"] = NLEmbedding.sentenceEmbedding(for: .english) != nil
         let languages = RecognizeTextRequest().supportedRecognitionLanguages
@@ -677,6 +683,47 @@ struct Helper {
         guard CGImageDestinationFinalize(target) else {
             throw Failure(description: "could not write \(out.path)")
         }
+    }
+
+    /// A viewing copy of an HDR photograph, at most *edge* pixels on its long
+    /// side: an ordinary JPEG with an ISO 21496-1 gain map beside it, which a
+    /// browser on an HDR screen adds back and any other leaves alone. Stood
+    /// upright, with no metadata. Answers "hdr": false, and writes nothing,
+    /// for a photograph that has no highlights to keep.
+    static func hdr(_ url: URL, edge: Int, out: URL) throws -> [String: Any] {
+        // The orientation as Image I/O reads it, which is what stands the
+        // plain copy upright: Core Image's own reading misses some files'.
+        let facts = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap {
+            CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any]
+        } ?? [:]
+        let turn = Int32(facts[kCGImagePropertyOrientation] as? Int ?? 1)
+        func opened(_ more: [CIImageOption: Any]) throws -> CIImage {
+            let options = more.merging([.applyOrientationProperty: false]) { kept, _ in kept }
+            guard let image = CIImage(contentsOf: url, options: options),
+                  !image.extent.isEmpty, !image.extent.isInfinite
+            else { throw Failure(description: "not a picture this Mac can open") }
+            return image.oriented(forExifOrientation: turn)
+        }
+        let bright = try opened([.expandToHDR: true])
+        guard bright.contentHeadroom > 1.01 else { return ["ok": true, "hdr": false] }
+        let plain = try opened([:])
+        func fitted(_ image: CIImage) -> CIImage {
+            let longest = max(image.extent.width, image.extent.height)
+            let scale = edge > 0 ? min(1, CGFloat(edge) / longest) : 1
+            let small = scale < 1
+                ? image.transformed(by: CGAffineTransform(scaleX: scale, y: scale),
+                                    highQualityDownsample: true)
+                : image
+            // No metadata: where it was taken is in there.
+            return small.settingProperties([:])
+        }
+        let quality = CIImageRepresentationOption(
+            rawValue: kCGImageDestinationLossyCompressionQuality as String)
+        let space = CGColorSpace(name: CGColorSpace.displayP3)!
+        try CIContext(options: [.cacheIntermediates: false]).writeJPEGRepresentation(
+            of: fitted(plain), to: out, colorSpace: space,
+            options: [.hdrImage: fitted(bright), quality: 0.88])
+        return ["ok": true, "hdr": true, "headroom": Double(bright.contentHeadroom)]
     }
 
     // -- AVFoundation --------------------------------------------------------------

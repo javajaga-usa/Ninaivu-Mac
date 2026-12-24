@@ -6,13 +6,13 @@ from ninaivu.server import features, settings_groups
 from ninaivu.server.config import Config
 
 
-def test_the_page_shows_twenty_nine_switches():
+def test_the_page_shows_thirty_switches():
     """Thirty-four until 5.2 took seven more off the page; Ninaivu-Mac adds four,
     ``tailscale_only``, ``spotlight``, ``mac_widgets`` and ``explicit_auto``, and takes the two-computer pair's
-    two away."""
+    two away. ``hdr_photos`` is there while HDR is being tried."""
     shown = [s for g in settings_groups.describe(Config())["groups"] for s in g["settings"]
              if s["kind"] == "bool"]
-    assert len(shown) == 29
+    assert len(shown) == 30
     assert "spotlight" in {s["name"] for s in shown}
     assert not {s["name"] for s in shown} & settings_groups.OFF_THE_PAGE
 

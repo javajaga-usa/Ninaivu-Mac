@@ -5698,5 +5698,11 @@
   "Keep them on {disk} ({free} free)": "Keep them on {disk} ({free} free)",
   "The disk chosen for them is not connected, so they are kept on this computer until it is back.": "The disk chosen for them is not connected, so they are kept on this computer until it is back.",
   "The disk for these copies ({disk}) is not connected. Until it is back, copies are kept on this computer.": "The disk for these copies ({disk}) is not connected. Until it is back, copies are kept on this computer.",
-  "They are on the same disk as the index, and voice stories are in no other copy. Choose another disk for them on the Health page.": "They are on the same disk as the index, and voice stories are in no other copy. Choose another disk for them on the Health page."
+  "They are on the same disk as the index, and voice stories are in no other copy. Choose another disk for them on the Health page.": "They are on the same disk as the index, and voice stories are in no other copy. Choose another disk for them on the Health page.",
+  "This photo has no HDR highlights to show": "This photo has no HDR highlights to show",
+  "Showing HDR highlights": "Showing HDR highlights",
+  "Showing the photo without HDR": "Showing the photo without HDR",
+  "The HDR copy could not be shown": "The HDR copy could not be shown",
+  "Show HDR highlights": "Show HDR highlights",
+  "Bringing back the colours of iPhone photos": "Bringing back the colours of iPhone photos"
 }
