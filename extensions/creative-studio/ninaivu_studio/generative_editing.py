@@ -2,7 +2,7 @@
 
 Compatible with any diffusers-format checkpoint for StableDiffusionInstructPix2PixPipeline —
 the original timbrooks/instruct-pix2pix, or the MagicBrush fine-tune of it (recommended; see
-tools/setup_ai_models.py and docs/local-ai-editing.md). Same architecture and speed, trained
+docs/local-ai-editing.md). Same architecture and speed, trained
 on human-annotated precise edits instead of the original's synthetic ones, so it follows
 instructions more accurately. It is not a stronger model for style transfer or edits over a
 large region of the photo — that remains a known limitation of this model family on CPU.
@@ -99,7 +99,7 @@ def generate(prompt, image_bytes, options=None):
         # Local-only loading, including the bundled safety checker. Do not disable it.
         # use_safetensors=True is deliberate: this pipeline never unpickles a .bin/.ckpt
         # checkpoint, which can execute arbitrary code on load. Point image_model at a
-        # folder that only has .safetensors weights (tools/setup_ai_models.py does this).
+        # folder that only has .safetensors weights.
         from ninaivu.utils.resources import budget
         torch.set_num_threads(budget()['compute_threads'])
         # The graphics card when it can really run a kernel, else the CPU. Half

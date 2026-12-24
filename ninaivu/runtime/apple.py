@@ -18,8 +18,8 @@ one JSON line.
 Everything here is a best effort with a way back. Off a Mac, without the
 Swift compiler, with Apple Intelligence turned off, or with
 ``NINAIVU_APPLE_AI=0``, :func:`can` answers False and each caller keeps the
-model it always used (PP-OCR for text, sharpness for the best shot,
-Florence-2 for descriptions). A helper that crashes or hangs costs one answer
+model it always used (PP-OCR for text, sharpness for the best shot), or
+does without (descriptions, removing a background). A helper that crashes or hangs costs one answer
 and is started again for the next.
 """
 from __future__ import annotations
@@ -51,7 +51,7 @@ TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
             "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
             "frames": 180.0, "plan": 60.0, "faces": 120.0, "portraits": 60.0,
             "print": 60.0,
-            "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0,
+            "lift": 120.0, "mask": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0,
             # A model is prepared for the Neural Engine the first time it is loaded.
             "net-compile": 180.0, "net": 180.0}
 
@@ -306,7 +306,7 @@ def can(capability: str) -> bool:
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
     if capability in ("describe", "plan", "embed", "picture", "frame",
-                      "faces", "portraits", "prints", "lift", "rectangles", "listen", "qr",
+                      "faces", "portraits", "prints", "lift", "mask", "rectangles", "listen", "qr",
                       "net"):
         return bool(facts.get(capability))
     return False
@@ -535,6 +535,22 @@ def lift(path: str | Path, out: str | Path) -> bool | None:
     if not answer or not answer.get("ok"):
         return None
     return bool(answer.get("found"))
+
+
+def mask(png: bytes) -> bytes | None:
+    """The people and things in front of a picture (its PNG or JPEG bytes) as
+    a mask of the same size, white where they are: PNG bytes. Empty when
+    Vision found nothing in front, None when it gave no answer."""
+    import base64                                              # noqa: PLC0415
+    answer = _ask("mask", b64=base64.b64encode(png).decode("ascii"))
+    if not answer or not answer.get("ok"):
+        return None
+    if not answer.get("found"):
+        return b""
+    try:
+        return base64.b64decode(str(answer["png"]), validate=True)
+    except (KeyError, ValueError):
+        return None
 
 
 def rectangles(png: bytes) -> list[list[tuple[float, float]]] | None:

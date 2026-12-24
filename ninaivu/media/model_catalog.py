@@ -2,8 +2,7 @@
 
 A fresh checkout has none of these — they are hundreds of megabytes and each
 has its own licence — so they are downloaded on request: from the admin
-console's **AI models** tab, or with ``tools/setup_ai_models.py``. Both use this
-catalogue, so both fetch the same files.
+console's **AI models** tab.
 
 Every file is pinned to a repository revision *and* a SHA-256. A download that
 does not match is discarded rather than used: a model is code-adjacent, and a
@@ -18,6 +17,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -267,83 +267,6 @@ MODELS: dict[str, dict[str, Any]] = {
             )
         ],
     },
-    "generative": {
-        "label": said("Generative editing (MagicBrush)"),
-        "used_for": said("Ask AI to Edit in the Playground - rewrites the whole photo from an instruction. Experimental: it can alter faces and fine detail."),
-        "licence": "CreativeML Open RAIL-M",
-        "source": "Hugging Face vinesmsuic/magicbrush-jul7 (the safetensors upload on pull request 2)",
-        "runs_on": said("Graphics card in half precision when available, otherwise CPU"),
-        "requires": ["torch", "diffusers", "transformers", "accelerate"],
-        "settings": {"image_model": "magicbrush"},
-        "files": [
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "feature_extractor/preprocessor_config.json", "folder": "magicbrush", "bytes": 520,
-             "sha256": "6f638fb9401a6d6296feff533ee7efe657b787c49f954f82f5906b36ef2a1b1f"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "model_index.json", "folder": "magicbrush", "bytes": 579,
-             "sha256": "ec001d78bfa495ca0755296356587737c3cc9bc5b12b75247369c1ce6175cf8c"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "safety_checker/config.json", "folder": "magicbrush", "bytes": 4584,
-             "sha256": "65ac63a9dbf27e969ae069d85cfc00e399c109bfb4fe1114937105625254539d"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "safety_checker/model.safetensors", "folder": "magicbrush", "bytes": 1215981832,
-             "sha256": "11cfe53105625af8c00faac32a430626641cce686454f3c39d837f14397d858b"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "scheduler/scheduler_config.json", "folder": "magicbrush", "bytes": 374,
-             "sha256": "81cd31340529ea63278abe02f6b319059ca608fa22ff78969db8647c46696893"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "text_encoder/config.json", "folder": "magicbrush", "bytes": 612,
-             "sha256": "bda028356343598b79afd82c2b31c9d52c049988044709f86e5266eb9db3d050"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "text_encoder/model.safetensors", "folder": "magicbrush", "bytes": 492265880,
-             "sha256": "71c10601ece1342fede0300fb88db71c09ece8be491b71875d18b9799a5e6c15"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "tokenizer/merges.txt", "folder": "magicbrush", "bytes": 524619,
-             "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "tokenizer/special_tokens_map.json", "folder": "magicbrush", "bytes": 472,
-             "sha256": "c4864a9376a8401918425bed71fc14fc0e81f9b59ec45c1cf96cccb2df508eac"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "tokenizer/tokenizer_config.json", "folder": "magicbrush", "bytes": 737,
-             "sha256": "19d7b034cb0cc3ce9766c2231373ab8aa8991fc72e2c8f76558bfaae3de0d563"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "tokenizer/vocab.json", "folder": "magicbrush", "bytes": 1059962,
-             "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "unet/config.json", "folder": "magicbrush", "bytes": 1682,
-             "sha256": "6ed52516c5fc8bcc5bff2ef3b702fc46bfdd60b07fd64df08a641e8ca2a66756"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "unet/diffusion_pytorch_model.safetensors", "folder": "magicbrush", "bytes": 3438213624,
-             "sha256": "8db5a11ceeee6bfce999b51bba8d300ad8e9d4b22e6b6d0e7a3ef3ac3417ae41"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "vae/config.json", "folder": "magicbrush", "bytes": 577,
-             "sha256": "691194995c7e9bfe261fc41d3d4a1920f2617005aa3510934e6fb46bedef044e"},
-            {"repo": "vinesmsuic/magicbrush-jul7", "revision": "105e768cb4167881474aee9b94e7db9c0b4a371d",
-             "name": "vae/diffusion_pytorch_model.safetensors", "folder": "magicbrush", "bytes": 334643268,
-             "sha256": "b4d2b5932bb4151e54e694fd31ccf51fca908223c9485bd56cd0e1d83ad94c49"},
-        ],
-    },
-    "segmentation": {
-        "label": said("Background removal (RMBG-1.4)"),
-        "used_for": said("Remove or blur the background in the Playground."),
-        "licence": "BRIA RMBG-1.4 community licence - free for non-commercial use; see the model card",
-        "source": "Hugging Face briaai/RMBG-1.4",
-        "runs_on": "CPU",
-        "requires": ["onnxruntime"],
-        "settings": {"segmentation_model": "rmbg-1.4/onnx/model.onnx"},
-        "files": [
-            # `name` is the path *inside the repository* and `folder` is where
-            # it lands locally, so the two together have to spell both. Split
-            # as "rmbg-1.4/onnx" + "model.onnx" they spelled the right local
-            # path and the wrong URL — the file lives at `onnx/model.onnx` in
-            # the repository — and every attempt to install background removal
-            # 404ed. The local path is unchanged, which is what
-            # `settings.segmentation_model` above points at.
-            {"repo": "briaai/RMBG-1.4", "revision": "2ceba5a5efaec153162aedea169f76caf9b46cf8",
-             "name": "onnx/model.onnx", "folder": "rmbg-1.4", "bytes": 176153355,
-             "sha256": "8cafcf770b06757c4eaced21b1a88e57fd2b66de01b8045f35f01535ba742e0f"},
-        ],
-    },
     # The face-parsing network the Photo Studio's Skin and Hair tools use where
     # colour cannot tell (media/face_parser.py): black hair against a black
     # wall, a face half in shadow. Optional — without it they work as they
@@ -363,96 +286,6 @@ MODELS: dict[str, dict[str, Any]] = {
                      "v0.0.2/resnet34.onnx"),
              "name": "face_parsing.onnx", "folder": "faceparse", "bytes": 93632554,
              "sha256": "5b805bba7b5660ab7070b5a381dcf75e5b3e04199f1e9387232a77a00095102e"},
-        ],
-    },
-    # The on-device AI engine's image models (ninaivu/models/search/runner.py and
-    # florence.py), run by ONNX Runtime in the model host: no PyTorch.
-    #
-    # Search is SigLIP 2 B/16 exactly as the PyTorch engine runs it, in the
-    # ONNX export Immich publishes of open_clip's model (its vectors are
-    # open_clip's, so a library indexed with SigLIP 2 is not indexed again).
-    # The tokenizer is byte for byte the one in "siglip2" above.
-    "search-onnx": {
-        "label": said("AI search without PyTorch (SigLIP 2, ViT-B/16)"),
-        "used_for": said("Finding photos by what is in them, tags and the explicit-content check, run by the on-device AI engine (Advanced settings) instead of PyTorch. The same model as AI search above, so a library already indexed with it is not indexed again. About 1.5 GB on disk."),
-        "licence": "Apache-2.0 (SigLIP 2); the ONNX export's repository states no licence of its own",
-        "source": "Hugging Face immich-app/ViT-B-16-SigLIP2__webli",
-        "runs_on": said("The processor on a Mac for now (Core ML is being checked against it)"),
-        "requires": ["onnxruntime", "tokenizers"],
-        "files": [
-            {"repo": "immich-app/ViT-B-16-SigLIP2__webli",
-             "revision": "5f3fc29104ebcf51e9d893af57604badd51a3ea6",
-             "name": name, "folder": "siglip2-onnx", "bytes": size, "sha256": digest}
-            for name, size, digest in (
-                ("visual/model.onnx", 371674292,
-                 "fee10c729875dd203d94f396ac3d664e301d39c977ef6d92e7f467a2a716f0b0"),
-                ("textual/model.onnx", 1129435819,
-                 "fc9991b415d7d0fac7ed540e875fd08a647c8a1abba99f12542531b004c4b68f"),
-                ("textual/tokenizer.json", 34362885,
-                 "220c63d496e0c14e63eb656c91e0215e926202e4c74b1f089e09f1920d779b04"),
-            )
-        ],
-    },
-    # Florence-2 base (fine-tuned) in the transformers.js project's ONNX
-    # export: the image encoder at full precision, for the accelerators, and
-    # the three text pieces at 8 bits, for the processor. The tokenizer is
-    # not stored in Git LFS there, so Hugging Face lists no SHA-256 for it;
-    # it is pinned by its Git blob id (SHA-1 over "blob <size>\0" and the
-    # bytes) at the pinned revision instead, which is how Git itself names it.
-    "captions": {
-        "label": said("A description of every photo (Florence-2 base)"),
-        "used_for": said("Writes a sentence or two about what is in each photo, so photos can be found by it and read about. Run by the on-device AI engine (Advanced settings) on the gallery's previews, in the background. About 550 MB on disk."),
-        "licence": "MIT (Florence-2; the transformers.js ONNX export, MIT)",
-        "source": "Hugging Face onnx-community/Florence-2-base-ft",
-        "runs_on": said("The processor on a Mac for now (Core ML is being checked against it)"),
-        "requires": ["onnxruntime", "tokenizers"],
-        "files": [
-            {"repo": "onnx-community/Florence-2-base-ft",
-             "revision": "e88a44eaf3791a35eae0c5a47b3dbcd36e67eb6f",
-             "name": name, "folder": "florence-2-base", "bytes": size, **pin}
-            for name, size, pin in (
-                ("onnx/vision_encoder.onnx", 366549825,
-                 {"sha256": "d67258cdfdebfa21285dad9e7bd4bd99725236d0aaef9e474a1b24a6ec471351"}),
-                ("onnx/embed_tokens_int8.onnx", 39390433,
-                 {"sha256": "6b2258db1c8ee9b160576ccde3cd3814d83a2edaed0dd1c6ca9ff3c38fa62214"}),
-                ("onnx/encoder_model_int8.onnx", 43651493,
-                 {"sha256": "f4ad7a68f1fb875d3bcf735ea14a7021b7ba7e83baf7cf10289881b4ed6d9b85"}),
-                ("onnx/decoder_model_merged_int8.onnx", 98177697,
-                 {"sha256": "f22f52f980c33df0efa15932c2f3db6d9d3595ce6387eca938b8cfe23dc4c641"}),
-                ("tokenizer.json", 2297961,
-                 {"git_sha1": "c6919f318f277e660b557212ed1edaf28b037fc8"}),
-            )
-        ],
-    },
-    # Florence-2 large (fine-tuned), the same export at full precision: three
-    # times the base model's size and markedly better descriptions (more of
-    # what is there, fewer things that are not). For a computer with 24 GB
-    # of memory or more (runtime/florence.py LARGE_FROM_GB), which the AI
-    # models page suggests it for; used instead of base whenever it is
-    # downloaded. The tokenizer is the base model's, blob for blob.
-    "captions-large": {
-        "label": said("A description of every photo, more detailed (Florence-2 large)"),
-        "used_for": said("Writes a sentence or two about what is in each photo, like the description model above but noticeably better, for a computer with 24 GB of memory or more. Used instead of it once downloaded; photos it has not described yet are described again. About 3.3 GB on disk, about 4 GB of memory while it works."),
-        "licence": "MIT (Florence-2; the transformers.js ONNX export, MIT)",
-        "source": "Hugging Face onnx-community/Florence-2-large-ft",
-        "runs_on": said("The processor on a Mac for now (Core ML is being checked against it)"),
-        "requires": ["onnxruntime", "tokenizers"],
-        "files": [
-            {"repo": "onnx-community/Florence-2-large-ft",
-             "revision": "04ace74913c28d7ec94af32cee5c111a10126b6f",
-             "name": name, "folder": "florence-2-large", "bytes": size, **pin}
-            for name, size, pin in (
-                ("onnx/vision_encoder.onnx", 1453500335,
-                 {"sha256": "cbe2b9e3bfd5f00f9c135c3c48e4e8a2ad2b35651309d213dbf0803cc862d491"}),
-                ("onnx/embed_tokens.onnx", 210080043,
-                 {"sha256": "8497716365d7636307b334a665b0fe3482c9dfc3cc3e31c1d110c25ec183e31d"}),
-                ("onnx/encoder_model.onnx", 609049107,
-                 {"sha256": "f4622b5203e353c0e660f8d2ccd50a1179a092cd2408b208bc9539f1572a321d"}),
-                ("onnx/decoder_model_merged.onnx", 1021996421,
-                 {"sha256": "a35016ed99f4260f584bdef0602617cf344dafe8d72631d2a7e5933f105f4ea6"}),
-                ("tokenizer.json", 2297961,
-                 {"git_sha1": "c6919f318f277e660b557212ed1edaf28b037fc8"}),
-            )
         ],
     },
     # The on-device AI engine's language model (ninaivu/runtime/llm.py),
@@ -659,75 +492,37 @@ def write_settings(path: Path, data: dict[str, Any]) -> None:
     os.replace(partial, path)
 
 
-def apply_settings(model_id: str) -> None:
-    """Point the runtime at a model that has just finished downloading.
-
-    Downloading the bytes is only half of an install: the editing and
-    segmentation code reads the path it should use from ``.ai-models/settings.json``
-    (``tools/setup_ai_models.py`` writes the same file). Without this, a model
-    fetched from the admin console would sit on disk and still report itself as
-    not installed. Models with nothing to configure declare no ``settings``.
-    """
-    wanted = MODELS[model_id].get("settings")
-    if not wanted:
-        return
-    target = settings_path()
-    try:
-        current = json.loads(target.read_text()) if target.is_file() else {}
-        if not isinstance(current, dict):
-            current = {}
-    except (OSError, ValueError):
-        current = {}
-    for name, relative in wanted.items():
-        current[name] = str(models_root() / relative)
-    write_settings(target, current)
+#: What ``settings.json`` names a model by that Ninaivu no longer has, and the
+#: folder it was downloaded to: background removal (RMBG-1.4, which macOS does
+#: itself now) and the MagicBrush picture editor.
+RETIRED_SETTINGS = {"segmentation_model": "rmbg-1.4", "image_model": "magicbrush"}
 
 
-def ensure_settings() -> list[str]:
-    """Point the runtime at every installed model whose setting has gone astray.
-
-    Two things decide whether a model works, and they can disagree.
-    :func:`installed` asks whether the files are on disk; the code that runs
-    the model asks ``settings.json`` where they are. When the files are there
-    and the setting is not, the AI models page says "installed", refuses to
-    download it again because it is installed, and the Playground says the
-    feature is unavailable — with nothing on either page that gets out of it.
-
-    Two ordinary things cause that. ``settings.json`` is shared with
-    ``tools/setup_ai_models.py`` and can lose a key to it; and it stores
-    *absolute* paths, so a Ninaivu moved to another folder or another machine
-    keeps pointing at where the models used to be. Run on every start, this
-    repairs both: a setting that is missing, or that names a file that is not
-    there, is pointed back at the model where it actually is. A setting that
-    names a real file is left alone, even if it is not the catalogue's — that
-    is somebody's deliberate choice.
-
-    Returns the models it repaired.
+def drop_retired_settings() -> list[str]:
+    """Take out of ``settings.json`` what points at a model Ninaivu no longer
+    has. Run on every start. ``image_model`` may also name a checkpoint the
+    household put there by hand (docs/local-ai-editing.md): only the one the
+    catalogue used to fetch is taken out. Returns the settings it dropped.
     """
     target = settings_path()
     try:
         current = json.loads(target.read_text()) if target.is_file() else {}
-        if not isinstance(current, dict):
-            current = {}
     except (OSError, ValueError):
-        current = {}
-
-    repaired = []
-    for model_id, model in MODELS.items():
-        wanted = model.get("settings")
-        if not wanted or not installed(model_id):
-            continue
-        for name, relative in wanted.items():
-            stored = current.get(name)
-            if stored and Path(stored).exists():
-                continue
-            current[name] = str(models_root() / relative)
-            if model_id not in repaired:
-                repaired.append(model_id)
-
-    if repaired:
+        return []
+    if not isinstance(current, dict):
+        return []
+    root = models_root()
+    dropped = []
+    for name, folder in RETIRED_SETTINGS.items():
+        stored = str(current.get(name) or "")
+        if folder in re.split(r"[\\/]", stored) and (
+                Path(stored).is_relative_to(root / folder) or not Path(stored).exists()):
+            dropped.append(name)
+    if dropped:
+        for name in dropped:
+            current.pop(name)
         write_settings(target, current)
-    return repaired
+    return dropped
 
 
 def installed(model_id: str) -> bool:
@@ -1101,7 +896,6 @@ class Downloads:
                         progress(entry["bytes"])
                         continue
                     download_file(entry, progress, opener)
-                apply_settings(model_id)
                 clear_superseded(model_id)
                 outcome = {"status": "installed", "error": ""}
                 if on_done:
@@ -1279,7 +1073,6 @@ def remove(model_id: str) -> dict[str, Any]:
         folder = file_path(entry).parent
         if folder.is_dir() and not any(path in shared for path, _ in kept_files(entry)):
             _clear_partials(folder, Path(entry["name"]).name, now=float("inf"))
-    _forget_settings(model_id)
     # The model's own folders, deepest first, while they are empty.
     for folder in sorted(folders, key=lambda f: len(f.parts), reverse=True):
         current = folder
@@ -1299,28 +1092,6 @@ def remove(model_id: str) -> dict[str, Any]:
         log.info("removed the %s model: %s", model_id, ", ".join(removed))
     return {"removed": removed, "failed": failed, "kept_shared": sorted(p.name for p in shared),
             "freed_bytes": freed}
-
-
-def _forget_settings(model_id: str) -> None:
-    """Take out of settings.json what pointed at *model_id*'s files."""
-    wanted = MODELS[model_id].get("settings")
-    target = settings_path()
-    if not wanted or not target.is_file():
-        return
-    try:
-        current = json.loads(target.read_text())
-    except (OSError, ValueError):
-        return
-    if not isinstance(current, dict):
-        return
-    changed = False
-    for name, relative in wanted.items():
-        stored = current.get(name)
-        if stored and (Path(stored) == models_root() / relative or not Path(stored).exists()):
-            current.pop(name)
-            changed = True
-    if changed:
-        write_settings(target, current)
 
 
 # ---------------------------------------------------------------------------

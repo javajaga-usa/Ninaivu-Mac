@@ -369,30 +369,14 @@ recording.m4a` writes down a recording with the downloaded model and prints
 what it heard and how long it took, so a household can try it on its own
 voices before relying on it.
 
-#### Photographs: search without PyTorch, and a description of each
+#### Photographs: a description of each
 
-The engine also runs the image models, through ONNX Runtime instead of
-PyTorch. They need the image engine, **Search and descriptions without
-PyTorch** under Extras (ONNX Runtime and a tokenizer, about 25 MB; or
-`pip install -r requirements/requirements-image-engine.txt`), and on the
-**AI models** page:
-
-- **AI search without PyTorch** (SigLIP 2 B/16, about 1.5 GB): finding photos
-  by what is in them, tags and the explicit-content check, from the engine
-  instead of PyTorch. It is the same model as **AI search (SigLIP 2)** in the
-  ONNX export Immich publishes, prepared and tokenised as PyTorch's is, so
-  its vectors are PyTorch's within rounding and share their model id:
-  changing between the two does not index the library again. Search moves to
-  the engine at the next start. (A library indexed with SigLIP 2 before 2.0
-  is indexed once more, by either engine: until then PyTorch prepared SigLIP
-  2's photographs as it prepares CLIP's, which matched what the model was
-  trained on less well.) Its process is a second model host, so a search never waits
-  behind a long story; it leaves after half an hour without a search.
-- **A description of every photo** (Florence-2 base, about 550 MB; or
-  Florence-2 large at full precision, about 3.3 GB on disk and 4 GB of
-  memory while it works, which the AI models page suggests on a computer
-  with 24 GB of memory or more and which is used whenever it is downloaded):
-  a sentence or two about what is in each photograph and video, written in the
+- **A description of every photo**, written by the on-device language model
+  that comes with Apple Intelligence, so there is nothing to download. It
+  needs Apple Intelligence turned on (System Settings, **Apple Intelligence &
+  Siri**); where it is off or not there, none is written, and those already
+  written stay and are still searched. A sentence or two about what is in
+  each photograph and video, written in the
   background from the gallery's 640-pixel preview, newest photographs first.
   Descriptions are searched with each item's other words (and rank first
   among the search model's answers when they hold every word typed), and
@@ -403,15 +387,9 @@ PyTorch** under Extras (ONNX Runtime and a tokenizer, about 25 MB; or
   tried once more, then left until a newer model. Progress is on the
   activity strip and in `GET /api/admin/ai-models` under `engine`.
 
-`tools/check_onnx_search.py <photos>` compares the engine's vectors with
-PyTorch's on the household's own photographs and times both, and
-`tools/try_captions.py <photos>` describes a few and says how long the whole
-library would take on this computer.
-
-Each model stays in memory while its work lasts, which for the descriptions
-of a large library is days: the writing model about 9 GB, speech large-v3
-about 2.5 GB, Florence-2 large about 4 GB and the search model about 1.5 GB,
-some 17 GB together with Ninaivu's own workers beside them. A 48 GB computer
+Each model stays in memory while its work lasts: the writing model about
+9 GB, speech large-v3 about 2.5 GB and the search model about 1.5 GB,
+some 13 GB together with Ninaivu's own workers beside them. A 48 GB computer
 holds them all; on 16 GB, download one at a time and let each finish its
 work before the next.
 

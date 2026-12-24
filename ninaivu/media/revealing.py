@@ -46,15 +46,12 @@ COVERED = (
 )
 
 #: The learned scale (as a logarithm) and bias of each search model whose
-#: scores this reads; models/search/runner.py has where SigLIP 2's come from.
-MODELS: dict[str, tuple[float, float]] = {}
-
-
-def _known() -> dict[str, tuple[float, float]]:
-    if not MODELS:
-        from ..models.search import runner as siglip                     # noqa: PLC0415
-        MODELS[siglip.MODEL_ID] = (siglip.LOG_SCALE, siglip.BIAS)
-    return MODELS
+#: scores this reads. SigLIP 2 B/16's are from Google's own checkpoint
+#: (big_vision siglip2_b16_224.npz, ``params/t`` and ``params/b``), which
+#: open_clip's weights are converted from.
+MODELS: dict[str, tuple[float, float]] = {
+    "ViT-B-16-SigLIP2/webli-squash": (4.7244534, -16.771725),
+}
 
 
 #: A picture scored at this or over is flagged explicit, unless the
@@ -92,7 +89,7 @@ class Scorer:
 
 def applies(model_id: str) -> bool:
     """Whether pictures are judged under this search model."""
-    return model_id in _known()
+    return model_id in MODELS
 
 
 def scorer_for(engine: Any) -> Scorer | None:
@@ -109,7 +106,7 @@ def scorer_for(engine: Any) -> Scorer | None:
         return cached
     scorer = None
     model_id = str(getattr(inner, "model_id", "") or "")
-    known = _known().get(model_id)
+    known = MODELS.get(model_id)
     embed = getattr(inner, "embed_texts", None)
     encode = getattr(inner, "encode_text", None)
     if known is not None and (embed is not None or encode is not None):

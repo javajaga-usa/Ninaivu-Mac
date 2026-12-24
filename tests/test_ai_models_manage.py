@@ -9,7 +9,6 @@ size.
 """
 from __future__ import annotations
 
-import json
 import threading
 import time
 from pathlib import Path
@@ -89,19 +88,6 @@ def test_a_file_another_installed_model_uses_is_kept(toys):
     # With nobody else using it, the shared file goes with the last one.
     model_catalog.remove("toy-c")
     assert not (toys / "speechy").exists()
-
-
-def test_delete_takes_the_models_setting_out(toys):
-    _place("toy-b")
-    model_catalog.apply_settings("toy-b")
-    settings = model_catalog.settings_path()
-    current = json.loads(settings.read_text())
-    current["other_model"] = "/somewhere/else"
-    model_catalog.write_settings(settings, current)
-    model_catalog.remove("toy-b")
-    left = json.loads(settings.read_text())
-    assert "toy_model" not in left, "the tool says not installed, not 'file missing'"
-    assert left["other_model"] == "/somewhere/else"
 
 
 def test_a_model_that_is_downloading_is_not_deleted(toys):
@@ -186,11 +172,10 @@ def test_a_waiting_model_can_be_taken_out_of_the_queue(toys):
 # What "needed" means
 # ---------------------------------------------------------------------------
 
-def test_needed_is_one_model_per_job_and_never_the_experimental_one(cfg, monkeypatch):
-    from ninaivu.runtime import florence
+def test_needed_is_one_model_per_job(cfg, monkeypatch):
     monkeypatch.setattr(model_catalog, "missing_packages", lambda m: [])
     monkeypatch.setattr(model_catalog, "installed", lambda m: m == "orientation")
-    monkeypatch.setattr(florence, "suggested_model", lambda memory_bytes=None: "captions-large")
+    monkeypatch.setattr(ai_models_api, "_large_memory", lambda: True)
     cfg.ai_enabled = True
     cfg.ai_runtime = True
     cfg.colour_photos = True
@@ -198,11 +183,10 @@ def test_needed_is_one_model_per_job_and_never_the_experimental_one(cfg, monkeyp
     cfg.letters_aloud = False
     needed = ai_models_api.needed_models(cfg)["ids"]
     assert "faces" in needed and "orientation" not in needed, "installed ones are not asked for"
-    assert "search-onnx" in needed and "siglip2" not in needed
-    assert "captions-large" in needed and "captions" not in needed
+    assert "siglip2" in needed
     assert "speech" in needed and "speech-quick" not in needed
     assert {"colour", "text-model", "vision-part"} <= set(needed)
-    assert "generative" not in needed and "faces-arcface" not in needed
+    assert "faces-arcface" not in needed
     assert "voice-tamil" not in needed, "letters aloud is off"
 
 
@@ -284,10 +268,10 @@ def test_extras_install_one_after_another_and_then_the_models_they_unblock(cfg, 
     monkeypatch.setattr(ai_models_api, "queue_model_downloads",
                         lambda path, ids: order.append(("models", list(ids))) or queued.set())
     started = ai_models_api.install_extras_then_models(
-        cfg.db_path, cfg, ["onnxruntime", "tokenizers", "no-such-extra"])
-    assert started == ["onnxruntime", "tokenizers"]
+        cfg.db_path, cfg, ["onnxruntime", "llama_cpp", "no-such-extra"])
+    assert started == ["onnxruntime", "llama_cpp"]
     assert queued.wait(5)
-    assert order == [("install", "onnxruntime"), ("install", "tokenizers"),
+    assert order == [("install", "onnxruntime"), ("install", "llama_cpp"),
                      ("models", ["text-model"])], "one pip at a time, the models after"
 
 
@@ -410,13 +394,13 @@ def test_deleting_the_search_model_loads_search_again(monkeypatch):
 
 def test_search_uses_knows_which_engine_came_from_which_model(monkeypatch):
     from ninaivu import ai
-    onnx = ai.OnnxEngine.__new__(ai.OnnxEngine)
-    monkeypatch.setattr(ai, "_engine", onnx)
-    assert ai_models_api.search_uses("search-onnx")
-    assert not ai_models_api.search_uses("siglip2")
+    clip = ai.ClipEngine.__new__(ai.ClipEngine)
+    clip.model_id = "ViT-B-16-SigLIP2/webli-squash"
+    monkeypatch.setattr(ai, "_engine", clip)
+    assert ai_models_api.search_uses("siglip2")
     assert not ai_models_api.search_uses("faces")
     monkeypatch.setattr(ai, "_engine", ai.LightEngine())
-    assert not ai_models_api.search_uses("search-onnx")
+    assert not ai_models_api.search_uses("siglip2")
 
 
 def test_core_pages_work_with_no_model_on_this_computer(as_admin, as_family):

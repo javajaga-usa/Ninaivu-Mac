@@ -34,7 +34,6 @@ INSTALL_HINTS = {
     "diffusers": "pip install -r requirements/requirements-ai-editing.txt",
     "accelerate": "pip install -r requirements/requirements-ai-editing.txt",
     "sherpa_onnx": "pip install -r requirements/requirements-speech.txt",
-    "tokenizers": "pip install -r requirements/requirements-image-engine.txt",
     "llama_cpp": "pip install -r requirements/requirements-text-model.txt",
 }
 
@@ -57,7 +56,7 @@ def install_hint(package: str) -> str | None:
 
 def _packages() -> dict[str, Any]:
     info: dict[str, Any] = {}
-    for name in ("onnxruntime", "tokenizers", "torch", "open_clip", "transformers", "diffusers",
+    for name in ("onnxruntime", "torch", "open_clip", "transformers", "diffusers",
                  "accelerate"):
         info[name] = importlib.util.find_spec(name) is not None
     providers: list[str] = []
@@ -86,7 +85,6 @@ def _payload() -> dict[str, Any]:
         and (cfg.clip_model or "auto") == "auto"
     siglip_ready = ai_on and model_catalog.installed("siglip2") \
         and not model_catalog.missing_packages("siglip2")
-    onnx_ready = ai.onnx_search_ready(cfg)
     engine_name = str(getattr(engine, "name", "") or "")
     from ..media import ocr as ocr_mod  # noqa: PLC0415
     # The pair the setting names: with ArcFace chosen, YuNet being here says nothing.
@@ -116,38 +114,28 @@ def _payload() -> dict[str, Any]:
             "place_names": {"ready": True, "needs": "", "model": ""},
         },
         # SigLIP 2 is picked up when the AI engine starts, so a download made
-        # while Ninaivu runs needs a restart before search uses it. So is the
-        # on-device engine's copy of it, which runs without PyTorch.
-        "restart_for_search": ((siglip_ready and "SigLIP2" not in running)
-                               or (ai_on and onnx_ready and engine_name != "onnx")),
+        # while Ninaivu runs needs a restart before search uses it.
+        "restart_for_search": siglip_ready and "SigLIP2" not in running,
         # The on-device AI engine (Advanced settings), for the page to say
         # what it does with these models.
-        "engine": _engine_state(cfg, engine_name, onnx_ready),
+        "engine": _engine_state(cfg, engine_name),
     }
 
 
-def _engine_state(cfg: Any, engine_name: str, onnx_ready: bool) -> dict[str, Any]:
-    from ..runtime import describer as describer_mod, florence  # noqa: PLC0415
-    from ..models.search import runner as siglip                 # noqa: PLC0415
+def _engine_state(cfg: Any, engine_name: str) -> dict[str, Any]:
+    from ..runtime import describer as describer_mod  # noqa: PLC0415
     from ..storage import descriptions                     # noqa: PLC0415
     services = current_app.config.get("MV_SERVICES")
     describer = getattr(services, "describer", None)
     conn = db.connect(cfg.db_path)
     return {
         "enabled": features.on(cfg, "ai_runtime"),
-        # "onnx" when search runs in the engine, without PyTorch.
         "search": engine_name,
-        "search_waits_for": "" if onnx_ready else (siglip.ready() or ""),
         "descriptions": {
             "made": descriptions.count(conn),
-            # Before any model is downloaded: what the suggested one would describe.
-            "owed": descriptions.count_owed(
-                conn, describer_mod.version() or florence.version_of(florence.suggested_model())),
+            "owed": descriptions.count_owed(conn, describer_mod.version()),
             "waits_for": describer_mod.ready() or "",
-            # Which description model is in use, and which one this
-            # computer has the memory for (large from 24 GB).
             "model": describer_mod.model_in_use() or "",
-            "suggested": florence.suggested_model(),
             **({k: v for k, v in describer.status().items()
                 if k in ("running", "done", "failed", "message", "per_picture")}
                if describer is not None else {}),
@@ -210,43 +198,40 @@ def download_model(model_id: str):
 # "Download all needed models"
 # ---------------------------------------------------------------------------
 
-#: The Playground's editing tools: small, and each makes a tool work. The
-#: experimental generative model (5.5 GB) is left for somebody to ask for.
-PLAYGROUND = ("lama", "upscale", "restore", "segmentation", "faceparse")
+#: The Playground's editing tools: small, and each makes a tool work.
+PLAYGROUND = ("lama", "upscale", "restore", "faceparse")
+
+#: Memory from which the larger speech model is the one to download.
+LARGE_FROM_GB = 24
 
 
-def _usable(model_id: str) -> bool:
-    return model_catalog.installed(model_id) and not model_catalog.missing_packages(model_id)
+def _large_memory() -> bool:
+    try:
+        import psutil                                      # noqa: PLC0415
+        return int(psutil.virtual_memory().total) >= LARGE_FROM_GB * 1024 ** 3
+    except Exception:                                      # noqa: BLE001 - the smaller one
+        return False
 
 
 def needed_models(cfg: Any) -> dict[str, Any]:
     """What this computer needs for the features that are on, one model per
-    job: the gallery's own (faces, straightening), search and descriptions,
+    job: the gallery's own (faces, straightening), search,
     voice stories, colour, writing and the Playground's tools.
 
-    Of two sizes of one job (Florence-2 base or large, Whisper large-v3 or
-    turbo) the one suited to this computer's memory, and none when either is
+    Of two sizes of one job (Whisper large-v3 or turbo) the one suited to this computer's memory, and none when either is
     here already. A model whose Python packages are missing is listed under
     ``skipped`` with them, rather than downloaded to sit unused.
     """
     from ..models.faces import engine as faces_mod                   # noqa: PLC0415
-    from ..runtime import florence                           # noqa: PLC0415
     wanted: list[str] = ["faces", "orientation"]
     if faces_mod.model_id_for(getattr(cfg, "face_model", "sface")) == faces_mod.ARCFACE_MODEL_ID:
         wanted.append("faces-arcface")
     engine_on = bool(getattr(cfg, "ai_runtime", False))
-    if bool(getattr(cfg, "ai_enabled", True)) and not any(
-            _usable(m) for m in ("siglip2", "search-onnx")):
-        onnx_runs = not model_catalog.missing_packages("search-onnx")
-        torch_runs = not model_catalog.missing_packages("siglip2")
-        wanted.append("search-onnx" if engine_on and (onnx_runs or not torch_runs) else "siglip2")
-    big = florence.suggested_model() == "captions-large"      # 24 GB of memory or more
+    if bool(getattr(cfg, "ai_enabled", True)):
+        wanted.append("siglip2")
     if engine_on:
-        if getattr(cfg, "describe_photos", True) and not any(
-                model_catalog.installed(m) for m in florence.MODELS):
-            wanted.append(florence.suggested_model())
         if not any(model_catalog.installed(m) for m in ("speech", "speech-quick")):
-            wanted.append("speech" if big else "speech-quick")
+            wanted.append("speech" if _large_memory() else "speech-quick")
         if getattr(cfg, "colour_photos", False):
             wanted.append("colour")
         if getattr(cfg, "memory_films", False) or getattr(cfg, "ask_ninaivu", False) \
@@ -377,14 +362,11 @@ def _let_go_of(model_id: str) -> None:
             close_hosts()           # voice stories, descriptions, writing, colour, voices
         except Exception:                                   # noqa: BLE001
             current_app.logger.debug("could not stop the model hosts", exc_info=True)
-    from ..media import face_parser, onnx_tools, segmentation   # noqa: PLC0415
+    from ..media import face_parser, onnx_tools   # noqa: PLC0415
     try:
         with onnx_tools._lock:
             for key in [k for k in onnx_tools._sessions if k.split(":")[0] == model_id]:
                 onnx_tools._sessions.pop(key, None)
-        if model_id == "segmentation":
-            with segmentation._session_lock:
-                segmentation._session = segmentation._session_path = None
         if model_id == "faceparse":
             face_parser.forget()
     except Exception:                                       # noqa: BLE001
@@ -397,8 +379,6 @@ def search_uses(model_id: str) -> bool:
     engine = ai.get_engine()
     if engine is None:
         return False
-    if model_id == "search-onnx":
-        return isinstance(engine, ai.OnnxEngine)
     if model_id == "siglip2":
         return isinstance(engine, ai.ClipEngine) and "SigLIP2" in str(engine.model_id)
     return False

@@ -657,7 +657,7 @@ def _group_4(tmp_path):
 
     cfg = SimpleNamespace(state_dir=str(tmp_path))
     return [
-        (Describer(cfg, lambda: None, host=lambda: None, every=1800),
+        (Describer(cfg, lambda: None, every=1800),
          "ninaivu-descriptions", 120),
         (Transcriber(cfg, lambda: None, host=lambda: None, every=1800),
          "ninaivu-story-words", 60),

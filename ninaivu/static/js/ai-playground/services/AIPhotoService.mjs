@@ -105,7 +105,7 @@ export class AIPhotoService {
     return response.blob();
   }
   enhanceImage(bitmap, a) { return this.applyAdjustments(bitmap,a); }
-  /** Send the current edit (with adjustments/crop baked in) to the local segmentation model
+  /** Send the current edit (with adjustments/crop baked in) to the server, where macOS finds the people
    *  and get back a matching subject bitmap plus a foreground mask. Callers composite locally
    *  with compositeCutout/compositeBlur so a blur-strength slider needs no further network call. */
   async computeBackground(bitmap,current,signal) {

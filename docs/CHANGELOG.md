@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **AI models this Mac could not run, or no longer used, are gone.** Off the AI models page: Florence-2 (both sizes), whose work Apple's on-device model does; the ONNX copy of the search model; RMBG-1.4 background removal; and MagicBrush picture editing, whose software the app does not carry. *Search and descriptions without PyTorch* is off the Extras. Descriptions Florence-2 wrote stay and are searched. New descriptions need Apple Intelligence. Files already downloaded are not deleted by the update.
+- **Remove background and Blur background work again, with nothing to download.** They, Colour pop, and the hair tools' look at what is behind a person use macOS's own foreground mask. The model they waited for needed ONNX Runtime, which has no build for this Python.
+
 ## 1.1.0 — 22 December 2026
 
 - **Nothing is blurred while it loads.** The family app stood soft pictures in for sharp ones: a blurred sketch behind each tile, a small thumbnail stretched over it while scrolling fast, and the gallery's thumbnail stretched over the whole screen when a photograph or a video was opened. A tile now shows the photograph's own colour and then the sharp picture, at any scrolling speed and on any connection. Sharp pictures are fetched ahead of the scroll, 300 each way at home, so a fast one finds them there; far from home a fast scroll shows more plain colour. A photograph opened shows its colour until all of it is here, and is asked for as its tile is pressed, so it is usually here already; the one after it is decoded and waiting. A video shows its colour, then its first frame.

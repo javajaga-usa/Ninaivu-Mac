@@ -69,8 +69,6 @@ the **AI models** page.
 | MMS-TTS Tamil and English (Meta) | Letters read aloud | CC-BY-NC 4.0 — **non-commercial use only** | facebook/mms-tts-tam; GitHub k2-fsa/sherpa-onnx release tts-models, vits-mms-eng (ONNX export of facebook/mms-tts-eng) |
 | SigLIP 2, ViT-B/16 | Search by description | Apache-2.0 | timm/ViT-B-16-SigLIP2 |
 | OpenCLIP ViT-B-32 (LAION-2B) | Search by description (default weights) | MIT | laion2b_s34b_b79k via OpenCLIP |
-| MagicBrush | Generative editing (Creative Studio) | CreativeML Open RAIL-M | vinesmsuic/magicbrush-jul7 |
-| RMBG-1.4 | Background removal | BRIA community licence — **non-commercial use only** | briaai/RMBG-1.4 |
 
 The list of places for naming locations is GeoNames `cities1000`, licensed
 CC BY 4.0 (<https://www.geonames.org>), downloaded once when *Name the

@@ -19,12 +19,8 @@ before. With it on:
 * :mod:`.transcriber` — keeps every story's words up to date in the
   background, giving way to the household like every analysis pass.
 
-* :mod:`.siglip` — **search without PyTorch**: SigLIP 2 through ONNX
-  Runtime, giving the server's ``ai.OnnxEngine`` the vectors, tags and
-  content check PyTorch's engine gives, in a model host of its own.
-* :mod:`.florence` — **a description of every photograph**, by Florence-2.
-* :mod:`.describer` — keeps every photograph's description up to date in
-  the background, from the same host as the stories.
+* :mod:`.describer` — keeps **a description of every photograph** up to date in
+  the background, written by Apple's on-device model (:mod:`.apple`).
 
 * :mod:`.llm` — **writing**: one language model (Gemma 3 12B through
   llama.cpp) for everything that writes in Tamil or English: the chapters

@@ -491,9 +491,8 @@ def test_siglip_2_from_its_weights_file_prepares_photographs_as_it_was_trained(
     assert seen["pretrained"] == str(weights)
     assert seen["image_mean"] == (0.5, 0.5, 0.5) and seen["image_std"] == (0.5, 0.5, 0.5)
     assert seen["image_resize_mode"] == "squash" and seen["image_interpolation"] == "bicubic"
-    from ninaivu.models.search import runner as siglip
-    assert siglip.MODEL_ID == f"ViT-B-16-SigLIP2/{ai.SIGLIP2_LABEL}", \
-        "the ONNX engine's vectors are filed with these"
+    from ninaivu.media import revealing
+    assert f"ViT-B-16-SigLIP2/{ai.SIGLIP2_LABEL}" in revealing.MODELS
 
 
 def test_the_preparation_is_open_clips_own_for_the_siglip_2_tag():
