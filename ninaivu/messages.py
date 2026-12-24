@@ -187,7 +187,7 @@ MESSAGES = (
     said('Give the new index folder on the Ninaivu computer.'),
     said('Give the smart album a name.'),
     said('Give the time capsule a name.'),
-    said('Give the whole path of the folder to restore into, like D:\\Restored.'),
+    said('Give the whole path of the folder to restore into, like /Volumes/Restored.'),
     said('Give the whole path to the folder.'),
     said('Give the workflow a name of up to 80 characters.'),
     said('Give the workflow a name with some letters or numbers in it.'),

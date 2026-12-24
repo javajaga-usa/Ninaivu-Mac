@@ -674,7 +674,7 @@ class Config:
     #: the old single-frame behaviour.
     video_keyframes: int = 5
     #: Keep a fingerprint of every file's contents (BLAKE3), so a photograph
-    #: moved or renamed in Finder or Explorer keeps its faces, stories, albums
+    #: moved or renamed in Finder keeps its faces, stories, albums
     #: and edits, and exact copies are found across every library folder.
     #: Filling them in reads every file once, after a scan's other work, and
     #: carries on where it was after a stop. Nothing on disk changes. Off: as
@@ -1566,36 +1566,6 @@ def is_forbidden_root(path: Path) -> bool:
 #: folder picker sit on "Loading…".
 _BROWSE_CACHE: dict[str, Any] = {"at": 0.0, "roots": None}
 BROWSE_CACHE_SECONDS = 20.0
-
-
-#: What the Windows shell shows that is not a folder on any disk.
-#:
-#: "This PC\Apple iPhone\Internal Storage" looks like a path and is not one.
-#: A phone connected over USB appears in Explorer through MTP, which is a
-#: protocol for asking a device for files one at a time — there is no drive
-#: letter, no UNC name, and nothing `os.path` can open. Pasting it into a
-#: folder box produces "folder does not exist", which is true and useless.
-_SHELL_PREFIXES = ("this pc", "computer", "my computer", "dieser pc",
-                   "ce pc", "questo pc", "este equipo")
-
-
-def shell_namespace_hint(raw: str) -> str | None:
-    """Explain a path that Windows shows but no program can open, or None."""
-    text = str(raw or "").strip().strip('"')
-    if not text:
-        return None
-    if text.startswith("::{") or "::{" in text:
-        return ("That is a Windows shell location rather than a folder on a "
-                "disk, so Ninaivu cannot read it directly.")
-    first = text.replace("/", "\\").lstrip("\\").split("\\", 1)[0].lower()
-    if first in _SHELL_PREFIXES:
-        rest = text.replace("/", "\\").split("\\")
-        device = rest[1] if len(rest) > 1 else "the device"
-        return (f"“{device}” is shown by Windows through the shell rather than "
-                f"as a folder on a disk — a phone or camera connected by USB "
-                f"appears this way. There is no path underneath it for Ninaivu "
-                f"to read.")
-    return None
 
 
 def default_browse_roots() -> list[Path]:

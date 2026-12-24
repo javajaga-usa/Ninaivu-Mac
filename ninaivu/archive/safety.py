@@ -338,20 +338,6 @@ def source_paths(sources):
     return [s['path'] for s in normalise_sources(sources)]
 
 
-def _shell_hint(path):
-    """A phone or camera shown by Windows is not a folder anything can open."""
-    try:
-        from ..server.config import shell_namespace_hint            # noqa: PLC0415
-
-        hint = shell_namespace_hint(path)
-    except Exception:                                        # noqa: BLE001
-        return None
-    if not hint:
-        return None
-    return (hint + " Copy what you want off it first — Explorer, or Windows' "
-                   "own Import — and give Ninaivu that folder.")
-
-
 def _is_network(path):
     text = str(path or '')
     return text.startswith('\\\\') or text.startswith('//')
@@ -361,13 +347,9 @@ def _why_not_a_folder(path, role):
     """Say what is actually wrong, rather than that something is missing.
 
     "Does not exist" is the same sentence for a mistyped path, an unplugged
-    drive, a phone that was never a folder, and a share that is there but will
-    not let this account in. Only the first of those is helped by checking
-    the spelling.
+    drive, and a share that is there but will not let this account in. Only
+    the first of those is helped by checking the spelling.
     """
-    hint = _shell_hint(path)
-    if hint:
-        return hint
     if _is_network(path):
         return _say(
             said("Folder “{path}” is a network location that did not answer. Either the share is offline, or Ninaivu is running as an account that has not signed in to it. Connect to it in the Finder (Go → Connect to Server) as the account Ninaivu runs under, and choose its folder under /Volumes."),
@@ -453,11 +435,8 @@ def validate_job(sources, destination, protected=()):
         problems.append(_why_not_a_folder(s, 'Source'))
 
     # The destination must exist or be creatable.
-    hint = _shell_hint(destination)
-    unplugged = None if hint else _unplugged_drive(destination)
-    if hint:
-        problems.append(hint)
-    elif unplugged:
+    unplugged = _unplugged_drive(destination)
+    if unplugged:
         # Made "where it should be", the archive would be written onto the
         # computer's own disk under the drive's name.
         problems.append(_say(
