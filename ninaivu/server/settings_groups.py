@@ -164,7 +164,7 @@ MANAGED: dict[str, str] = {
     "lock_roots": said("the command line (--lock-roots)"),
     "network_access": said("System → Server"),
     "https": said("System → Server"),
-    "extensions": said("System → Home & extensions → Extensions"),
+    "extensions": said("AI → AI models → Extensions"),
     "first_day_done": said("the first-day walk-through"),
     "cloud_encrypt": said("Cloud backup (after making the encryption key)"),
     # Renaming the Drive folder also forgets the old folder's id (CloudService.

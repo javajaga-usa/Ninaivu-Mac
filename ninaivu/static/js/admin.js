@@ -466,9 +466,7 @@ function relabel() {
   if (current === 'large-files') openPage('large-files').then((page) => page?.show());
   if (current === 'health') openPage('health').then((page) => page?.show());
   if (current === 'activity') loadActivity();
-  if (current === 'settings' || current === 'ai-models') {
-    openPage('extensions').then((page) => page?.show());
-  }
+  if (current === 'ai-models') openPage('extensions').then((page) => page?.show());
   ifOpened('notifications', (page) => page.relabel());
   pollScrubber();
 }
@@ -669,20 +667,19 @@ const PAGE_DESCRIPTIONS = {
   straighten: i18n.key('Review suggested orientation corrections.'),
   'old-dates': i18n.key('Better dates for photographs that show under the day they were copied.'),
   screening: i18n.key('Items family members asked you to look at.'),
-  'ai-models': i18n.key('What the scan does with AI, and the models it does it with.'),
+  'ai-models': i18n.key('Every AI feature, whether it is ready on this computer, and what it needs.'),
   'ai-server': i18n.key('Configure the service that powers your AI features.'),
   library: i18n.key('Library folders, and how they are indexed.'),
   cloud: i18n.key('Cloud backup: the encrypted copy of the library in the cloud, and how it is going.'),
   restore: i18n.key('Bring photographs back from the cloud copy — carefully, and never over what is here.'),
   health: i18n.key('Drives, storage checks, problems and the copies of the index.'),
-  settings: i18n.key('This home’s name, extensions, and what is installed on this computer.'),
   activity: i18n.key('Check recent activity, problems and state backups.'),
   extras: i18n.key('Install what Ninaivu can run without but is better with, on this computer.'),
   migration: i18n.key('Move Ninaivu to another computer, and tell it where the library went.'),
   handover: i18n.key('Who looks after the library if you cannot: written down, printed, and a safe way for them to take over.'),
   advanced: i18n.key('Every setting in its group, with what it means and its default.'),
   'setup-check': i18n.key('Ports, drives, Tailscale and permissions: what is set up, and what to do about what is not.'),
-  server: i18n.key('Watch the machine Ninaivu runs on, restart it and read its log.'),
+  server: i18n.key('This home’s name, and the machine Ninaivu runs on: watch it, restart it and read its log.'),
   performance: i18n.key('What this computer can do for Ninaivu, and what would help it do more.'),
 };
 
@@ -742,7 +739,10 @@ function showPageHeading(name) {
 // a running install on Activity — and a name with no page behind it opened
 // nothing at all.
 const sectionPages = {
-  extras: { page: 'settings', section: '#extras-block' },
+  extras: { page: 'server', section: '#extras-block' },
+  // Home & extensions, dropped in December 2026: an old bookmark finds the
+  // home's name, which is what the page opened with.
+  settings: { page: 'server', section: '#home-block' },
 };
 
 /** The console page named in the address (`#archive`), if it is one. */
@@ -790,7 +790,7 @@ const PAGE_MODULES = {
   // Who sees which folder, the ask-twice and the undo; the folder screen
   // asks it too.
   visibility: () => import('./pages/console/visibility.js'),
-  // The extensions and the Gemini key, on Home & extensions and AI models.
+  // The extensions and the Gemini key, on AI models.
   extensions: () => import('./pages/console/extensions.js'),
   'recycle-bin': () => import('./pages/console/recycle-bin.js'),
   // The Setup check: asked when it is opened, and again on "Check again".
@@ -927,8 +927,8 @@ function showTab(name) {
   } else serverPanel?.hide();
   if (name === 'performance') performancePanel?.show(); else performancePanel?.hide();
   if (name === 'ai-models') aiModels?.show(); else aiModels?.hide();
-  if (name === 'ai-models' || name === 'settings') openPage('extensions').then((page) => page?.show());
-  if (name === 'settings') extras?.show(); else extras?.hide();
+  if (name === 'ai-models') openPage('extensions').then((page) => page?.show());
+  if (name === 'server') extras?.show(); else extras?.hide();
   if (name === 'migration') migration?.show(); else migration?.hide();
   if (name === 'handover') handoverPanel?.show(); else handoverPanel?.hide();
   if (name === 'advanced') advanced?.show(); else advanced?.hide();
@@ -1116,7 +1116,7 @@ function renderLibrary() {
 
   // Settings. Each switch is rendered on the page of the thing it governs:
   // the rules for everyone on Visibility, indexing on Library settings, the
-  // AI passes on AI models, and only this home's name here on Home & extensions. They
+  // AI passes on AI models, and only this home's name here, on Server. They
   // all sat on one page before, three pages from what they changed.
   const settings = $('#settings');
   const access = $('#access-settings') || settings;
@@ -1187,7 +1187,7 @@ function renderLibrary() {
       i18n.t('Turns the coordinates a phone records into a town and a country you can search for. Fast — a lookup against a list kept on this machine; twenty thousand photographs take seconds. The list, about 11 MB, is downloaded once, the first time.')],
     [aiSwitches, 'ocr_enabled', i18n.t('Read the words in photographs'),
       data.app.ocr_enabled ?? false,
-      i18n.t('So a search for a shop name, a menu or a street sign finds the photograph it is in. Needs the text reader from Extras. Slow on a processor, and it reads every photograph once.')],
+      i18n.t('So a search for a shop name, a menu or a street sign finds the photograph it is in. Slow on a processor, and it reads every photograph once.')],
     [aiSwitches, 'faces_enabled', i18n.t('Find the people in photographs'),
       data.app.faces_enabled ?? false,
       i18n.t('Groups photographs by who is in them. The slowest thing a scan does after describing videos — roughly half a second a photograph on a processor, so most of a day for a large library. Turned off part-way, it stops where it is and carries on from there next time.')],
@@ -1263,11 +1263,11 @@ async function annotateSwitches(needLines) {
         ? i18n.t('On, but nothing happens yet: needs {name}, which is not installed.', { name: need.needs })
         : i18n.t('Needs {name}, which is not installed.', { name: need.needs }), ' ');
       if (need.model) {
-        const link = el('a', null, i18n.t('Install it below'));
-        link.href = `#model-${need.model}`;
+        const link = el('a', null, i18n.t('Get it above'));
+        link.href = '#ai-models';
         link.onclick = (e) => {
           e.preventDefault();
-          document.querySelector(`[data-model-id="${need.model}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          $('#am-block')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         };
         line.append(link, '.');
       }
@@ -1349,8 +1349,7 @@ async function loadAttention() {
  * Which are on decides which pages show (an extension's own pages, such as
  * Creative Studio's AI server), so that is asked at sign-in; the list itself,
  * its switches and the Gemini key are the page module's
- * (pages/console/extensions.js), drawn when Home & extensions or AI models
- * is opened.
+ * (pages/console/extensions.js), drawn when AI models is opened.
  */
 
 function setActiveExtensions(names) {

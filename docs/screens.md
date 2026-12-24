@@ -232,15 +232,6 @@ For a household with a second, stronger computer: hand the heavy jobs
 (generative edits, object removal, upscaling) to it. This page belongs to the
 **Creative Studio** extension and appears only while that extension is on.
 
-### System — Home & extensions
-
-![Home & extensions](screens/console-settings.jpg)
-
-This home's name and the version; the extensions installed (each saying what
-leaves the computer when it is on) and whether family members may use one
-that sends photographs out; and Extras, the optional packages, search by
-description among them.
-
 ### System — Server
 
 ![Server](screens/console-server.jpg)

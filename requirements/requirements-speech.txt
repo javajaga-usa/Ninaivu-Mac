@@ -1,7 +1,7 @@
 # The on-device AI engine's speech reader: voice stories written down as
 # Tamil and English words (ninaivu/runtime/speech.py). Optional, like OCR.
 #
-# Easiest: the console, Home & extensions → Extras → "Voice stories as words".
+# Easiest: the console, AI → AI models.
 # By hand, into Ninaivu's own virtual environment:
 #
 #   pip install -r requirements/requirements-speech.txt

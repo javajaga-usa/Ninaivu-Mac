@@ -32,8 +32,8 @@ should stay theirs. [More on roles.](family-and-roles.md)
 Everything here runs on this computer; no photograph leaves it.
 **Find the people in photographs** needs a 37 MB model, downloaded when you
 turn it on. **Name the places** needs an 11 MB list of places, downloaded
-once from GeoNames. **Read the words in photographs** needs the text reader
-from Extras. **Search by description** — finding "the beach at sunset"
+once from GeoNames. **Read the words in photographs** needs nothing: macOS
+reads them itself. **Search by description** — finding "the beach at sunset"
 without anybody tagging it — is a 1.5 GB download, fetched only if you press
 *Add search by description*. Each pass takes time on a large library and can be turned off
 part-way. [More on AI.](ai.md)
