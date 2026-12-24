@@ -13,9 +13,11 @@ try {
     .replace("{{ asset('/static/js/share.js') }}", '/static/js/share.js');
   const script = readFileSync(new URL('../ninaivu/static/js/share.js', import.meta.url), 'utf8');
   // share.js is a module now — the share page is translated, so it imports
-  // i18n.js — and this route table aborts anything it does not name. Without
-  // this the import fails, the module never runs, and the page has no fields.
+  // i18n.js and scrollbars.js — and this route table aborts anything it does
+  // not name. Without these the import fails, the module never runs, and the
+  // page has no fields.
   const i18n = readFileSync(new URL('../ninaivu/static/js/i18n.js', import.meta.url), 'utf8');
+  const scrollbars = readFileSync(new URL('../ninaivu/static/js/scrollbars.js', import.meta.url), 'utf8');
   let unlocked = false;
   await page.route('http://ninaivu.test/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -23,6 +25,7 @@ try {
       headers: { 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'" } });
     if (path === '/static/js/share.js') return route.fulfill({ contentType: 'text/javascript', body: script });
     if (path === '/static/js/i18n.js') return route.fulfill({ contentType: 'text/javascript', body: i18n });
+    if (path === '/static/js/scrollbars.js') return route.fulfill({ contentType: 'text/javascript', body: scrollbars });
     // English needs no locale file — every key is its own English — but the
     // module asks once and an aborted request is an error in the console.
     if (path.startsWith('/static/i18n/')) return route.fulfill({ json: {} });
