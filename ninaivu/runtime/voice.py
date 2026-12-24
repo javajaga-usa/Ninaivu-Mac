@@ -60,8 +60,8 @@ def ready(language: str) -> str | None:
         return said("there is no voice for this language")
     if any(importlib.util.find_spec(p) is None for p in _PACKAGES[language]):
         if language == "ta":
-            return said("the Tamil voice needs PyTorch and transformers (Letters read aloud in Tamil, under Extras on the Home & extensions page)")
-        return said("the English voice needs sherpa-onnx (Voice stories as words, under Extras on the Home & extensions page)")
+            return said("the Tamil voice needs PyTorch and transformers (AI models page)")
+        return said("the English voice needs sherpa-onnx (AI models page)")
     if MODELS[language] not in model_catalog.MODELS or not model_catalog.installed(MODELS[language]):
         if language == "ta":
             return said("the Tamil voice is not downloaded (AI models page)")

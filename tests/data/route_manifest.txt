@@ -7,6 +7,7 @@ admin | GET                  | /api/admin/ai-models | admin | reads | - | ai_mod
 admin | DELETE               | /api/admin/ai-models/<model_id> | admin | writes | same origin | ai_models.delete_model | -
 admin | POST                 | /api/admin/ai-models/<model_id>/download | admin | writes | same origin | ai_models.download_model | -
 admin | POST                 | /api/admin/ai-models/download-needed | admin | writes | same origin | ai_models.download_needed | -
+admin | POST                 | /api/admin/ai-models/features/<feature_id>/get | admin | writes | same origin | ai_models.get_feature | -
 admin | GET                  | /api/admin/apple-photos | admin | reads | - | admin.apple_photos_status | -
 admin | POST                 | /api/admin/apple-photos | admin | writes | same origin | admin.apple_photos_start | -
 admin | PATCH                | /api/admin/assets/<int:asset_id>/creation-date | admin | writes | same origin | admin.change_creation_date | -

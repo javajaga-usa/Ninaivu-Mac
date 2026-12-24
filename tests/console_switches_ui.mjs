@@ -75,13 +75,13 @@ for (const label of ['Let visitors browse public media without signing in',
 ok('and the date rule, before the folders',
   await p.locator('#access-settings h3', { hasText: 'date visibility' }).count() === 1);
 
-/* ---------- Extensions, on System -> Settings ---------- */
+/* ---------- Extensions, on AI -> AI models ---------- */
 
-await p.click('#tabs button[data-tab="settings"]');
+await p.click('#tabs button[data-tab="ai-models"]');
 await p.waitForTimeout(1500);
 
 const extBlock = p.locator('#extensions-block');
-ok('the Settings page has an Extensions block', await extBlock.isVisible());
+ok('the AI models page has an Extensions block', await extBlock.isVisible());
 ok('and it says a change takes effect at the next start',
   /next started/.test(await extBlock.innerText()));
 const listing = await p.evaluate(async () =>

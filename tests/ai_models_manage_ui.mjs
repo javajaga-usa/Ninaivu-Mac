@@ -1,5 +1,6 @@
 /**
- * The AI models page: "Download all" and a Delete on every model.
+ * The AI models page: every feature with whether it is ready, "Download
+ * all", and each model and its software one by one.
  *
  * Nothing is downloaded: the test instance has no models, so the page
  * offers the needed ones, and no download is started (the confirm is
@@ -23,20 +24,34 @@ await p.fill('#gate input[type="password"]', ADMIN_PASS);
 await p.click('#gate .btn.primary');
 await p.waitForSelector('.admin-person', { state: 'attached', timeout: 20000 });
 await p.click('#tabs button[data-tab="ai-models"]');
-await p.waitForSelector('#am-models .am-model', { timeout: 20000 });
+await p.waitForSelector('#am-features .am-model', { timeout: 20000 });
+
+const states = await p.$$eval('#am-features .am-model', (all) => all.map((row) => [row.dataset.feature,
+  row.dataset.state, row.querySelector('.am-status').textContent.trim()]));
+ok('every feature says where it stands', states.length >= 15 && states.every(([, state, text]) => state && text),
+  JSON.stringify(states));
+const people = p.locator('#am-features [data-feature="people"]');
+ok('a feature that is not here has one button, with its size',
+  /MB/.test(await people.locator('button').textContent()));
+ok('the page is one column wide, nothing off its edge', await p.evaluate(() =>
+  document.documentElement.scrollWidth <= window.innerWidth));
 
 ok('Download all is offered', await p.isVisible('#am-needed-go'));
 const hint = await p.textContent('#am-needed-hint');
-ok('it says how much it adds up to', /MB/.test(hint), hint);
+ok('it says how much it adds up to', /[MG]B/.test(hint), hint);
 
 let asked = '';
 p.once('dialog', async (dialog) => { asked = dialog.message(); await dialog.dismiss(); });
 await p.click('#am-needed-go');
 await p.waitForTimeout(500);
 ok('it asks first, naming the models', asked.includes('•'), asked);
+ok('and says the total before anything starts', /[MG]B/.test(asked), asked);
 ok('nothing was queued after No', (await p.evaluate(async () =>
   (await (await fetch('/api/admin/ai-models')).json()).queued.length)) === 0);
 
+await p.click('#am-each > summary');
+await p.waitForSelector('#am-software .am-model', { timeout: 20000 });
+ok('the software is listed with the models', (await p.textContent('#am-software')).includes('Writing'));
 const rows = await p.$$eval('#am-models .am-model', (all) => all.map((row) => row.querySelector('.am-status button')?.textContent || ''));
 ok('every model has a button', rows.every((label) => label.length > 0), rows.join(' | '));
 

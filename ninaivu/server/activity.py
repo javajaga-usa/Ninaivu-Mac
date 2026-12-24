@@ -396,7 +396,8 @@ def _installs(services: Any, config: Any) -> list[dict[str, Any]]:
         jobs.append(_job(
             f"install:{component_id}",
             f"Installing {_component_label(component_id)}",
-            last[:120], page="extras", uses=[NETWORK, DISK],
+            last[:120], page="ai-models" if components.CATALOGUE.get(component_id, {}).get("for_models")
+            else "extras", uses=[NETWORK, DISK],
         ))
     return jobs
 

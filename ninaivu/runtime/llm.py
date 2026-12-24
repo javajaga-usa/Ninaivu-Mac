@@ -9,7 +9,7 @@ memory, and a better model later improves all of them at once.
 
 The model is Gemma 3 12B, instruction-tuned and trained for 4-bit use, as one
 GGUF file (``text-model`` on the AI models page, media/model_catalog.py), run
-by llama.cpp (``llama-cpp-python``, under Extras). On a Mac every layer goes
+by llama.cpp (``llama-cpp-python``, which comes with the model). On a Mac every layer goes
 to the graphics processor through Metal; elsewhere it runs on the processor.
 
 A call is a chat::
@@ -94,7 +94,7 @@ def missing_package() -> str | None:
     import importlib.util                                      # noqa: PLC0415
     from ..words import said                                   # noqa: PLC0415
     if importlib.util.find_spec("llama_cpp") is None:
-        return said("the language runner is not installed (Writing, under Extras on the Home & extensions page)")
+        return said("the language runner is not installed (AI models page)")
     return None
 
 

@@ -55,8 +55,7 @@ whether that model is here.
   what it finds straight away, as one batch that **Undo** on **Review →
   Straighten** puts back; switch that off and what it finds waits there for
   approval.
-- **Text in photographs** — the text reader from **Extras**; slow on a
-  processor.
+- **Text in photographs** — read by macOS itself; nothing to download.
 - **The image model** (Full, once added) — CLIP or SigLIP: tags, "the beach
   at sunset" search, descriptions, visually similar photographs.
 - **Videos** (Full) — described from several moments rather than the poster
@@ -110,7 +109,7 @@ extension, an AI server workflow can take any of them instead.
 
 Anything that cannot keep the core's two promises — nothing leaves the house
 unless you chose where, and it runs on a small machine — is an extension,
-off until switched on under **System → Home & extensions → Extensions** (it takes
+off until switched on under **AI → AI models → Extensions** (it takes
 effect when Ninaivu next starts), and its switch says what it does:
 
 - **Creative Studio** — generative edits and the heavy tools with large
@@ -121,6 +120,6 @@ effect when Ninaivu next starts), and its switch says what it does:
   of the photograph goes to Google when, and only when, a request names it.
   Only an administrator can send one, unless *Let family members send
   photographs to extensions that go outside the house* is ticked under
-  Home & extensions → Extensions.
+  AI models → Extensions.
 
 Setting up extensions is covered in the [technical administrator guide](../admin-guide.md).

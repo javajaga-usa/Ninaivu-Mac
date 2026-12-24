@@ -2,20 +2,22 @@
 
 Lists the optional models in :mod:`ninaivu.media.model_catalog` and downloads
 them on an administrator's request. Downloads run in the background; the tab
-polls for progress. Packages are not installed from here — installing Python
-packages from a web page is not something a server should do — so a model
-whose packages are missing says which command to run.
+polls for progress. What a model runs on comes with it: the page asks for a
+feature, and its missing packages (from the fixed list in
+:mod:`ninaivu.media.components`, never a name a request carries) and its
+models are fetched together (:mod:`ninaivu.media.ai_features`).
 """
 from __future__ import annotations
 
 import importlib.util
-import sys
 import logging
+import sys
+import threading
 from typing import Any
 
 from flask import Blueprint, current_app, jsonify
 
-from ..media import model_catalog
+from ..media import ai_features, model_catalog
 from ..server import features
 from ..server import auth
 from ..server.auth import current_user, require_admin
@@ -93,9 +95,13 @@ def _payload() -> dict[str, Any]:
     # An engine started with AI off still answers with a name ("none"); only a
     # real model means videos and photographs are being described.
     search_on = bool(running) and str(running).lower() not in ("none", "off", "loading", "heuristic-v1")
+    restart_for_search = siglip_ready and "SigLIP2" not in running
     return {
         "models": models,
         "needed": needed_models(cfg),
+        "features": ai_features.describe_all(
+            cfg, needed_ids=wanted_models(cfg), software_waiting=software_waiting(),
+            models_waiting=models_waiting(), restart_for=["siglip2"] if restart_for_search else []),
         "queued": model_catalog.downloads.queued(),
         "folder": str(model_catalog.models_root()),
         "packages": _packages(),
@@ -113,13 +119,13 @@ def _payload() -> dict[str, Any]:
             "video_moments": {"ready": search_on and bool(getattr(engine, "semantic", False)),
                               "needs": "the AI search engine",
                               "model": "siglip2" if not search_on else ""},
-            "ocr_enabled": {"ready": ocr_mod.available(), "needs": "the text reader (Extras, on the Home & extensions page)",
+            "ocr_enabled": {"ready": ocr_mod.available(), "needs": "the text reader",
                             "model": ""},
             "place_names": {"ready": True, "needs": "", "model": ""},
         },
         # SigLIP 2 is picked up when the AI engine starts, so a download made
         # while Ninaivu runs needs a restart before search uses it.
-        "restart_for_search": siglip_ready and "SigLIP2" not in running,
+        "restart_for_search": restart_for_search,
         # The on-device AI engine (Advanced settings), for the page to say
         # what it does with these models.
         "engine": _engine_state(cfg, engine_name),
@@ -191,6 +197,8 @@ def download_model(model_id: str):
     force = bool(json_object().get("force"))
     cfg = current_app.config["MV_CONFIG"]
     started = start_model_download(cfg.db_path, model_id, force=force)
+    # What it runs on comes with it, unless there is nothing to install.
+    install_extras_then_models(cfg.db_path, ai_features.extras_for(model_id)[0], [])
     if started:
         auth.audit(db.connect(cfg.db_path), current_user().id, "ai_model_download",
                    f"{model_id} ({model_catalog.total_bytes(model_id)} bytes)"
@@ -205,28 +213,21 @@ def download_model(model_id: str):
 #: The Playground's editing tools: small, and each makes a tool work.
 PLAYGROUND = ("lama", "upscale", "restore", "faceparse")
 
-#: Memory from which the larger speech model is the one to download.
-LARGE_FROM_GB = 24
+#: Extras that stay out of "Download all" however it is asked: the PyTorch
+#: image engine (about 2 GB, and the light engine does the same job).
+EXTRAS_LEFT_OUT = ("image-model",)
 
 
-def _large_memory() -> bool:
-    try:
-        import psutil                                      # noqa: PLC0415
-        return int(psutil.virtual_memory().total) >= LARGE_FROM_GB * 1024 ** 3
-    except Exception:                                      # noqa: BLE001 - the smaller one
-        return False
+def wanted_models(cfg: Any) -> list[str]:
+    """The models the features that are on use on this computer, one per job,
+    whether or not they are here: the gallery's own (faces, straightening),
+    search, voice stories, colour, writing and the Playground's tools.
 
-
-def needed_models(cfg: Any) -> dict[str, Any]:
-    """What this computer needs for the features that are on, one model per
-    job: the gallery's own (faces, straightening), search,
-    voice stories, colour, writing and the Playground's tools.
-
-    Of two sizes of one job (Whisper large-v3 or turbo) the one suited to this computer's memory, and none when either is
-    here already. A model whose Python packages are missing is listed under
-    ``skipped`` with them, rather than downloaded to sit unused.
+    Of two sizes of one job (Whisper large-v3 or turbo) the one that is here,
+    or the one suited to this computer's memory.
     """
     from ..models.faces import engine as faces_mod                   # noqa: PLC0415
+    from ..runtime import speech as speech_mod                       # noqa: PLC0415
     wanted: list[str] = ["faces", "orientation"]
     if faces_mod.model_id_for(getattr(cfg, "face_model", "sface")) == faces_mod.ARCFACE_MODEL_ID:
         wanted.append("faces-arcface")
@@ -234,8 +235,9 @@ def needed_models(cfg: Any) -> dict[str, Any]:
     if bool(getattr(cfg, "ai_enabled", True)):
         wanted.append("siglip2")
     if engine_on:
-        if not any(model_catalog.installed(m) for m in ("speech", "speech-quick")):
-            wanted.append("speech" if _large_memory() else "speech-quick")
+        # A Mac that writes speech down itself needs no speech model.
+        if not speech_mod.apple_ready():
+            wanted.append(ai_features.speech_model())
         if getattr(cfg, "colour_photos", False):
             wanted.append("colour")
         if getattr(cfg, "memory_films", False) or getattr(cfg, "ask_ninaivu", False) \
@@ -244,81 +246,158 @@ def needed_models(cfg: Any) -> dict[str, Any]:
         if getattr(cfg, "photo_talk", False):
             wanted.append("vision-part")
     if getattr(cfg, "letters_aloud", False):
-        # The Tamil voice brings about 2 GB of PyTorch with it, so it is
-        # downloaded only when somebody asks for it by name.
         wanted.append("voice-english")
+        # The Tamil voice brings nearly 1 GB of PyTorch with it, so it is
+        # downloaded only when somebody asks for it by name; once its voice
+        # is here, what it runs on is needed like any other.
+        if model_catalog.installed("voice-tamil"):
+            wanted.append("voice-tamil")
     wanted += PLAYGROUND
+    return [m for m in dict.fromkeys(wanted) if m in model_catalog.MODELS]
 
+
+def needed_models(cfg: Any) -> dict[str, Any]:
+    """What "Download all" fetches: every model of :func:`wanted_models` that
+    is neither here nor on its way, and the software they run on (``extras``). ``total_bytes``
+    is both together, for the page to say before anything starts.
+
+    A model whose software cannot be installed on this computer is listed
+    under ``skipped``, rather than downloaded to sit unused.
+    """
     ids: list[str] = []
     skipped: list[dict[str, Any]] = []
-    for model_id in dict.fromkeys(wanted):
-        if model_id not in model_catalog.MODELS or model_catalog.installed(model_id):
-            continue
+    extras: list[str] = []
+    on_the_way = set(models_waiting())
+    for model_id in wanted_models(cfg):
         missing = model_catalog.missing_packages(model_id)
-        if missing:
-            skipped.append({"id": model_id, "label": model_catalog.MODELS[model_id]["label"],
-                            "packages": missing})
+        bring, cannot = ai_features.extras_for(model_id)
+        here = model_catalog.installed(model_id)
+        if cannot or set(bring) & set(EXTRAS_LEFT_OUT):
+            if not here:
+                skipped.append({"id": model_id, "label": model_catalog.MODELS[model_id]["label"],
+                                "packages": missing})
             continue
-        ids.append(model_id)
-    return {"ids": ids, "bytes": sum(model_catalog.total_bytes(m) for m in ids),
-            "skipped": skipped, "extras": needed_extras(cfg)}
+        extras += bring
+        state = model_catalog.downloads.state(model_id).get("status")
+        if not here and model_id not in on_the_way and state not in ("queued", "downloading"):
+            ids.append(model_id)
+    size = sum(model_catalog.total_bytes(m) for m in ids)
+    chosen = needed_extras(cfg, extras)
+    return {"ids": ids, "bytes": size, "skipped": skipped, "extras": chosen,
+            "total_bytes": size + chosen["bytes"]}
 
 
-#: Extras that stay out of "Download all" however it is asked: the PyTorch
-#: image engine (about 2 GB, and the light engine does the same job).
-EXTRAS_LEFT_OUT = ("image-model",)
-
-
-def needed_extras(cfg: Any) -> dict[str, Any]:
-    """The Extras of the Home & extensions page that are not here yet and
-    that "Download all" brings in with the models: the packages and tools the
-    models run on, installed one after another before the models they unblock.
-
-    Left out: what cannot be installed on this computer (it says why on the
-    Extras tab), the PyTorch image engine, and the Tamil voice's PyTorch
-    package unless its voice has been downloaded.
-    """
+def needed_extras(cfg: Any, for_models: list[str]) -> dict[str, Any]:
+    """The Extras "Download all" brings in: *for_models*, what the wanted
+    models run on, then the text reader where macOS does not read text
+    itself, and the tools every library is better with (ffmpeg, iPhone
+    photos). What is here, being installed, or cannot be installed on this
+    computer is left out."""
     from ..media import components                           # noqa: PLC0415
-    ids: list[str] = []
-    for component_id in components.CATALOGUE:
-        if component_id in EXTRAS_LEFT_OUT:
-            continue
-        if component_id == "transformers" and not (
-                getattr(cfg, "letters_aloud", False) and model_catalog.installed("voice-tamil")):
-            continue
-        shown = components.describe(component_id)
-        if shown["installed"] or shown["installing"] or shown["cannot"]:
-            continue
-        ids.append(component_id)
-    return {"ids": ids, "labels": {i: components.CATALOGUE[i]["label"] for i in ids}}
+    wanted = list(for_models)
+    if getattr(cfg, "ocr_enabled", False):
+        wanted += ai_features.reader_extras()
+    wanted += [i for i, entry in components.CATALOGUE.items() if not entry.get("for_models")]
+    on_the_way = set(software_waiting())
+    ids = [i for i in dict.fromkeys(wanted) if i not in on_the_way and ai_features.can_fetch(i)]
+    return {"ids": ids, "labels": {i: components.CATALOGUE[i]["label"] for i in ids},
+            "bytes": sum(int(components.CATALOGUE[i].get("bytes") or 0) for i in ids)}
 
 
-def install_extras_then_models(db_path, cfg: Any, extra_ids: list[str]) -> list[str]:
+#: How the software still to be installed is remembered across a restart.
+EXTRAS_RESUME = "model-software"
+
+
+def install_extras_then_models(db_path, extra_ids: list[str],
+                               then: list[str]) -> list[str]:
     """Install *extra_ids* one after another (two pip runs at once would
-    fight over one environment), then queue the models that were waiting on
-    their packages. Returns what was started; the rest happens on a thread."""
-    import threading                                          # noqa: PLC0415
+    fight over one environment), then queue the models of *then* that can
+    run now. One whose software failed stays on the page, with the reason,
+    rather than being downloaded to sit unused. Returns what was started;
+    the rest happens on a thread, and a restart carries it on."""
     from ..media import components                            # noqa: PLC0415
     ids = [i for i in extra_ids if i in components.CATALOGUE]
+    then = [m for m in then if m in model_catalog.MODELS]
     if not ids:
         return []
+    with _software_lock:
+        # Asked for twice (Download all, then one feature): what is already
+        # waiting is not installed a second time, only its models added.
+        fresh = [i for i in ids if i not in _software_waiting]
+        _software_waiting.extend(fresh)
+        for model_id in then:
+            if model_id not in _models_waiting:
+                _models_waiting.append(model_id)
+        _remember_software(db_path)
+        running = len(_software_waiting) > len(fresh)
+    if running:
+        return fresh
 
     def work() -> None:
         import importlib                                      # noqa: PLC0415
         import time                                           # noqa: PLC0415
-        for component_id in ids:
-            started, _why = components.install(component_id)
-            while started and components.installs.running(component_id):
-                time.sleep(2)
+        while True:
+            with _software_lock:
+                if not _software_waiting:
+                    models = list(_models_waiting)
+                    _models_waiting.clear()
+                    _remember_software(db_path)
+                    break
+                component_id = _software_waiting[0]
+            try:
+                components.install(component_id)
+                while components.installs.running(component_id):
+                    time.sleep(2)
+            except Exception:                                 # noqa: BLE001 - the next one still can
+                logging.getLogger(__name__).warning("could not install %s", component_id, exc_info=True)
+            with _software_lock:
+                _software_waiting.remove(component_id)
+                _remember_software(db_path)
         importlib.invalidate_caches()
+        features.forget()
         try:
-            queue_model_downloads(db_path, needed_models(cfg)["ids"])
+            queue_model_downloads(db_path, [m for m in models if not model_catalog.missing_packages(m)])
         except Exception:                                     # noqa: BLE001 - the models stay on the page
             logging.getLogger(__name__).warning(
                 "could not queue the models the new packages unblocked", exc_info=True)
 
     threading.Thread(target=work, name="ninaivu-download-all-extras", daemon=True).start()
-    return ids
+    return fresh
+
+
+_software_lock = threading.Lock()
+#: The software waiting to be installed, the first of them being installed
+#: now, and the models that wait for it.
+_software_waiting: list[str] = []
+_models_waiting: list[str] = []
+
+
+def software_waiting() -> list[str]:
+    with _software_lock:
+        return list(_software_waiting)
+
+
+def models_waiting() -> list[str]:
+    with _software_lock:
+        return list(_models_waiting)
+
+
+def _remember_software(db_path) -> None:
+    conn = db.connect(db_path)
+    if _software_waiting:
+        resume.want(conn, EXTRAS_RESUME, {"extras": list(_software_waiting),
+                                          "models": list(_models_waiting)})
+    else:
+        resume.done(conn, EXTRAS_RESUME)
+
+
+def fetch_together(db_path, model_ids: list[str], extra_ids: list[str]) -> tuple[list[str], list[str]]:
+    """Models and the software they run on, in one go: the models that can
+    run already are downloaded while the software installs, the rest follow
+    it. Returns what was started, models then software."""
+    held = [m for m in model_ids if model_catalog.missing_packages(m)] if extra_ids else []
+    started = queue_model_downloads(db_path, [m for m in model_ids if m not in held])
+    return started + held, install_extras_then_models(db_path, extra_ids, held)
 
 
 def queue_model_downloads(db_path, model_ids: list[str]) -> list[str]:
@@ -339,14 +418,31 @@ def queue_model_downloads(db_path, model_ids: list[str]) -> list[str]:
 def download_needed():
     cfg = current_app.config["MV_CONFIG"]
     needed = needed_models(cfg)
-    added = queue_model_downloads(cfg.db_path, needed["ids"])
-    extras = install_extras_then_models(
-        cfg.db_path, cfg, (needed.get("extras") or {}).get("ids", []))
+    added, extras = fetch_together(cfg.db_path, needed["ids"],
+                                   (needed.get("extras") or {}).get("ids", []))
     if added or extras:
         auth.audit(db.connect(cfg.db_path), current_user().id, "ai_model_download",
                    f"all needed: {', '.join(added)} "
                    f"({sum(model_catalog.total_bytes(m) for m in added)} bytes)"
                    + (f"; extras: {', '.join(extras)}" if extras else ""))
+    return jsonify({"ok": True, "started": added, "extras_started": extras,
+                    **_payload()}), 202 if (added or extras) else 200
+
+
+@ai_models_bp.post("/api/admin/ai-models/features/<feature_id>/get")
+@require_admin
+def get_feature(feature_id: str):
+    """Everything one feature still needs: its model and what runs it."""
+    if feature_id not in ai_features.FEATURES:
+        return jsonify({"error": "No feature has that name."}), 404
+    cfg = current_app.config["MV_CONFIG"]
+    owed = ai_features.owed(feature_id, cfg)
+    if owed["cannot"]:
+        return jsonify({"error": owed["cannot"]}), 409
+    added, extras = fetch_together(cfg.db_path, owed["models"], owed["extras"])
+    if added or extras:
+        auth.audit(db.connect(cfg.db_path), current_user().id, "ai_model_download",
+                   f"{feature_id}: {', '.join(added + extras)}")
     return jsonify({"ok": True, "started": added, "extras_started": extras,
                     **_payload()}), 202 if (added or extras) else 200
 
@@ -433,7 +529,6 @@ def delete_model(model_id: str):
     resume.done(db.connect(cfg.db_path), f"{MODEL_RESUME_PREFIX}{model_id}")
     features.forget()
     if reload:
-        import threading  # noqa: PLC0415
         threading.Thread(target=reload_search, name="ninaivu-search-reload",
                          args=(current_app.config.get("MV_SERVICES"), cfg), daemon=True).start()
     auth.audit(db.connect(cfg.db_path), current_user().id, "ai_model_delete",

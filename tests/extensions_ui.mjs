@@ -1,5 +1,5 @@
 /**
- * Home & extensions: the list of extensions, drawn by its page module
+ * AI models: the list of extensions, drawn by its page module
  * (pages/console/extensions.js) when the page is opened, and the pages an
  * extension brings shown only while it is on, which the console asks at
  * sign-in.
@@ -26,7 +26,7 @@ const aiServerShown = await page.evaluate(() => {
 ok('the AI server page shows only while Creative Studio is on', aiServerShown === studioOn,
   JSON.stringify({ studioOn, aiServerShown }));
 
-await page.evaluate(() => document.querySelector('#tabs button[data-tab="settings"]').click());
+await page.evaluate(() => document.querySelector('#tabs button[data-tab="ai-models"]').click());
 const items = (listing.extensions || []).length;
 await page.waitForFunction((count) => (count
   ? document.querySelectorAll('#extensions-list .ext-row').length === count

@@ -2,7 +2,7 @@
 # writing model (ninaivu/runtime/llm.py) for the chapters of a memory film
 # and for Ask Ninaivu. Optional, like OCR.
 #
-# Easiest: the console, Home & extensions → Extras → "Writing".
+# Easiest: the console, AI → AI models.
 # By hand, into Ninaivu's own virtual environment:
 #
 #   pip install -r requirements/requirements-text-model.txt

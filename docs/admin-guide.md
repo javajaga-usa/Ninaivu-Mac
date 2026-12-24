@@ -15,7 +15,7 @@ household how to set up Ninaivu with the download and use it.
 | Extensions (Creative Studio, Gemini and the rest) | <https://github.com/javajaga-usa/Ninaivu-Mac/tree/main/extensions> |
 | The docs site | <https://javajaga-usa.github.io/Ninaivu/> |
 
-When reporting a problem, say which version (**System → Home & extensions** shows it
+When reporting a problem, say which version (**System → Server** shows it
 under *This home*), what was done, and what the log said.
 
 ## More on the downloads
@@ -364,12 +364,12 @@ laptop wakes for it only on mains power with the lid open.
 `ai_runtime`, on by itself since 3.1 once one of its models is downloaded (`false` in `config.json`, or `NINAIVU_AI_RUNTIME=0` for one launch, turns it off), switches on the engine Ninaivu 2.0
 is built around: one process of its own, the *model host*, that runs the
 newer models on this computer and nowhere else. Today it writes down what is
-said in voice stories. It needs two things, both fetched only when asked for:
+said in voice stories. It needs two things, both brought by one press of
+**Get** beside **Voice stories as words** on the **AI models** page:
 
-1. the speech reader, **Voice stories as words** under Extras on the
-   **Home & extensions** page (sherpa-onnx, about 45 MB; or
+1. the speech reader (sherpa-onnx, about 45 MB; or
    `pip install -r requirements/requirements-speech.txt`);
-2. a speech model on the **AI models** page: **Whisper large-v3** (1.07 GB
+2. a speech model: **Whisper large-v3** (1.07 GB
    download, about 1.8 GB on disk and 2.5 GB of memory while it works), which
    writes down Tamil and English and translates a Tamil story into English,
    or **Whisper turbo** (564 MB, about 1 GB on disk), several times quicker
@@ -440,7 +440,7 @@ films and songs.
 
 The Make a film screen can also **draft the chapters**: from dates and
 places, or written by the on-device writing model (**Writing
-(Gemma 3 12B)** on the AI models page, 7.1 GB, with **Writing** under Extras to run it, and `ai_runtime` on). Its answer is
+(Gemma 3 12B)** on the AI models page, 7.1 GB, which brings the software that runs it, and `ai_runtime` on). Its answer is
 checked before it is shown, and every word can be changed. `tools/try_writing.py
 "a question"` tries the model on this computer. For a person, the screen
 offers two more kinds of film: **growing up** (the face held by the eyes
@@ -454,8 +454,8 @@ they need the person's faces confirmed or matched, with dates. With
 `voice_search`, on by itself since 3.1 once a speech model is downloaded (`false` in `config.json`, or `NINAIVU_VOICE_SEARCH=0` for one launch, turns it off), puts a microphone in the family
 app's search box for family members and administrators. What is said, in
 Tamil or English, is written down by the voice-story model (**Voice stories as
-words** on the AI models page, large-v3 or turbo, with **Voice stories as
-words** under Extras to run it) and searched as if typed; a Tamil search is
+words** on the AI models page, large-v3 or turbo, with the software that
+runs it) and searched as if typed; a Tamil search is
 searched in its English translation when large-v3 is downloaded. The
 recording is removed as soon as it is read. Browsers allow the microphone only
 over the secure (https) address. It does not need `ai_runtime`.
@@ -934,7 +934,7 @@ photograph beside its words: an old letter, a recipe card, a note in a
 grandparent's hand.
 
 **The words.** **Read the words from the photo** asks the text reader already
-in the app (**Reading the words in photographs** under Extras; the
+in the app (macOS reads text itself, with nothing to download; the
 `ocr_enabled` pass need not be on) to read the photograph, turned upright and
 at 2,600 pixels on its long side. It reads printed English well; Tamil, and
 handwriting of any kind, it seldom reads well, so what it finds is offered in
@@ -948,8 +948,8 @@ text-to-speech models (CC-BY-NC 4.0, non-commercial use, which a household's
 own library is): **Letters read aloud in English** (about 115 MB, the
 sherpa-onnx project's ONNX export, run by sherpa-onnx, the package voice
 stories use) and **Letters read aloud in Tamil** (about 150 MB, as Meta
-publishes it, run by transformers on PyTorch: **Letters read aloud in Tamil**
-under Extras installs both, about 2 GB). The voices are the models' own; there
+publishes it, run by transformers on PyTorch, which come with it, about
+920 MB more). The voices are the models' own; there
 is no way to make them sound like anybody in the family. They run in the
 quick model host, like colour for black-and-white photographs, whether or not
 `ai_runtime` is on, and need nothing else of it.
@@ -988,7 +988,7 @@ it.
 
 It needs `ai_runtime` on, the writing model (**Writing
 (Gemma 3 12B)**, 7.1 GB) and its vision part (**Seeing photographs (Gemma 3
-12B's vision part)**, about 850 MB) from the AI models page, and **Writing** under Extras to run them. The two are one model in memory,
+12B's vision part)**, about 850 MB) from the AI models page, which bring the software that runs them. The two are one model in memory,
 shared with Ask Ninaivu, the films' chapters and A life in photographs; the
 vision part adds about 1 GB while it is loaded.
 

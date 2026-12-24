@@ -126,7 +126,6 @@
       <button role="tab" data-tab="ai-models" data-group="ai" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 13.8 9 19.5 10.5 13.8 12.2 12 18 10.2 12.2 4.5 10.5 10.2 9Z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7Z"/></svg><span class="tab-label" data-i18n="AI models">AI models</span></button>
       <button role="tab" data-tab="ai-server" data-group="ai" data-needs-extension="creative-studio" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="6.5" rx="1.5"/><rect x="3.5" y="13.5" width="17" height="6.5" rx="1.5"/><path d="M7 7.25h.01M7 16.75h.01"/></svg><span class="tab-label" data-i18n="AI server">AI server</span></button>
       <span class="tab-group-label" aria-hidden="true" data-i18n="System">System</span>
-      <button role="tab" data-tab="settings" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg><span class="tab-label" data-i18n="Home & extensions">Home &amp; extensions</span></button>
       <button role="tab" data-tab="setup-check" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5h6M9.5 3h5a1 1 0 0 1 1 1v1.5h-7V4a1 1 0 0 1 1-1Z"/><path d="M8.5 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1.5"/><path d="m8.5 13 2.5 2.5 4.5-5"/></svg><span class="tab-label" data-i18n="Setup check">Setup check</span><span class="tab-count" hidden></span></button>
       <button role="tab" data-tab="server" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg><span class="tab-label" data-i18n="Server">Server</span></button>
       <button role="tab" data-tab="activity" data-group="system" aria-selected="false" hidden><svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="tab-label" data-i18n="Activity">Activity</span></button>
@@ -702,7 +701,7 @@
     </div>
     <!-- The rules that apply to everyone come before the folder-by-folder
          ones: who may look without signing in, what is screened, and how far
-         back each role may see. They were on System → Settings (now Home &amp; extensions), three pages
+         back each role may see. They were on System → Settings, three pages
          away from the folders they narrow. -->
     <div class="block" id="access-rules">
       <h2 data-i18n="Rules for everyone">Rules for everyone</h2>
@@ -2142,24 +2141,17 @@
         <ul class="admin-guide-topics" aria-label="At a glance" data-i18n-label="At a glance"><li data-i18n="Explore features">Explore features</li><li data-i18n="Manage models">Manage models</li><li data-i18n="Review scan options">Review scan options</li></ul>
       </div>
     </div>
-    <!-- What the scan does with the models below. The switches sat on System
-         → Settings, where nothing said which model each one needs. -->
-    <div class="block" id="ai-switches-block">
-      <h2 data-i18n="What the scan does with AI">What the scan does with AI</h2>
-      <p class="hint" data-i18n="Each pass runs on this machine, with the models below. Turned off part-way, a pass stops where it is and carries on from there next time.">Each pass runs on this machine, with the models below. Turned off
-        part-way, a pass stops where it is and carries on from there next time.</p>
-      <div class="settings" id="ai-switches"></div>
-    </div>
-    <div class="block">
+    <!-- Every feature once: whether it is ready here, and one button that
+         gets its model and the software that runs it together. -->
+    <div class="block" id="am-block">
       <div class="block-head">
-        <h2 data-i18n="AI models">AI models</h2>
+        <h2 data-i18n="What works on this computer">What works on this computer</h2>
         <span class="ar-indexer" id="am-summary"></span>
       </div>
-      <p class="hint" data-i18n="Optional models that run on this machine. None come with Ninaivu: each is downloaded here, once, from the source listed, and checked against a fixed checksum before it is used. Photographs never leave this machine for these tools.">
-        Optional models that run on this machine. None come with Ninaivu: each is
-        downloaded here, once, from the source listed, and checked against a
-        fixed checksum before it is used. Photographs never leave this machine
-        for these tools.
+      <p class="hint" data-i18n="Each feature gets its model and the software that runs it together, once, and keeps both when Ninaivu is updated. They run on this machine: photographs never leave it for these features.">
+        Each feature gets its model and the software that runs it together,
+        once, and keeps both when Ninaivu is updated. They run on this machine:
+        photographs never leave it for these features.
       </p>
       <div class="ar-note ar-note-info" id="am-restart" hidden>
         <strong data-i18n="Restart Ninaivu to use the new search model">Restart Ninaivu to use the new search model</strong>
@@ -2167,19 +2159,60 @@
           with. After a restart the library is re-indexed for search in the
           background; search works again as each photo is processed.</p>
       </div>
-      <!-- One click for everything the features that are on need, one
-           download after another, so the first is working soon. -->
+      <!-- One click for everything the features that are on need. -->
       <div class="am-needed" id="am-needed" hidden>
         <div class="am-needed-copy">
-          <strong data-i18n="Download all needed models">Download all needed models</strong>
+          <strong data-i18n="Download everything needed">Download everything needed</strong>
           <p class="hint subtle" id="am-needed-hint"></p>
         </div>
         <button type="button" class="btn primary" id="am-needed-go" data-i18n="Download all">Download all</button>
       </div>
-      <div class="am-models" id="am-models"></div>
-      <p class="hint subtle" id="am-folder"></p>
-      <p class="hint subtle" data-i18n-rich="From a terminal instead: &lt;code&gt;python tools/fetch_ai_models.py --get all&lt;/code&gt;">From a terminal instead:
-        <code>python tools/fetch_ai_models.py --get all</code></p>
+      <div class="am-models" id="am-features"></div>
+
+      <!-- One by one: to delete a model, fetch it again, or choose the other
+           size of one. Folded, because the list above is the answer. -->
+      <details class="am-each" id="am-each">
+        <summary data-i18n="Every model and its software, one by one">Every model and its software, one by one</summary>
+        <p class="hint" data-i18n="Each model comes from the source listed and is checked against a fixed checksum before it is used.">Each model comes from the source listed and is checked against a fixed checksum before it is used.</p>
+        <div class="am-models" id="am-models"></div>
+        <h3 data-i18n="The software they run on">The software they run on</h3>
+        <div class="am-models" id="am-software"></div>
+        <p class="hint subtle" id="am-folder"></p>
+        <p class="hint subtle" data-i18n-rich="From a terminal instead: &lt;code&gt;python tools/fetch_ai_models.py --get all&lt;/code&gt;">From a terminal instead:
+          <code>python tools/fetch_ai_models.py --get all</code></p>
+      </details>
+    </div>
+
+    <!-- What the scan does with the models above. The switches sat on System
+         → Settings, where nothing said which model each one needs. -->
+    <div class="block" id="ai-switches-block">
+      <h2 data-i18n="What the scan does with AI">What the scan does with AI</h2>
+      <p class="hint" data-i18n="Each pass runs on this machine, with the models above. Turned off part-way, a pass stops where it is and carries on from there next time.">Each pass runs on this machine, with the models above. Turned off
+        part-way, a pass stops where it is and carries on from there next time.</p>
+      <div class="settings" id="ai-switches"></div>
+    </div>
+    <!-- Extensions: the optional pieces outside the core's promise. Each says
+         on its switch whether anything leaves this computer when it is on. -->
+    <div class="block" id="extensions-block">
+      <div class="block-head">
+        <h2 data-i18n="Extensions">Extensions</h2>
+        <span class="ar-indexer" id="extensions-state"></span>
+      </div>
+      <p class="hint" data-i18n="Everything above runs on this machine and says so. An extension may not: each one below says what leaves this computer when it is on, and where it goes. All are off until you turn them on, and a change takes effect when Ninaivu is next started.">
+        Everything above runs on this machine and says so. An extension may not:
+        each one below says what leaves this computer when it is on, and where
+        it goes. All are off until you turn them on, and a change takes effect
+        when Ninaivu is next started.
+      </p>
+      <ul class="plain" id="extensions-list"></ul>
+      <p class="hint subtle" id="extensions-none" hidden data-i18n-rich="No extensions are installed on this machine. See &lt;code&gt;extensions/README.md&lt;/code&gt; in the Ninaivu folder.">No extensions are installed on this machine.
+        See <code>extensions/README.md</code> in the Ninaivu folder.</p>
+      <label class="toggle">
+        <input type="checkbox" id="outside-ai-family" data-setting="outside_ai_for_family">
+        <span data-i18n="Let family members send photographs to extensions that go outside the house">Let family members send photographs to extensions that go outside the house</span>
+      </label>
+      <p class="hint" data-i18n="Off: only an administrator can send a photograph to Gemini or anything like it. On: every family member can, from the photo studio.">Off: only an administrator can send a photograph to Gemini or
+        anything like it. On: every family member can, from the photo studio.</p>
     </div>
 
     <!-- The Gemini extension's key. Shown only while that extension is on;
@@ -2330,70 +2363,6 @@
           <button class="btn primary" id="ai-workflow-save" data-i18n="Save workflow">Save workflow</button>
         </div>
       </details>
-    </div>
-  </section>
-
-  <section class="panel" data-panel="settings">
-    <div class="admin-guide">
-      <svg class="admin-guide-art" viewBox="51 17 86 82" aria-hidden="true" focusable="false"><rect class="guide-sheet" x="52" y="18" width="84" height="80" rx="16"/><svg x="70" y="34" width="48" height="48" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg></svg>
-      <div class="admin-guide-copy">
-        <p class="admin-guide-kicker" data-i18n="Your guide">Your guide</p>
-        <h2 data-i18n="Make this home yours.">Make this home yours.</h2>
-        <p class="admin-guide-description" data-i18n="Personalize your home and explore the extensions and capabilities available on this computer.">Personalize your home and explore the extensions and capabilities available on this computer.</p>
-        <ul class="admin-guide-topics" aria-label="At a glance" data-i18n-label="At a glance"><li data-i18n="Home details">Home details</li><li data-i18n="Extensions">Extensions</li><li data-i18n="Capabilities">Capabilities</li></ul>
-      </div>
-    </div>
-    <div class="block">
-      <h2 data-i18n="This home">This home</h2>
-      <div class="settings" id="settings"></div>
-      <p class="hint" id="app-version"></p>
-    </div>
-
-    <!-- Extensions: the optional pieces outside the core's promise. Each says
-         on its switch whether anything leaves this computer when it is on. -->
-    <div class="block" id="extensions-block">
-      <div class="block-head">
-        <h2 data-i18n="Extensions">Extensions</h2>
-        <span class="ar-indexer" id="extensions-state"></span>
-      </div>
-      <p class="hint" data-i18n="Everything above runs on this machine and says so. An extension may not: each one below says what leaves this computer when it is on, and where it goes. All are off until you turn them on, and a change takes effect when Ninaivu is next started.">
-        Everything above runs on this machine and says so. An extension may not:
-        each one below says what leaves this computer when it is on, and where
-        it goes. All are off until you turn them on, and a change takes effect
-        when Ninaivu is next started.
-      </p>
-      <ul class="plain" id="extensions-list"></ul>
-      <p class="hint subtle" id="extensions-none" hidden data-i18n-rich="No extensions are installed on this machine. See &lt;code&gt;extensions/README.md&lt;/code&gt; in the Ninaivu folder.">No extensions are installed on this machine.
-        See <code>extensions/README.md</code> in the Ninaivu folder.</p>
-      <label class="toggle">
-        <input type="checkbox" id="outside-ai-family" data-setting="outside_ai_for_family">
-        <span data-i18n="Let family members send photographs to extensions that go outside the house">Let family members send photographs to extensions that go outside the house</span>
-      </label>
-      <p class="hint" data-i18n="Off: only an administrator can send a photograph to Gemini or anything like it. On: every family member can, from the photo studio.">Off: only an administrator can send a photograph to Gemini or
-        anything like it. On: every family member can, from the photo studio.</p>
-    </div>
-
-
-    <div class="block" id="extras-block">
-      <div class="block-head">
-        <h2 data-i18n="Extras">Extras</h2>
-        <span class="ar-indexer" id="ex-summary"></span>
-      </div>
-      <p class="hint"><span data-i18n-rich="What Ninaivu can run without but is better with. Each one is installed on &lt;strong&gt;this&lt;/strong&gt; computer, so a household running Ninaivu on more than one machine installs them on each.">What Ninaivu can run without but is better with. Each one
-        is installed on <strong>this</strong> computer, so a household running
-        Ninaivu on more than one machine installs them on each.</span>
-        <span id="ex-manager"></span></p>
-      <div class="am-models" id="ex-list"></div>
-      <p class="hint subtle" data-i18n-rich="A package is installed into Ninaivu's own Python environment, and is used from the next restart. ffmpeg is not ours to pass on, so it comes from the computer's own package manager — which is also what keeps it up to date. Models live on the &lt;strong&gt;AI models&lt;/strong&gt; page.">A package is installed into Ninaivu's own Python
-        environment, and is used from the next restart. ffmpeg is not ours to
-        pass on, so it comes from the computer's own package manager — which is
-        also what keeps it up to date. Models live on the
-        <strong>AI models</strong> page.</p>
-    </div>
-
-    <div class="block">
-      <h2 data-i18n="Capabilities">Capabilities</h2>
-      <div class="caps" id="caps"></div>
     </div>
   </section>
 
@@ -2608,6 +2577,31 @@
       </a>
     </div>
 
+
+    <!-- This home's name and the version. -->
+    <div class="block" id="home-block">
+      <h2 data-i18n="This home">This home</h2>
+      <div class="settings" id="settings"></div>
+      <p class="hint" id="app-version"></p>
+    </div>
+
+    <div class="block" id="extras-block">
+      <div class="block-head">
+        <h2 data-i18n="Extras">Extras</h2>
+        <span class="ar-indexer" id="ex-summary"></span>
+      </div>
+      <p class="hint"><span data-i18n-rich="What Ninaivu can run without but is better with. Each one is installed on &lt;strong&gt;this&lt;/strong&gt; computer, so a household running Ninaivu on more than one machine installs them on each.">What Ninaivu can run without but is better with. Each one
+        is installed on <strong>this</strong> computer, so a household running
+        Ninaivu on more than one machine installs them on each.</span>
+        <span id="ex-manager"></span></p>
+      <div class="am-models" id="ex-list"></div>
+      <p class="hint subtle" data-i18n="What the AI models run on is on the AI models page, with the models.">What the AI models run on is on the AI models page, with the models.</p>
+    </div>
+
+    <div class="block">
+      <h2 data-i18n="Capabilities">Capabilities</h2>
+      <div class="caps" id="caps"></div>
+    </div>
   </section>
 
   <section class="panel" data-panel="performance">

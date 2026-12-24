@@ -88,7 +88,7 @@ the first time search starts (a few seconds, and about 700 MB in the caches
 folder) and runs them on the graphics chip. PyTorch, open_clip and transformers
 are not needed. The vectors are the ones PyTorch gives, to within rounding, so a
 library indexed either way is searched by the other. Where Core ML cannot be
-used, PyTorch runs it if it is installed (**Extras**).
+used, PyTorch runs it if it is installed.
 
 With `clip_model` left at its default, `auto`, Ninaivu uses SigLIP 2 when it is
 installed and the smaller ViT-B-32 otherwise. The two models' vectors cannot be

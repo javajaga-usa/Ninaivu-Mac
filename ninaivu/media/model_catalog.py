@@ -48,6 +48,9 @@ def configure(path: str | Path | None) -> None:
     """
     global _root
     _root = Path(path).expanduser() if path else None
+    # The software some models run on is kept in the same folder.
+    from . import packages                                 # noqa: PLC0415
+    packages.activate()
 
 
 #: Where every AI model lives: the search model, the editing models, the face

@@ -202,7 +202,7 @@ def letter_read(asset_id: int):
         return jsonify({"error": said("This photograph is hidden, so it is never read by AI. Its words can be typed instead.")}), 403
     from ...media import ocr                                   # noqa: PLC0415
     if not ocr.available():
-        return jsonify({"error": said("The text reader is not installed (Reading the words in photographs, under Extras on the Home & extensions page). The words can be typed instead.")}), 409
+        return jsonify({"error": said("The text reader is not installed (AI models page). The words can be typed instead.")}), 409
     if not _reading.acquire(timeout=1.0):
         return jsonify({"error": said("Ninaivu is reading another letter; try again in a moment.")}), 429
     try:

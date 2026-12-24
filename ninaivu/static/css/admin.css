@@ -1189,6 +1189,8 @@ body.admin .ios-install-banner {
 .am-needed[hidden] { display: none; }
 .am-needed-copy { min-width: 0; flex: 1 1 260px; }
 .am-needed-copy .hint.subtle { margin: 3px 0 0; padding: 0; background: none; }
+.am-each { margin-top: 18px; }
+.am-each > summary { width: max-content; cursor: pointer; font-weight: 560; color: var(--text-2); }
 .am-status .am-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
 /* ── AI server ─────────────────────────────────────────────────────────── */

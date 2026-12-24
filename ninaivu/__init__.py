@@ -1083,6 +1083,12 @@ class Services(ScanPlanning):
         if queued:
             attempt("the needed model downloads",
                     lambda: ai_models_api.queue_model_downloads(self.cfg.db_path, queued))
+        software = wanted.get(ai_models_api.EXTRAS_RESUME)
+        if software:
+            attempt("installing the software the models run on",
+                    lambda: ai_models_api.install_extras_then_models(
+                        self.cfg.db_path, [str(i) for i in software.get("extras") or []],
+                        [str(m) for m in software.get("models") or []]))
 
     #: How long start-up keeps trying to pick up an interrupted archive job
     #: whose folders are not there yet — a network share still reconnecting, a

@@ -1,8 +1,8 @@
 /**
- * The extensions on Home & extensions (each one's switch, what it does and
- * whether anything leaves this computer), whether family members may use an
- * outside one, and the Gemini key. Loaded when Home & extensions or AI
- * models is first opened (admin.js, openPage). Which extensions are on is
+ * The extensions on AI models (each one's switch, what it does and whether
+ * anything leaves this computer), whether family members may use an outside
+ * one, and the Gemini key. Loaded when AI models is first opened (admin.js,
+ * openPage). Which extensions are on is
  * also asked at sign-in, by admin.js, for the pages they bring.
  */
 
