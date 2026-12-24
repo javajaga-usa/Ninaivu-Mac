@@ -149,15 +149,17 @@ class TvPage:
             self._stop()
 
     def addresses(self, hostname: str | None = None) -> list[str]:
-        """What to type on the TV: the name first, then this computer's
-        address, for a TV that cannot find ``.local`` names."""
+        """What to type on the TV: this computer's address first, then its
+        name. Every TV can open the address; an Android TV's browser could not
+        find the ``.local`` name (24 December 2026). With ``http://``, which
+        some browsers otherwise take for ``https``."""
         port = self.port if self.https else int(getattr(self.cfg, "port", 0) or 0)
         if not port or not self.album.album_id \
                 or self.album._why_not() is not None:        # noqa: SLF001
             return []
         suffix = "" if port == 80 else f":{port}"
-        names = ([hostname] if hostname else []) + _ipv4_home_addresses()
-        return [f"{name}{suffix}/tv" for name in names]
+        names = _ipv4_home_addresses() + ([hostname] if hostname else [])
+        return [f"http://{name}{suffix}/tv" for name in names]
 
     # -- answering --------------------------------------------------------------
     def allowed(self, address: Any) -> bool:

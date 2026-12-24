@@ -243,8 +243,8 @@ function showTvStatus(status) {
   const browser = $('#tv-browser');
   browser.hidden = !typed.length && !status.browser_problem;
   if (typed.length > 1) {
-    browser.textContent = i18n.t('In a TV\'s web browser, type {address}. If the TV cannot find it, type {other}.',
-      { address: typed[0], other: typed[1] });
+    browser.textContent = i18n.t('In a TV\'s web browser, type {address}. Many TVs also open {other}, which stays the same if the numbers change.',
+      { address: typed[0], other: typed[typed.length - 1] });
   } else if (typed.length) {
     browser.textContent = i18n.t('In a TV\'s web browser, type {address}.', { address: typed[0] });
   } else if (status.browser_problem) {

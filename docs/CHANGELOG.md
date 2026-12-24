@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Easy view and Letters read aloud no longer hide among the expert settings.** Easy view, the calmer and larger family app for a grandparent, is now offered in **Your profile** and on the console's **People** page. Nobody's app changes until it is turned on for them. **Read aloud**, for old letters and recipe cards, is in the viewer's menu once either of its voices is downloaded from the AI models page; before, it could be switched on only in `config.json`. One saved as off stays off. *Download all* brings the English voice, and leaves the Tamil one, which needs 2 GB more, to be chosen by name.
+- **The address to type on a TV is the one every TV can open.** The console now gives the Mac's address with numbers first, with `http://` in front, and `ninaivu.local/tv` second: an Android TV could not find the name.
 
 ## 1.1.2 — 24 December 2026
 

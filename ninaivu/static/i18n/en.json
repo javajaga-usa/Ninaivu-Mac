@@ -3282,7 +3282,7 @@
   "Showing “{name}” ({count} photos and videos) to the TVs at home.": "Showing “{name}” ({count} photos and videos) to the TVs at home.",
   "Not running: {reason}": "Not running: {reason}",
   "starting…": "starting…",
-  "In a TV's web browser, type {address}. If the TV cannot find it, type {other}.": "In a TV's web browser, type {address}. If the TV cannot find it, type {other}.",
+  "In a TV's web browser, type {address}. Many TVs also open {other}, which stays the same if the numbers change.": "In a TV's web browser, type {address}. Many TVs also open {other}, which stays the same if the numbers change.",
   "In a TV's web browser, type {address}.": "In a TV's web browser, type {address}.",
   "The page for a TV's web browser is not running: {reason}": "The page for a TV's web browser is not running: {reason}",
   "TV album saved": "TV album saved",

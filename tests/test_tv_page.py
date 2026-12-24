@@ -108,7 +108,8 @@ def test_the_port_opens_only_with_https_and_an_album(page, monkeypatch):
     tv.https = True
     tv.sync()
     assert tv.port == port and tv.problem is None
-    assert tv.addresses("ninaivu.local") == [f"ninaivu.local:{port}/tv", f"192.168.1.10:{port}/tv"]
+    assert tv.addresses("ninaivu.local") == [f"http://192.168.1.10:{port}/tv",
+                                             f"http://ninaivu.local:{port}/tv"]
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=10) as response:
         assert response.url.endswith("/tv") and b"tv.js" in response.read()
     with pytest.raises(urllib.error.HTTPError) as refused:
@@ -150,7 +151,8 @@ def test_the_family_app_answers_it_with_nobody_signed_in(app, people, scanned, h
     monkeypatch.setattr(cfg, "port", 80)
     app.config["MV_HOSTNAMES"] = {"family": "ninaivu.local"}
     chosen = login(app.test_client(), *ADMIN).put("/api/admin/tv-album", json={"album_id": album_id})
-    assert chosen.get_json()["browser_addresses"] == ["ninaivu.local/tv", "192.168.1.10/tv"]
+    assert chosen.get_json()["browser_addresses"] == ["http://192.168.1.10/tv",
+                                                       "http://ninaivu.local/tv"]
 
     home = {"REMOTE_ADDR": LAN_PEER}
     nobody = app.test_client()

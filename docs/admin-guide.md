@@ -231,11 +231,11 @@ had, the TV album still runs and the TV can be given its address by hand.
 ### In the TV's web browser
 
 The same album plays as a full-screen slideshow in a TV's web browser. Type
-`ninaivu.local/tv`, or the computer's address followed by `/tv` (such as
-`192.168.1.10/tv`) on a TV that cannot find `.local` names; the TV album block
-in the console shows both. If the browser insists on `https`, type `http://`
-in front. Bookmark the page and the address never has to be typed again; for
-the one with numbers, keep the computer's address fixed in the router.
+the computer's address followed by `/tv`, such as `http://192.168.1.10/tv`; the
+TV album block in the console shows it. `http://ninaivu.local/tv` is easier to
+remember, but not every TV can find `.local` names (Android TVs often cannot).
+Bookmark the page and the address never has to be typed again; for the one
+with numbers, keep the computer's address fixed in the router.
 
 There is no sign-in, and the same limits as above hold: that one album, only
 what a family member could see, and only on the home network. A request passed
