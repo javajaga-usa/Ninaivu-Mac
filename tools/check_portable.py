@@ -1,6 +1,6 @@
 """A built portable Ninaivu, checked end to end the way a household uses it.
 
-    python tools/check_portable.py check DOWNLOAD [--work DIR] [--no-ai]
+    python tools/check_portable.py check DOWNLOAD [--work DIR] [--no-ai] [--no-window]
 
 DOWNLOAD is what a release attaches (the Mac .zip) or a folder one was unpacked to. Only the standard library here, and
 the Python inside the download for everything else: nothing on the machine
@@ -326,7 +326,7 @@ print(onnxruntime.__version__, list(out.shape))
 """
 
 
-def check_inside(portable: Portable) -> dict:
+def check_inside(portable: Portable, *, windows: bool = True) -> dict:
     step("What the system would otherwise need installed is inside the download")
     # With every ffmpeg on the PATH taken away, as on a computer that has none.
     bare = {**portable.env, "PATH": without_ffmpeg(portable.env.get("PATH", ""))}
@@ -357,7 +357,7 @@ def check_inside(portable: Portable) -> dict:
     expect(not unknown, f"every other model has what it needs, here or in Extras {unknown or ''}".rstrip())
     for model_id, names in lacking.items():
         print(f"   {model_id} waits for Extras: {', '.join(sorted({FROM_EXTRAS[n] for n in names}))}")
-    if sys.platform == "darwin" or os.environ.get("DISPLAY"):
+    if windows and (sys.platform == "darwin" or os.environ.get("DISPLAY")):
         shown = portable.run(PANEL, timeout=120).strip().splitlines()[-1]
         expect(shown.startswith("panel"), f"the Control Panel opens and draws ({shown})")
     return found
@@ -645,13 +645,13 @@ def ai_models(portable: Portable, server: Server) -> bool:
     return True
 
 
-def check(download: Path, work: Path, *, ai: bool) -> None:
+def check(download: Path, work: Path, *, ai: bool, windows: bool = True) -> None:
     logs, photos = work / "logs", work / "Photos"
     step(f"Unpacking {download.name}")
     folder = unpack(download, work / "Downloads")
     print(f"   {folder}")
     portable = Portable(folder, work / "home")
-    found = check_inside(portable)
+    found = check_inside(portable, windows=windows)
     make_library(portable, photos, found)
     before = photo_hashes(photos)
     expect(len(before) == len(PHOTO_NAMES) + 1, f"a library of {len(before)} files made")
@@ -682,7 +682,7 @@ def check(download: Path, work: Path, *, ai: bool) -> None:
                    "the model is ready, with what it needs installed")
     finally:
         again.stop()
-    if sys.platform == "darwin" or os.environ.get("DISPLAY"):
+    if windows and (sys.platform == "darwin" or os.environ.get("DISPLAY")):
         open_the_starter(portable, photos, logs)
     expect(photo_hashes(photos) == before, "not one photograph was changed")
 
@@ -834,6 +834,8 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("download", type=Path)
     one.add_argument("--work", type=Path, default=None)
     one.add_argument("--no-ai", action="store_true", help="leave out the AI models step")
+    one.add_argument("--no-window", action="store_true",
+                     help="leave out what opens a window, on a Mac somebody is using")
     args = parser.parse_args(argv)
     work = (args.work or Path(tempfile.mkdtemp(prefix=f"ninaivu-{args.what}-"))).resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -841,7 +843,7 @@ def main(argv: list[str] | None = None) -> int:
     WORK = work
     download = args.download.resolve()
     try:
-        check(download, work, ai=not args.no_ai)
+        check(download, work, ai=not args.no_ai, windows=not args.no_window)
     except (Failed, subprocess.SubprocessError, OSError) as exc:
         print(f"\nFAILED: {exc}", file=sys.stderr)
         for log in sorted((work / "logs").glob("*.log")):

@@ -20,15 +20,18 @@ HANDSHAKE_SECONDS = 10
 
 class HangingUpSocket(ssl.SSLSocket):
     """A connection whose browser has gone says so. macOS answers a read on
-    one with "Invalid argument", which Werkzeug took for a fault of the
-    page's: a traceback in the log and a problem on the console each time a
-    page was closed in the middle of an answer."""
+    one with "Invalid argument" or a failure of the SSL library, which
+    Werkzeug took for a fault of the page's: a traceback in the log and a
+    problem on the console each time a page was closed in the middle of an
+    answer."""
 
     def recv_into(self, buffer, nbytes=None, flags=0):
         try:
             return super().recv_into(buffer, nbytes, flags)
+        except ssl.SSLWantReadError:
+            raise
         except OSError as exc:
-            if exc.errno != errno.EINVAL:
+            if exc.errno != errno.EINVAL and not isinstance(exc, ssl.SSLError):
                 raise
             raise ConnectionResetError(errno.ECONNRESET, "the browser has gone") from exc
 

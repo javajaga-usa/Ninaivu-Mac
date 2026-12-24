@@ -147,45 +147,10 @@ def synchronous() -> str:
 WAL_SIZE_LIMIT = 64 * 1024 * 1024
 
 
-#: Index files no thread should keep reading: the Pi's replica serves each
-#: hand-over from a file of its own (ninaivu/replica/receive.py), and a web
-#: thread holding the one before lets go of it at its next connect. A handful
-#: at most; the oldest are forgotten.
-_retired: list[str] = []
-
-
-def retire(db_path: Path | str) -> None:
-    """Have every thread close its connection to *db_path* at its next connect."""
-    key = str(db_path)
-    if key not in _retired:
-        _retired.append(key)
-        del _retired[:-8]
-
-
-def release_within(folder: Path | str, *also: Path | str) -> None:
-    """Let go of the databases in *folder* before it is removed: this thread's
-    connections to them are closed now, and *also* (the ones other threads
-    may hold) are retired, so each thread closes its own at its next connect.
-    Windows does not remove a file a connection still holds."""
-    for path in also:
-        retire(path)
-    root = os.path.normcase(os.path.abspath(str(folder)))
-    for key in list(getattr(_local, "conns", None) or {}):
-        if os.path.normcase(os.path.abspath(key)).startswith(root + os.sep):
-            retire(key)
-            close(key)
-
-
 def connect(db_path: Path | str) -> sqlite3.Connection:
     """Return this thread's connection to ``db_path``, creating it if needed."""
     key = str(db_path)
     cache: dict[str, sqlite3.Connection] = getattr(_local, "conns", None) or {}
-    if _retired and cache:
-        for old in [k for k in cache if k in _retired and k != key]:
-            try:
-                cache.pop(old).close()
-            except sqlite3.Error:
-                pass
     conn = cache.get(key)
     if conn is not None:
         try:

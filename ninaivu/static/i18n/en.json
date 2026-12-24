@@ -4789,7 +4789,7 @@
   "Use this folder…": "Use this folder…",
   "{folder} holds a Ninaivu index ({facts}). From the next start Ninaivu reads that one. The index used now stays as it is; deleting index-location.json in it goes back.": "{folder} holds a Ninaivu index ({facts}). From the next start Ninaivu reads that one. The index used now stays as it is; deleting index-location.json in it goes back.",
   "Copies": "Copies",
-  "How many photographs are in at least two places: here, and on the second disk, the Secondary, the off-site copy or Google Drive. Counted from what each copy has confirmed it keeps.": "How many photographs are in at least two places: here, and on the second disk, the Secondary, the off-site copy or Google Drive. Counted from what each copy has confirmed it keeps.",
+  "How many photographs are in at least two places: here, and on the second disk, the off-site copy or Google Drive. Counted from what each copy has confirmed it keeps.": "How many photographs are in at least two places: here, and on the second disk, the off-site copy or Google Drive. Counted from what each copy has confirmed it keeps.",
   "Second disk": "Second disk",
   "Off-site copy": "Off-site copy",
   "Google Drive": "Google Drive",

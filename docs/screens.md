@@ -63,8 +63,7 @@ PIN. It answers on its own port, bound to this computer by default.
 ![The first day](screens/console-first-day.jpg)
 
 Right after the administrator is made, the console walks through what a new
-library needs. It first asks how many computers will keep the library (one,
-or two: a Primary and a Secondary), and whether this is a new library or the
+library needs. It first asks whether this is a new library or the
 index comes from another computer. Then come the folder that holds the
 photographs, the household (family members with a PIN, guests with a
 password), what the scan should work out by itself, a copy outside the house,

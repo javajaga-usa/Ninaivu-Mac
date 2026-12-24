@@ -461,10 +461,6 @@ class Gate:
     def is_paused(self):
         return not self._resume.is_set()
 
-    @property
-    def is_cancelled(self):
-        return self._cancel.is_set()
-
     def check(self):
         if self._cancel.is_set():
             raise Cancelled()

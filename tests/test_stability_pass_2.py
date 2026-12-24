@@ -242,15 +242,15 @@ def test_connections_beyond_the_bound_wait_and_idle_ones_are_closed(monkeypatch)
 def test_a_browser_that_has_gone_is_not_a_fault(monkeypatch):
     """macOS says "Invalid argument" on a connection closed at the other end:
     each one was a traceback in the log and a problem on the console."""
-    code = errno.EINVAL
+    answers = [OSError(errno.EINVAL, "no"), ssl.SSLError("a failure"), OSError(errno.EIO, "no")]
 
     def refused(*_):
-        raise OSError(code, "no")
+        raise answers.pop(0)
     monkeypatch.setattr(ssl.SSLSocket, "recv_into", refused)
     gone = http.HangingUpSocket.__new__(http.HangingUpSocket)
-    with pytest.raises(ConnectionResetError):
-        gone.recv_into(bytearray(4))
-    code = errno.EIO
+    for _ in range(2):
+        with pytest.raises(ConnectionResetError):
+            gone.recv_into(bytearray(4))
     with pytest.raises(OSError) as other:
         gone.recv_into(bytearray(4))
     assert other.value.errno == errno.EIO
