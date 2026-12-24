@@ -44,8 +44,8 @@ MAX_BODY_BYTES = 64 * 1024 * 1024
 
 
 def _foreground_of(picture: Image.Image):
-    """A function giving the background-removal model's foreground for *picture*,
-    or None when that model is not installed. Asked only for hair the colour
+    """A function giving macOS's foreground mask for *picture*, or None when
+    this Mac cannot make one. Asked only for hair the colour
     of what is behind it (see ``portrait._hair_map``), so the model's cost is
     paid only when it buys something."""
     if not segmentation.available():
@@ -55,7 +55,11 @@ def _foreground_of(picture: Image.Image):
         import numpy as np
         buffer = io.BytesIO()
         picture.save(buffer, format="PNG", compress_level=1)
-        with Image.open(io.BytesIO(segmentation.mask(buffer.getvalue()))) as mask:
+        try:
+            found = segmentation.mask(buffer.getvalue())
+        except ValueError:                       # nobody stands out: no help to give
+            return None
+        with Image.open(io.BytesIO(found)) as mask:
             return np.asarray(mask.convert("L"), np.float32) / 255.0
     return compute
 

@@ -2,13 +2,13 @@
 
 A try-out, not a feature yet: for seeing what Qwen-Image-Edit makes of the
 family's own photographs, and how long one edit takes, before deciding
-whether it should sit beside MagicBrush in the Playground.
+whether it should be in the Playground.
 
     python tools/try_image_edit.py photo.jpg "make it a rainy evening" -o out.png
     python tools/try_image_edit.py photo.jpg "remove the people in the background" --steps 30
 
 Qwen-Image-Edit (Apache-2.0) keeps faces and lettering intact far better than
-MagicBrush, at a price: it is a 20-billion-parameter model with a 7-billion
+the InstructPix2Pix family, at a price: it is a 20-billion-parameter model with a 7-billion
 text encoder. At full precision that is over 50 GB, more than a 48 GB Mac
 holds, so the model proper is loaded from a 4-bit GGUF file (about 12 GB)
 and the text encoder in half precision (about 15 GB): roughly 30 GB in all,

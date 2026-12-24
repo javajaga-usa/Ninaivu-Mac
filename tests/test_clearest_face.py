@@ -130,7 +130,6 @@ def test_the_real_helper_judges_a_face(monkeypatch):
 # -- search: the model before the labels --------------------------------------------
 
 def _build(monkeypatch, tmp_path, *, ready, clip, made_by="", choice="clip"):
-    monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: False)
     monkeypatch.setattr(ai, "apple_search_ready", lambda: True)
     monkeypatch.setattr(ai, "siglip2_ready", lambda cfg: ready)
     monkeypatch.setattr(ai, "index_search_model", lambda cfg: made_by)

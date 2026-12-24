@@ -173,8 +173,8 @@ CATALOGUE: dict[str, dict[str, Any]] = {
     },
     "onnxruntime": {
         "kind": "package",
-        "label": said("Background removal and the other ONNX models"),
-        "used_for": said("Running the models on the AI models page — background removal, tidying up, upscaling and restoring. Without it they download and then cannot be used."),
+        "label": said("The ONNX models"),
+        "used_for": said("Running the models on the AI models page — tidying up, upscaling, restoring and colouring. Without it they download and then cannot be used."),
         "present": _package_present("onnxruntime"),
         # The plain build, which on a Mac carries Core ML as well.
         "requirement": "onnxruntime>=1.24,<2",
@@ -225,22 +225,6 @@ CATALOGUE: dict[str, dict[str, Any]] = {
                  "omegaconf!=2.2.1", "requests", "colorlog",
                  "onnxruntime>=1.24,<2"],
         "restart": True,
-    },
-    # Keyed by the package a model's "requires" names, as sherpa_onnx is, so
-    # the AI models page can point at it.
-    "tokenizers": {
-        "kind": "package",
-        "label": said("Search and descriptions without PyTorch"),
-        "used_for": said("The on-device AI engine's image models: finding photos by what is in them without installing PyTorch, and a description of every photo. ONNX Runtime and a tokenizer, about 25 MB installed; the models are on the AI models page."),
-        "present": _packages_present("onnxruntime", "tokenizers"),
-        "requirement": "tokenizers>=0.23.3,<1",
-        # The plain ONNX Runtime, as for the other ONNX models above; a
-        # household with the DirectML build already has what this needs.
-        "also": ["onnxruntime>=1.24,<2"],
-        # Read by the model host, a process of its own, which starts after
-        # the install: nothing in the server needs restarting for it. Search
-        # moves to the engine at the next start.
-        "restart": False,
     },
     "llama_cpp": {
         "kind": "package",

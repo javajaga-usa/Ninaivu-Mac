@@ -28,20 +28,14 @@ Open a full-size photo → AI Playground → Ask AI to Edit. Select an engine:
   anywhere.
 
 
-  **Which checkpoint**: `tools/setup_ai_models.py` installs **MagicBrush** by
-  default — a fine-tune of the original InstructPix2Pix on
-  [MagicBrush](https://huggingface.co/datasets/osunlp/MagicBrush), a dataset
-  of human-annotated precise edits. Same architecture, same size, same speed
-  as the original; it follows edit instructions more accurately because of
-  what it was trained on, not because it's a bigger model. Its own model card
-  cautions it "may not perform well on style transfer or other editings on
-  [a] large region". The original InstructPix2Pix is the more general-purpose
-  (if less precise) of the two, but the tool no longer fetches it: every
-  file it downloads is pinned to a commit and checked against a SHA-256 from
-  the same catalogue as **Admin → AI models**, and the original is not in that
-  catalogue. Downloaded by hand into its own folder, with `image_model` in
-  `settings.json` pointed at it, it still loads. Neither is a strong model by the standards of a cloud image editor;
-  both are small enough to run on CPU. `image_edit_max_side` (default 512,
+  **Which checkpoint**: Ninaivu no longer downloads one. The software it needs
+  (`diffusers`) is not part of the Mac app, so the MagicBrush model that was on
+  the AI models page could not run there and was taken out. On a checkout with
+  `requirements/requirements-ai-editing.txt` installed, a checkpoint you
+  downloaded yourself (the original InstructPix2Pix, or MagicBrush, a
+  fine-tune of it) still loads: put it in its own folder, safetensors weights
+  only, and point `image_model` in `settings.json` at it. Neither is a strong
+  model by the standards of a cloud image editor. `image_edit_max_side` (default 512,
   256–768) and `image_edit_steps` (default 12, 4–30) in `.ai-models/settings.json`
   trade time for detail — CPU time scales roughly with side² × steps, so
   raising either makes generation noticeably slower. There is no setting that
@@ -50,9 +44,9 @@ Open a full-size photo → AI Playground → Ask AI to Edit. Select an engine:
 
 ## Background removal and blur
 
-**Remove background** and **Blur background** use a local segmentation model
-(BRIA RMBG-1.4, ONNX) to find the subject in the current edit (adjustments and
-crop already applied), then composite the result in the browser — a plain
+**Remove background** and **Blur background** use macOS itself (Vision's
+foreground mask, on the Neural Engine; nothing to download) to find the
+subject in the current edit (adjustments and crop already applied), then composite the result in the browser — a plain
 cutout with a transparent background, or the original subject over a blurred
 copy of the same photo. Asking for it in **Ask AI to Edit** — “remove the
 background”, “blur the background” — opens the same tool. Blur strength is a
@@ -75,16 +69,9 @@ then download the result at the resolution it was processed at.
 ## Dedicated 20 GB model storage
 
 The local installation uses `.ai-models/` beneath the repository (ignored by
-Git). Qwen3 4B uses approximately 2.5 GB. The selected image-edit float32
-pipeline, including its safety checker, uses approximately 5.5 GB (MagicBrush
-and InstructPix2Pix are the same size). The
-RMBG-1.4 background segmentation model is a single ONNX file of roughly 44 MB.
-The setup utility checks the model budget before downloading and excludes
-duplicate single-file checkpoints, fp16 variants and pickle weights — MagicBrush's
-only safetensors upload lives on [an open pull request](https://huggingface.co/vinesmsuic/magicbrush-jul7/discussions/2)
-rather than its main branch, so the setup tool downloads from that specific
-revision; it never falls back to the unscanned `.bin` checkpoint on main.
-Runtime libraries are separate from the model-space budget.
+Git). Qwen3 4B uses approximately 2.5 GB. An image-edit float32 pipeline,
+including its safety checker, uses approximately 5.5 GB (MagicBrush and
+InstructPix2Pix are the same size). Runtime libraries are separate.
 
 This machine has approximately 24 GB system memory and AMD Radeon 880M
 integrated graphics. The image pipeline runs on the graphics card in half
@@ -97,19 +84,13 @@ model fitting on disk would not imply that it can run efficiently here.
 ## Setup and restart
 
 1. Install the optional dependencies:
-   `.venv/bin/python -m pip install -r requirements/requirements-ai-editing.txt -r requirements/requirements-ai-segmentation.txt`
-   (skip the second file if you only want Generative AI, not background removal/blur;
-   `opencv-python-headless` from the core `requirements.txt` already covers Remove object).
+   `.venv/bin/python -m pip install -r requirements/requirements-ai-editing.txt`
+   (`opencv-python-headless` from the core `requirements.txt` already covers Remove object).
 2. Install Ollama if absent. Start it with `OLLAMA_MODELS` set to
    the absolute `.ai-models/ollama` path, `OLLAMA_HOST=127.0.0.1:11434`, and
    `OLLAMA_NO_CLOUD=1`. Download `qwen3:4b` using `ollama pull qwen3:4b`.
-3. Run `.venv/bin/python tools/setup_ai_models.py --download`.
-   This downloads the MagicBrush image-edit model and the segmentation model,
-   and writes the local settings file. Without `--download`, the command only
-   reports sizes and file count. Pass `--skip-segmentation` to skip the
-   background model. The files are the catalogue's (the *Generative AI* and
-   *Background* entries of **Admin → AI models**), each pinned to a commit and
-   checked by SHA-256; a file that does not match is discarded.
+3. Download a checkpoint into its own folder and put its path in
+   `.ai-models/settings.json` as `image_model`.
 4. Start Ninaivu as usual (`python launcher/start.py <folder>`, or the service you
    installed). Start the local Ollama service yourself, or let the desktop
    tray (`python -m ninaivu.desktop.app`) start it for you. Restart
@@ -119,8 +100,7 @@ model fitting on disk would not imply that it can run efficiently here.
 Environment overrides: `NINAIVU_EDIT_MODEL` selects an installed local Ollama
 model; `NINAIVU_IMAGE_EDIT_MODEL` selects a complete local pipeline directory
 (MagicBrush, InstructPix2Pix, or any other checkpoint compatible with
-`StableDiffusionInstructPix2PixPipeline`); `NINAIVU_SEGMENT_MODEL` selects the
-background segmentation ONNX file; `NINAIVU_IMAGE_EDIT_MAX_SIDE` (256–768,
+`StableDiffusionInstructPix2PixPipeline`); `NINAIVU_IMAGE_EDIT_MAX_SIDE` (256–768,
 default 512) and `NINAIVU_IMAGE_EDIT_STEPS` (4–30, default 12) tune the
 resolution/time and step-count/time tradeoffs for Generative AI — the same
 values can instead go in `.ai-models/settings.json` as `image_edit_max_side`
@@ -148,7 +128,6 @@ References: [Ollama structured outputs](https://docs.ollama.com/capabilities/str
 [MagicBrush dataset](https://huggingface.co/datasets/osunlp/MagicBrush),
 [MagicBrush diffusers checkpoint](https://huggingface.co/vinesmsuic/magicbrush-jul7),
 [Diffusers image editing API](https://huggingface.co/docs/diffusers/api/pipelines/pix2pix),
-[RMBG-1.4 model](https://huggingface.co/briaai/RMBG-1.4),
 [OpenCV inpainting](https://docs.opencv.org/4.x/df/d3d/tutorial_py_inpainting.html).
 # Skin and Hair
 

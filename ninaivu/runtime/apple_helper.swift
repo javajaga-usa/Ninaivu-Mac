@@ -31,6 +31,8 @@
 //    "b64": "..."}                        box, its five points, its identity
 //                                         fingerprint and its aligned crop,
 //                                         all by Vision
+//   {"op": "mask", "b64": "..."}          who and what stands in front, as a
+//                                         black and white picture (Vision)
 //   {"op": "print", "path": "..."}        a photograph's own fingerprint,
 //                                         for finding similar pictures
 //
@@ -120,6 +122,8 @@ struct Helper {
                 return try await listen(url(request))
             case "lift":
                 return try lift(request, out: output(request))
+            case "mask":
+                return try mask(request)
             case "rectangles":
                 return try rectangles(request)
             case "net-compile":
@@ -188,7 +192,7 @@ struct Helper {
 
     static func hello() -> [String: Any] {
         var out: [String: Any] = ["ok": true, "vision": true, "picture": true, "hdr": true, "frame": true,
-                                  "faces": true, "portraits": true, "prints": true, "lift": true, "rectangles": true, "listen": true, "qr": true, "net": true]
+                                  "faces": true, "portraits": true, "prints": true, "lift": true, "mask": true, "rectangles": true, "listen": true, "qr": true, "net": true]
         out["embed"] = NLEmbedding.sentenceEmbedding(for: .english) != nil
         let languages = RecognizeTextRequest().supportedRecognitionLanguages
         out["text_languages"] = languages.map { $0.maximalIdentifier }
@@ -561,6 +565,28 @@ struct Helper {
         try writePNG(cg, to: out)
         return ["ok": true, "found": true, "width": cg.width, "height": cg.height,
                 "count": result.allInstances.count]
+    }
+
+    /// The people and things in front as a mask the size of the picture,
+    /// white where they are (Vision's foreground instance mask), as a PNG.
+    static func mask(_ request: [String: Any]) throws -> [String: Any] {
+        let picture = try requestImage(request)
+        let find = VNGenerateForegroundInstanceMaskRequest()
+        let handler = VNImageRequestHandler(cgImage: picture, options: [:])
+        try handler.perform([find])
+        guard let result = find.results?.first, !result.allInstances.isEmpty else {
+            return ["ok": true, "found": false]
+        }
+        let buffer = try result.generateScaledMaskForImage(forInstances: result.allInstances,
+                                                           from: handler)
+        // Its numbers are the coverage itself, so no colour space is applied.
+        let image = CIImage(cvPixelBuffer: buffer, options: [.colorSpace: NSNull()])
+        let context = CIContext(options: [.workingColorSpace: NSNull()])
+        guard let cg = context.createCGImage(image, from: image.extent, format: .L8,
+                                             colorSpace: CGColorSpaceCreateDeviceGray()) else {
+            throw Failure(description: "the mask could not be drawn")
+        }
+        return ["ok": true, "found": true, "png": pngBase64(cg)]
     }
 
     /// The printed photographs in a picture: Vision's rectangles, up to

@@ -55,7 +55,7 @@ def _core_ml() -> bool:
 def ready() -> str | None:
     """Why a photograph cannot be coloured on this computer, or None."""
     if importlib.util.find_spec("onnxruntime") is None and not _core_ml():
-        return said("ONNX Runtime is not installed (Background removal and the other ONNX models, under Extras on the Home & extensions page)")
+        return said("ONNX Runtime is not installed (The ONNX models, under Extras on the Home & extensions page)")
     if model_path() is None:
         return said("the colouring model is not downloaded (AI models page)")
     return None
