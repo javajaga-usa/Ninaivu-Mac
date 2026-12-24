@@ -178,6 +178,25 @@ CREATE TABLE IF NOT EXISTS auth_limits (
     until    REAL NOT NULL DEFAULT 0
 );
 
+-- Touch ID and Face ID sign-in (server/passkeys.py): the public half of each
+-- key a device made, and the host name it works at. ``handle`` is the random
+-- name the device files this person's keys under.
+CREATE TABLE IF NOT EXISTS passkeys (
+    id         INTEGER PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential TEXT NOT NULL UNIQUE,
+    public_key BLOB NOT NULL,
+    algorithm  INTEGER NOT NULL,
+    sign_count INTEGER NOT NULL DEFAULT 0,
+    rp_id      TEXT NOT NULL,
+    handle     TEXT NOT NULL,
+    name       TEXT NOT NULL,
+    created_at REAL NOT NULL,
+    used_at    REAL
+);
+
+CREATE INDEX IF NOT EXISTS idx_passkeys_user ON passkeys(user_id);
+
 -- Per-user favourites and ratings: one family member starring a photo must
 -- not put it in everybody else's favourites.
 CREATE TABLE IF NOT EXISTS user_assets (
@@ -792,6 +811,9 @@ def delete_user(conn: sqlite3.Connection, user_id: int,
     # were declared or is opened with them off.
     conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
     conn.execute("DELETE FROM user_assets WHERE user_id=?", (user_id,))
+    # A passkey signs in as its person: left behind, it would have signed in
+    # as whoever was given this number next.
+    conn.execute("DELETE FROM passkeys WHERE user_id=?", (user_id,))
     # Folder rules are the library's, not the person's: keep the decision and
     # forget who made it.
     conn.execute("UPDATE folder_rules SET created_by=NULL WHERE created_by=?", (user_id,))
@@ -1295,6 +1317,10 @@ def end_session(conn: sqlite3.Connection, token: str) -> None:
 
 
 def end_all_sessions(conn: sqlite3.Connection, user_id: int) -> int:
+    """Sign someone out everywhere. Their Touch ID and Face ID keys go too:
+    left in place, a lost phone would walk straight back in. They sign in
+    with the password or PIN and add the devices they still have."""
+    conn.execute("DELETE FROM passkeys WHERE user_id=?", (user_id,))
     cur = conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
     conn.execute("UPDATE users SET signed_out_at=? WHERE id=?", (time.time(), user_id))
     conn.commit()

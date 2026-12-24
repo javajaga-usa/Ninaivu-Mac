@@ -43,7 +43,9 @@ administrator, not from a link.
   **Reset a password…**, pick the name and type the new password twice. Or
   run `ninaivu reset-password NAME` in a terminal there. Either one signs
   that person out everywhere. Phones backing up with a phone key carry on;
-  use **Sign out everywhere** on People if a phone was lost.
+  use **Sign out everywhere** on People if a phone was lost. It also removes
+  every Touch ID and Face ID device that person had set up. A password reset
+  on the People page does not.
 
 ## The browser warns about the certificate
 
