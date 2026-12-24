@@ -25,7 +25,7 @@ It has three parts, and each has a name:
 | **Cloud backup** (முகில், *cloud*) | Backup: an encrypted copy of the library on Google Drive, and your phone's photographs sent to the house |
 | **Sudar** (சுடர், *glow*) | The photo studio: adjustments, straightening, crops and suggestions, done in the browser without changing the original |
 
-> **Status: 1.1.1.** Ninaivu-Mac is the private edition of a server that has run one household's library for a year, built for one Apple-silicon Mac Studio. It has about 8,000 tests, and the launcher installs anything missing — Tk for Homebrew's Python, the tray's pystray — as part of its own setup; see [ROADMAP.md](docs/ROADMAP.md) for what comes next.
+> **Status: 1.1.2.** Ninaivu-Mac is the private edition of a server that has run one household's library for a year, built for one Apple-silicon Mac Studio. It has about 8,000 tests, and the launcher installs anything missing — Tk for Homebrew's Python, the tray's pystray — as part of its own setup; see [ROADMAP.md](docs/ROADMAP.md) for what comes next.
 
 [The repository](https://github.com/javajaga-usa/Ninaivu-Mac) · [Read the guide](https://javajaga-usa.github.io/Ninaivu/) · [What's changed](docs/CHANGELOG.md) · [Report a problem](https://github.com/javajaga-usa/Ninaivu-Mac/issues)
 
