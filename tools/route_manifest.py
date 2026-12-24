@@ -19,7 +19,22 @@ FILE = ROOT / "tests" / "data" / "route_manifest.txt"
 
 def build() -> str:
     """The manifest of the family app and the console, as a fresh install makes them."""
+    # Put back afterwards: the tests build this in their own process, where
+    # logging left off hid every later test's warnings.
+    was_disabled = logging.root.manager.disable
+    state_before = os.environ.get("NINAIVU_STATE_DIR")
     logging.disable(logging.WARNING)
+    try:
+        return _build()
+    finally:
+        logging.disable(was_disabled)
+        if state_before is None:
+            os.environ.pop("NINAIVU_STATE_DIR", None)
+        else:
+            os.environ["NINAIVU_STATE_DIR"] = state_before
+
+
+def _build() -> str:
     # Windows will not delete a file something still has open; whatever is
     # left behind in a temporary folder is the system's to clear.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as state:
