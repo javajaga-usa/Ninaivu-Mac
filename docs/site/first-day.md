@@ -34,9 +34,8 @@ Everything here runs on this computer; no photograph leaves it.
 turn it on. **Name the places** needs an 11 MB list of places, downloaded
 once from GeoNames. **Read the words in photographs** needs the text reader
 from Extras. **Search by description** — finding "the beach at sunset"
-without anybody tagging it — is about 2 GB, added only if you press *Add
-search by description*; it is worth it on a computer with 8 GB of memory or a
-graphics card. Each pass takes time on a large library and can be turned off
+without anybody tagging it — is a 1.5 GB download, fetched only if you press
+*Add search by description*. Each pass takes time on a large library and can be turned off
 part-way. [More on AI.](ai.md)
 
 ## 4. A copy outside the house

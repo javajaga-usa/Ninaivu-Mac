@@ -24,6 +24,7 @@ user's caches folder. The downloaded ONNX file stays as it is.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -32,7 +33,7 @@ import struct
 import tempfile
 from fractions import Fraction
 from pathlib import Path
-from typing import Any, BinaryIO, Callable, Mapping, Sequence
+from typing import Any, BinaryIO, Callable, Iterator, Mapping, Sequence
 
 import numpy as np
 
@@ -699,39 +700,50 @@ def convert(source: Path | str, shapes: Mapping[str, Shape], package: Path) -> d
     if sorted(inputs) != sorted(shapes):
         raise Unsupported(f"it takes {', '.join(inputs)}, not {', '.join(shapes)}")
     shapes = {name: tuple(int(n) for n in shapes[name]) for name in inputs}
-    inside = package / "Data" / "com.apple.CoreML"
-    (inside / "weights").mkdir(parents=True)
-    with open(inside / "weights" / "weight.bin", "wb") as file:
-        store = _Weights(file)
+    with finish(package, shapes) as (store, done):
         writer = _Writer(nodes, weights, shapes, store)
         writer.write()
+        return done(writer, outputs)
+
+
+@contextlib.contextmanager
+def finish(package: Path, shapes: Mapping[str, Shape]) -> Iterator[tuple[_Weights, Callable]]:
+    """The Core ML package (a folder) at *package*, for inputs of *shapes*:
+    the weights file its writer fills, and what to call with the writer and
+    the names of its answers once every operation is written."""
+    inside = package / "Data" / "com.apple.CoreML"
+    (inside / "weights").mkdir(parents=True)
+
+    def done(writer: _Writer, outputs: Sequence[str]) -> dict[str, Any]:
         ends = []
         for name in outputs:
             if name not in writer.names:
                 raise Unsupported("an answer that does not depend on the picture")
             # Its own line, so an answer is never also an input or another answer.
             ends.append(writer.line("identity", writer.shape(name), x=writer.names[name]))
-        store.finish()
+        writer.store.finish()
+        block = b"".join(_part(2, name) for name in ends) + b"".join(
+            _part(3, line) for line in writer.lines)
+        function = b"".join(_part(1, _part(1, writer.names[name]) + _part(2, _type(FLOAT, shape)))
+                            for name, shape in shapes.items())
+        function += _part(2, OPSET) + _entry(3, OPSET, block)
+        program = _int(1, 1) + _entry(2, "main", function)
+        description = b"".join(_described(1, writer.names[name], shape)
+                               for name, shape in shapes.items())
+        description += b"".join(_described(10, end, writer.shape(name))
+                                for end, name in zip(ends, outputs))
+        (inside / "model.mlmodel").write_bytes(
+            _int(1, SPECIFICATION) + _part(2, description) + _part(502, program))
+        items = {"model": "com.apple.CoreML/model.mlmodel", "weights": "com.apple.CoreML/weights"}
+        (package / "Manifest.json").write_text(json.dumps({
+            "fileFormatVersion": "1.0.0", "rootModelIdentifier": "model",
+            "itemInfoEntries": {key: {"author": "com.apple.CoreML", "description": key,
+                                      "name": path.rsplit("/", 1)[1], "path": path}
+                                for key, path in items.items()}}), encoding="utf-8")
+        return {"inputs": {name: writer.names[name] for name in shapes}, "outputs": ends}
 
-    block = b"".join(_part(2, name) for name in ends) + b"".join(
-        _part(3, line) for line in writer.lines)
-    function = b"".join(_part(1, _part(1, writer.names[name]) + _part(2, _type(FLOAT, shape)))
-                        for name, shape in shapes.items())
-    function += _part(2, OPSET) + _entry(3, OPSET, block)
-    program = _int(1, 1) + _entry(2, "main", function)
-    description = b"".join(_described(1, writer.names[name], shape)
-                           for name, shape in shapes.items())
-    description += b"".join(_described(10, end, writer.shape(name))
-                            for end, name in zip(ends, outputs))
-    (inside / "model.mlmodel").write_bytes(
-        _int(1, SPECIFICATION) + _part(2, description) + _part(502, program))
-    items = {"model": "com.apple.CoreML/model.mlmodel", "weights": "com.apple.CoreML/weights"}
-    (package / "Manifest.json").write_text(json.dumps({
-        "fileFormatVersion": "1.0.0", "rootModelIdentifier": "model",
-        "itemInfoEntries": {key: {"author": "com.apple.CoreML", "description": key,
-                                  "name": path.rsplit("/", 1)[1], "path": path}
-                            for key, path in items.items()}}), encoding="utf-8")
-    return {"inputs": {name: writer.names[name] for name in inputs}, "outputs": ends}
+    with open(inside / "weights" / "weight.bin", "wb") as file:
+        yield _Weights(file), done
 
 
 # ---------------------------------------------------------------------------
@@ -761,14 +773,23 @@ class Program:
     holds something unknown, or Core ML would not take what was made of it."""
 
     def __init__(self, source: Path | str, shapes: Mapping[str, Shape], *,
-                 units: str = "gpu") -> None:
+                 units: str = "gpu", helper: str = "pictures") -> None:
         self.source = Path(source)
         self.shapes = {name: tuple(int(n) for n in shape) for name, shape in shapes.items()}
         #: ``gpu`` (the graphics chip, the processor for what it cannot do),
         #: ``cpu``, or ``all``.
         self.units = units
+        #: The helper process that keeps it loaded (:func:`apple.run_program`).
+        self.helper = helper
         self.notes: dict[str, Any] = {}
         self.model = self._compiled()
+
+    def _key(self) -> tuple[Any, ...]:
+        """What was made of the file, beside the file and the shapes."""
+        return ("program", CONVERTER)
+
+    def _write(self, package: Path) -> dict[str, Any]:
+        return convert(self.source, self.shapes, package)
 
     def _compiled(self) -> Path:
         """The compiled program, made now if this Mac has not made it yet."""
@@ -777,7 +798,7 @@ class Program:
 
         there = self.source.stat()
         key = hashlib.sha256(repr((
-            "program", CONVERTER, self.source.name, there.st_size, there.st_mtime_ns,
+            *self._key(), self.source.name, there.st_size, there.st_mtime_ns,
             sorted(self.shapes.items()))).encode()).hexdigest()[:16]
         folder = _folder() / f"{self.source.stem}-{key}"
         model, notes = folder / "model.mlmodelc", folder / "answers.json"
@@ -790,7 +811,7 @@ class Program:
                 with tempfile.TemporaryDirectory(dir=folder) as scratch:
                     package = Path(scratch) / "model.mlpackage"
                     package.mkdir()
-                    made = convert(self.source, self.shapes, package)
+                    made = self._write(package)
                     made["source"] = str(self.source.absolute())
                     fresh = Path(scratch) / "model.mlmodelc"
                     apple.compile_net(package, fresh)
@@ -815,6 +836,6 @@ class Program:
                 raise ValueError(f"wanted {shape} for {name}, got {values.shape}")
             # A model with one input is asked by whatever name the caller uses.
             given[called[name] if len(called) > 1 else next(iter(called.values()))] = (values.tobytes(), shape)
-        found = apple.run_program(self.model, given, units=self.units)
+        found = apple.run_program(self.model, given, units=self.units, keep=self.helper)
         return [np.frombuffer(data, dtype="<f4").reshape(shape)
                 for data, shape in (found[name] for name in self.notes["outputs"])]

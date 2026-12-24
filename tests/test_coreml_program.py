@@ -171,10 +171,10 @@ def test_a_program_is_made_once_and_its_helper_ends(tmp_path, core_ml, monkeypat
         os.utime(tmp_path / "m.onnx", ns=(1, 1))
         cp.Program(tmp_path / "m.onnx", {"picture": x.shape})
     assert len(made) == 3, "made anew for the rewritten file, and once for the one that stayed"
-    helper = apple._program_helper
+    helper = apple._programs["pictures"].helper
     assert helper is not None and helper.alive() and helper is not apple._helper
     apple.end_programs()
-    assert not helper.alive() and apple._program_helper is None
+    assert not helper.alive() and apple._programs["pictures"].helper is None
 
 
 # -- the tools use it -----------------------------------------------------------------
@@ -182,8 +182,9 @@ def test_a_program_is_made_once_and_its_helper_ends(tmp_path, core_ml, monkeypat
 def test_the_four_tools_are_offered_without_onnx_runtime(tmp_path, monkeypatch):
     monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None)
     monkeypatch.setattr(cp, "ready", lambda: False)
-    for model_id in model_catalog.ON_CORE_ML:
+    for model_id in model_catalog.ON_CORE_ML - {"siglip2"}:
         assert model_catalog.missing_packages(model_id) == ["onnxruntime"]
+    assert model_catalog.missing_packages("siglip2") == ["torch", "open_clip", "transformers"]
     monkeypatch.setattr(cp, "ready", lambda: True)
     for model_id in model_catalog.ON_CORE_ML:
         assert model_catalog.missing_packages(model_id) == []

@@ -220,12 +220,20 @@ RESTART_SETTINGS = frozenset({
 
 
 def _image_model_state() -> dict[str, Any]:
-    from ..media import components                            # noqa: PLC0415
+    """Search by description: whether it is here, and what would bring it.
+    Where Core ML runs the model, that is the model alone (``model``), 1.5 GB
+    from the AI models page; elsewhere PyTorch, an extra."""
+    from ..media import components, model_catalog             # noqa: PLC0415
+    from ..runtime import coreml_program                      # noqa: PLC0415
     try:
+        if coreml_program.ready():
+            state = model_catalog.downloads.state("siglip2").get("status")
+            return {"present": model_catalog.installed("siglip2"),
+                    "installing": state in ("queued", "downloading"), "model": "siglip2"}
         described = components.describe("image-model")
     except Exception:                                           # noqa: BLE001
         return {"present": False, "installing": False}
-    return {"present": bool(described.get("present")),
+    return {"present": bool(described.get("installed")),
             "installing": bool(described.get("installing"))}
 
 
