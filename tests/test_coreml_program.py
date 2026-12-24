@@ -187,7 +187,8 @@ def test_the_four_tools_are_offered_without_onnx_runtime(tmp_path, monkeypatch):
     monkeypatch.setattr(cp, "ready", lambda: True)
     for model_id in model_catalog.ON_CORE_ML:
         assert model_catalog.missing_packages(model_id) == []
-    assert "onnxruntime" in model_catalog.missing_packages("segmentation"), "not one of the four"
+    monkeypatch.setitem(model_catalog.MODELS, "another", {"requires": ["onnxruntime"]})
+    assert model_catalog.missing_packages("another") == ["onnxruntime"], "not one of the four"
     placed = tmp_path / "ddcolor.onnx"
     placed.write_bytes(b"x")
     monkeypatch.setattr(onnx_tools, "colorize_model_path", lambda: placed)
