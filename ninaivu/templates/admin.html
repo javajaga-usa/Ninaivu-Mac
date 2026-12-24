@@ -428,8 +428,8 @@
     </div>
     <div class="block">
       <h2 data-i18n="Straighten">Straighten</h2>
-      <p class="hint" data-i18n="Photographs arrive sideways when the app that last touched them threw away the camera's note about which way up they go. Ninaivu can find those and put them right across the whole library. A photograph with people in it is turned when their faces agree; one with nobody in it only when the model reads it the same way however it is shown, so pictures with no way up of their own are left alone. It never writes to your original files, and the last batch can always be undone.">
-        Photographs arrive sideways when the app that last touched them threw away the camera's note about which way up they go. Ninaivu can find those and put them right across the whole library. A photograph with people in it is turned when their faces agree; one with nobody in it only when the model reads it the same way however it is shown, so pictures with no way up of their own are left alone. It never writes to your original files, and the last batch can always be undone.
+      <p class="hint" data-i18n="Photographs arrive sideways when the app that last touched them threw away the camera's note about which way up they go. Ninaivu can find those and put them right across the whole library. A photograph with people in it is turned when their faces agree; one with nobody in it only when the model reads it the same way however it is shown, so pictures with no way up of their own are left alone. Videos are looked at too, and turned when moments all through them agree. It never writes to your original files, and the last batch can always be undone.">
+        Photographs arrive sideways when the app that last touched them threw away the camera's note about which way up they go. Ninaivu can find those and put them right across the whole library. A photograph with people in it is turned when their faces agree; one with nobody in it only when the model reads it the same way however it is shown, so pictures with no way up of their own are left alone. Videos are looked at too, and turned when moments all through them agree. It never writes to your original files, and the last batch can always be undone.
       </p>
       <label class="toggle">
         <input type="checkbox" id="st-auto" checked>
@@ -1855,6 +1855,10 @@
           <div class="card-sub" data-i18n="a copy is skipped if nothing changed">a copy is skipped if nothing changed</div></div>
       </div>
       <p class="backup-drive-warning" id="backup-drive-warning" role="status" hidden></p>
+      <!-- where they are kept: storage/backup.py places(), use_folder() -->
+      <div class="ar-actions" id="backup-places"></div>
+      <p class="hint" id="backup-places-hint" hidden data-i18n="Choose a disk only the family can open: the copies hold every name in the library. Passwords and keys are left out of copies on another disk.">Choose a disk only the family can open: the copies hold every name in the
+        library. Passwords and keys are left out of copies on another disk.</p>
       <p class="backup-check" id="backup-check" role="status" hidden></p>
       <p class="hint subtle" id="backup-where"></p>
     </div>

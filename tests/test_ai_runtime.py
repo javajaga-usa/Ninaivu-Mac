@@ -721,13 +721,16 @@ def test_colouring_on_core_ml_is_given_one_size(monkeypatch, tmp_path):
         def get_inputs(self):
             return [type("Input", (), {"name": "input"})()]
 
+        def run(self, _outputs, feeds):
+            return [feeds]
+
     def opened(path, threads, providers, fixed=None):
         seen.update(providers=providers, fixed=fixed)
         return Session()
 
     monkeypatch.setattr(ort_session, "_session", opened)
     kept = runner._load({"image_device": "auto", "coreml_cache": str(tmp_path / "cache")})
-    assert kept["input"] == "input"
+    assert kept["run"]("grey") == {"input": "grey"}
     assert seen["fixed"] == {"batch": 1, "h": 512, "w": 512}
     name, options = seen["providers"][0]
     assert name == "CoreMLExecutionProvider" and options["MLComputeUnits"] == "CPUAndGPU"
@@ -749,13 +752,6 @@ def test_core_ml_keeps_the_compiled_model_and_compiles_a_new_download_again(tmp_
     assert devices.coreml_cache(tmp_path / "cache", model) != cache
     assert devices.coreml_cache(None, model) is None
     assert devices.coreml_cache(tmp_path / "cache", tmp_path / "gone.onnx") is None
-
-
-def test_the_console_names_where_a_session_runs():
-    assert devices.device_code("CoreMLExecutionProvider", "coreml") == "coreml"
-    assert devices.device_code("CoreMLExecutionProvider", "coreml-gpu") == "coreml-gpu"
-    assert devices.device_code("CPUExecutionProvider", "coreml") == "cpu"
-    assert devices.device_code("DmlExecutionProvider") == "directml"
 
 
 def test_the_model_host_is_told_where_the_image_models_may_run(tmp_path):

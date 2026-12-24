@@ -18,8 +18,8 @@ one JSON line.
 Everything here is a best effort with a way back. Off a Mac, without the
 Swift compiler, with Apple Intelligence turned off, or with
 ``NINAIVU_APPLE_AI=0``, :func:`can` answers False and each caller keeps the
-model it always used (PP-OCR for text, sharpness for the best shot,
-Florence-2 for descriptions). A helper that crashes or hangs costs one answer
+model it always used (PP-OCR for text, sharpness for the best shot), or
+does without (descriptions, removing a background). A helper that crashes or hangs costs one answer
 and is started again for the next.
 """
 from __future__ import annotations
@@ -51,9 +51,14 @@ TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
             "see": 60.0, "embed": 60.0, "picture": 60.0, "frame": 60.0,
             "frames": 180.0, "plan": 60.0, "faces": 120.0, "portraits": 60.0,
             "print": 60.0,
-            "lift": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0,
+            "lift": 120.0, "mask": 120.0, "rectangles": 60.0, "listen": 900.0, "qr": 30.0,
             # A model is prepared for the Neural Engine the first time it is loaded.
-            "net-compile": 180.0, "net": 180.0}
+            "net-compile": 180.0, "net": 180.0,
+            # A gigabyte read and made ready for the graphics chip the first time.
+            "program": 600.0}
+
+#: Seconds the large Core ML programs stay loaded after the last one ran.
+PROGRAM_IDLE = 600.0
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
@@ -297,7 +302,7 @@ def hello() -> dict[str, Any]:
 def can(capability: str) -> bool:
     """Whether this Mac does *capability*: ``"text"``, ``"looks"``, ``"see"``,
     ``"faces"``, ``"portraits"`` and ``"prints"`` (Vision), ``"embed"`` (Natural Language's
-    sentence vectors), ``"picture"`` (Image I/O), ``"frame"``
+    sentence vectors), ``"picture"`` (Image I/O), ``"hdr"`` (Core Image), ``"frame"``
     (AVFoundation), ``"describe"`` and ``"plan"`` (the on-device language
     model)."""
     facts = hello()
@@ -305,8 +310,8 @@ def can(capability: str) -> bool:
         return False
     if capability in ("text", "looks", "see"):
         return bool(facts.get("vision"))
-    if capability in ("describe", "plan", "embed", "picture", "frame",
-                      "faces", "portraits", "prints", "lift", "rectangles", "listen", "qr",
+    if capability in ("describe", "plan", "embed", "picture", "hdr", "frame",
+                      "faces", "portraits", "prints", "lift", "mask", "rectangles", "listen", "qr",
                       "net"):
         return bool(facts.get(capability))
     return False
@@ -416,6 +421,15 @@ def picture(path: str | Path, out: str | Path, *, edge: int) -> tuple[int, int] 
         return int(answer["width"]), int(answer["height"])
     except (KeyError, TypeError, ValueError):
         return None
+
+
+def hdr(path: str | Path, out: str | Path, *, edge: int) -> bool:
+    """Write a viewing copy of the HDR photograph at *path* to *out*: a JPEG,
+    at most *edge* pixels on its long side, upright, without metadata, whose
+    gain map carries the bright highlights. False, with nothing to use at
+    *out*, for a photograph that is not HDR or could not be read."""
+    answer = _ask("hdr", path=str(path), out=str(out), edge=int(edge))
+    return bool(answer and answer.get("ok") and answer.get("hdr"))
 
 
 def frame(path: str | Path, out: str | Path, *, at: float = 1.0,
@@ -537,6 +551,22 @@ def lift(path: str | Path, out: str | Path) -> bool | None:
     return bool(answer.get("found"))
 
 
+def mask(png: bytes) -> bytes | None:
+    """The people and things in front of a picture (its PNG or JPEG bytes) as
+    a mask of the same size, white where they are: PNG bytes. Empty when
+    Vision found nothing in front, None when it gave no answer."""
+    import base64                                              # noqa: PLC0415
+    answer = _ask("mask", b64=base64.b64encode(png).decode("ascii"))
+    if not answer or not answer.get("ok"):
+        return None
+    if not answer.get("found"):
+        return b""
+    try:
+        return base64.b64decode(str(answer["png"]), validate=True)
+    except (KeyError, ValueError):
+        return None
+
+
 def rectangles(png: bytes) -> list[list[tuple[float, float]]] | None:
     """The rectangles Vision finds in a picture (its PNG or JPEG bytes): each
     four corners in whole pixels from the top left, clockwise from the
@@ -592,8 +622,72 @@ def run_net(model: str | Path, b64: str, shape: tuple[int, ...], *, scale: float
             for name, row in answer["outputs"].items()}
 
 
+# The large programs (runtime/coreml_program.py) have a helper of their own.
+# Together they hold gigabytes, so it is ended when nobody has used one for a
+# while, and the memory goes back; and a picture being restored for seconds
+# does not keep a question to Vision waiting.
+_program_lock = threading.Lock()
+_program_helper: "_Helper | None" = None
+_program_idle: "threading.Timer | None" = None
+
+
+def _end_programs(idle: "threading.Timer | None" = None) -> None:
+    global _program_helper, _program_idle
+    with _program_lock:
+        if idle is not None and idle is not _program_idle:
+            return                                          # used again meanwhile
+        if _program_idle is not None:
+            _program_idle.cancel()
+        if _program_helper is not None:
+            _program_helper.close()
+        _program_helper = _program_idle = None
+
+
+def end_programs() -> None:
+    """Unload the large Core ML programs now, once any running one is done."""
+    _end_programs()
+
+
+def run_program(model: str | Path, given: dict[str, tuple[bytes, tuple[int, ...]]], *,
+                units: str = "gpu") -> dict[str, tuple[bytes, list[int]]]:
+    """A compiled Core ML program run on 32-bit floats: each input's bytes
+    and shape by name, and each output's. Raises ``RuntimeError``."""
+    import tempfile                                            # noqa: PLC0415
+    global _program_helper, _program_idle
+    if not wanted() or (path := binary()) is None:
+        raise RuntimeError("Core ML is not available in this process")
+    # The pictures pass through files only this user can read, gone at once.
+    with _program_lock, tempfile.TemporaryDirectory(prefix="ninaivu-program-") as folder:
+        if _program_idle is not None:
+            _program_idle.cancel()
+            _program_idle = None
+        inputs = {}
+        for name, (data, shape) in given.items():
+            place = Path(folder) / f"{name}.in"
+            place.write_bytes(data)
+            inputs[name] = {"path": str(place), "shape": [int(n) for n in shape]}
+        if _program_helper is None or not _program_helper.alive():
+            _program_helper = _Helper(path)
+        try:
+            answer = _program_helper.ask({"op": "program", "path": str(model), "inputs": inputs,
+                                          "out": folder, "units": units}, TIMEOUTS["program"])
+        except (TimeoutError, EOFError, OSError, ValueError) as exc:
+            _program_helper.close()
+            _program_helper = None
+            raise RuntimeError(f"Core ML gave no answer: {exc}") from exc
+        _program_idle = threading.Timer(PROGRAM_IDLE, lambda: _end_programs(timer))
+        timer = _program_idle
+        timer.daemon = True
+        timer.start()
+        if not answer.get("ok"):
+            raise RuntimeError(str(answer.get("error") or "Core ML gave no answer"))
+        return {name: ((Path(folder) / f"{name}.f32").read_bytes(), [int(n) for n in shape])
+                for name, shape in answer["outputs"].items()}
+
+
 def reset() -> None:
     """Forget the helper and what it said (tests, and a changed setting)."""
+    end_programs()
     global _helper, _hello, _broken
     with _lock:
         if _helper is not None:

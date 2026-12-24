@@ -18,7 +18,9 @@ admin | GET                  | /api/admin/backup-health | admin | reads | - | cl
 admin | POST                 | /api/admin/backup-health/before-delete | admin | writes | same origin | cloud.backup_health_before_delete | -
 admin | GET                  | /api/admin/backup-health/gaps | admin | reads | - | cloud.backup_health_gaps | -
 admin | GET                  | /api/admin/backups | admin | reads | - | admin.backups | -
+admin | POST                 | /api/admin/backups/folder | admin | writes | same origin | admin.backup_folder | -
 admin | POST                 | /api/admin/backups/now | admin | writes | same origin | admin.backup_now | -
+admin | GET                  | /api/admin/backups/places | admin | reads | - | admin.backup_places | -
 admin | POST                 | /api/admin/backups/verify | admin | writes | same origin | admin.verify_backup | -
 admin | GET                  | /api/admin/components | admin | reads | - | components.listing | -
 admin | POST                 | /api/admin/components/<component_id>/install | admin | writes | same origin | components.install | -
@@ -283,6 +285,12 @@ admin | POST                 | /api/auth/login | anyone | writes | same origin |
 home  | POST                 | /api/auth/login | anyone | writes | same origin | accounts.login | -
 admin | POST                 | /api/auth/logout | anyone | writes | same origin | accounts.logout | -
 home  | POST                 | /api/auth/logout | anyone | writes | same origin | accounts.logout | -
+admin | POST                 | /api/auth/passkey/login | anyone | writes | same origin | accounts.passkey_login | -
+home  | POST                 | /api/auth/passkey/login | anyone | writes | same origin | accounts.passkey_login | -
+admin | POST                 | /api/auth/passkey/options | anyone | writes | same origin | accounts.passkey_options | -
+home  | POST                 | /api/auth/passkey/options | anyone | writes | same origin | accounts.passkey_options | -
+admin | POST                 | /api/auth/passkey/unlock | guest | writes | same origin | accounts.passkey_unlock | -
+home  | POST                 | /api/auth/passkey/unlock | guest | writes | same origin | accounts.passkey_unlock | -
 home  | GET                  | /api/auth/profiles | anyone | reads | - | home_accounts.profiles | -
 admin | GET                  | /api/auth/session | anyone | reads | - | accounts.session_state | -
 home  | GET                  | /api/auth/session | anyone | reads | - | accounts.session_state | -
@@ -496,6 +504,14 @@ admin | DELETE               | /api/me/avatar | guest | writes | same origin | a
 home  | DELETE               | /api/me/avatar | guest | writes | same origin | accounts.delete_avatar | -
 admin | POST                 | /api/me/avatar | guest | writes | same origin | accounts.upload_avatar | -
 home  | POST                 | /api/me/avatar | guest | writes | same origin | accounts.upload_avatar | -
+admin | GET                  | /api/me/passkeys | guest | reads | - | accounts.my_passkeys | -
+home  | GET                  | /api/me/passkeys | guest | reads | - | accounts.my_passkeys | -
+admin | POST                 | /api/me/passkeys | guest | writes | same origin | accounts.add_passkey | -
+home  | POST                 | /api/me/passkeys | guest | writes | same origin | accounts.add_passkey | -
+admin | DELETE               | /api/me/passkeys/<int:passkey_id> | guest | writes | same origin | accounts.remove_passkey | -
+home  | DELETE               | /api/me/passkeys/<int:passkey_id> | guest | writes | same origin | accounts.remove_passkey | -
+admin | POST                 | /api/me/passkeys/options | guest | writes | same origin | accounts.my_passkey_options | -
+home  | POST                 | /api/me/passkeys/options | guest | writes | same origin | accounts.my_passkey_options | -
 admin | POST                 | /api/me/password | guest | writes | same origin | accounts.change_password | -
 home  | POST                 | /api/me/password | guest | writes | same origin | accounts.change_password | -
 admin | GET                  | /api/memories/on-this-day | guest | reads | - | api.memories_on_this_day | -

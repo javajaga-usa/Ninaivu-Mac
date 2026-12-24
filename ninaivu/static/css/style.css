@@ -1818,6 +1818,13 @@ button.job-row:focus-visible { outline: 2px solid var(--accent); outline-offset:
   box-shadow: 0 0 0 3px var(--accent-weak);
 }
 .gate-submit { height: 40px; margin-top: 4px; }
+/* Touch ID and Face ID (static/js/passkeys.js): the button on the sign-in
+   card and the lock screen, and the devices on the profile sheet. */
+.passkey-button { height: 40px; width: 100%; justify-content: center; }
+.gate-card.picker .passkey-button { width: min(320px, 100%); align-self: center; }
+.passkeys > .btn { align-self: flex-start; }
+.passkey-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.passkey-row > div { min-width: 0; overflow-wrap: anywhere; }
 /* Offline line on the console sign-in card (admin.js showConsoleOfflineNotice). */
 .gate-offline {
   font-size: 13px; color: var(--muted, #5b6470); margin: 4px 0 12px;

@@ -86,7 +86,7 @@ GROUPS: dict[str, tuple[str, ...]] = {
     said("Advanced"): (
         "workers", "tuning", "ai_runtime", "describe_photos", "memory_films", "our_year", "video_moments",
         "then_and_now", "life_story", "festival_albums", "event_albums", "letters_aloud", "young_faces", "easy_view", "photo_talk", "find_print",
-        "photo_stacks", "share_blur_strangers", "voice_search",
+        "photo_stacks", "hdr_photos", "share_blur_strangers", "voice_search",
         "colour_photos", "thumb_sizes", "thumb_quality", "thumb_format",
         "video_thumb_offset", "blur_threshold", "dark_threshold",
         "bright_threshold", "highlight_clip_threshold", "low_res_pixels",

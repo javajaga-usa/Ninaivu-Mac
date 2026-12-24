@@ -1,27 +1,19 @@
 """Describing every photograph in the background.
 
 Every picture or video without a description, or with one from an older
-model, is handed to the model host in small batches to be described from the
-gallery's preview (runtime/florence.py), and what comes back is kept with it
-(storage/descriptions.py), where the gallery's search reads it and the item's
-route hands it to the viewer.
+model, is described from the gallery's preview, and what comes back is kept
+with it (storage/descriptions.py), where the gallery's search reads it and the
+item's route hands it to the viewer.
 
-On the Mac with Apple Intelligence on, the on-device
-language model of Apple's Foundation Models framework writes them instead
-(runtime/apple.py): it looks at the picture itself, needs no download, and
-runs on the Neural Engine. Its descriptions are stamped above Florence-2's,
-so a library described before is described again, once, by it. Where it is
-not there, Florence-2 describes, as it always did.
+The on-device language model of Apple's Foundation Models framework writes
+them (runtime/apple.py): it looks at the picture itself, needs no download,
+and runs on the Neural Engine. Where Apple Intelligence is off or not there,
+nothing is described, and descriptions already written stay and are searched.
 
 When it runs: shortly after start-up, after a scan has finished adding
-photographs (:meth:`Describer.wake`, from Services), after the description
-model is downloaded, and once every :data:`EVERY` seconds in case anything was
-missed. Only with the on-device AI engine switched on (``ai_runtime``), the
-description model downloaded and the image engine installed; otherwise it
-does nothing and starts nothing.
-
-It shares the model host with the voice stories, in batches small enough
-that a story told meanwhile waits for one batch, not for the library. It is
+photographs (:meth:`Describer.wake`, from Services), and once every :data:`EVERY` seconds in case anything was
+missed. Only with the on-device AI engine switched on (``ai_runtime``) and
+Apple's model there; otherwise it does nothing and starts nothing. It is
 analysis, so it gives way to the household as every analysis pass does
 (server/workload.py), between batches.
 """
@@ -35,24 +27,21 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..storage import descriptions
-from . import florence
-from .host import HostError, HostStopped, ModelHost, Unavailable
+from ..words import said
 
 log = logging.getLogger(__name__)
 
 #: Seconds between looks for pictures nobody woke this for.
 EVERY = 1800.0
-#: Pictures handed to the host per call: enough for the image encoder on
-#: Core ML to keep working while the processor writes (runtime/florence.py
-#: GROUP), and few enough that a story told meanwhile waits seconds.
+#: Pictures described between looks at whether the household needs the Mac.
 BATCH = 16
 #: Pictures read from the index at a time.
 PAGE = 200
-#: How long one picture may take, at most, before the host is taken to be
-#: hung. A picture is a second or two on a processor; this is far past it.
-PER_PICTURE = 120.0
-
-
+#: What a description is stamped with; a higher number describes the library
+#: again. Above anything Florence-2 wrote in earlier versions (11 and 12).
+VERSION = 19
+#: The most characters kept of one description.
+MAX_CHARS = 600
 #: The name Apple's on-device model's descriptions are kept under.
 APPLE_MODEL = "apple-on-device"
 
@@ -64,15 +53,12 @@ def apple() -> bool:
 
 
 def version() -> int:
-    """What a description written now is stamped with: Apple's model above
-    either Florence-2, so turning it on describes a library again once."""
-    if apple():
-        return 10 * florence.DESCRIBE_VERSION + 9
-    return florence.version()
+    """What a description written now is stamped with; 0 when none can be."""
+    return VERSION if apple() else 0
 
 
 def model_in_use() -> str | None:
-    return APPLE_MODEL if apple() else florence.chosen_model()
+    return APPLE_MODEL if apple() else None
 
 
 describe_version = version
@@ -82,19 +68,17 @@ def ready() -> str | None:
     """Why pictures cannot be described on this computer, or None."""
     if apple():
         return None
-    return florence.ready()
+    return said("Apple Intelligence is not available on this Mac (System Settings, Apple Intelligence & Siri)")
 
 
 class Describer:
     """Keeps every photograph's description up to date while the engine is on."""
 
     def __init__(self, cfg: Any, connect_db: Callable[[], sqlite3.Connection], *,
-                 host: Callable[[], ModelHost],
                  hold: Callable[[], str | None] | None = None,
                  every: float = EVERY) -> None:
         self.cfg = cfg
         self._connect = connect_db
-        self._host = host
         self._hold = hold
         self._every = every
         self._wake = threading.Event()
@@ -224,58 +208,7 @@ class Describer:
                 self._say(failed=self._state["failed"] + 1)
         if not found:
             return True
-        if version == 10 * florence.DESCRIBE_VERSION + 9:
-            return self._batch_with_apple(conn, found, version)
-        started = time.monotonic()
-        try:
-            results = self._host().call(
-                "describe", stop=self._stop, timeout=PER_PICTURE * len(found),
-                paths=[str(p) for _, p in found])
-        except HostStopped:
-            return False
-        except Unavailable as exc:
-            # Not these pictures' fault: the model went, or memory ran short
-            # before it loaded. Said on the console; the pictures stay owed.
-            self._say(message=str(exc))
-            return False
-        except HostError as exc:
-            # The host died or hung on this batch: one of them may be the
-            # cause, and nobody can tell which, so each is counted against.
-            log.warning("a batch of %d photographs could not be described: %s", len(found), exc)
-            for asset_id, _ in found:
-                descriptions.fail(conn, asset_id, version, str(exc))
-            self._say(failed=self._state["failed"] + len(found))
-            return True
-        took = time.monotonic() - started
-        done = failed = 0
-        stale = False
-        for (asset_id, _), result in zip(found, results):
-            text = str(result.get("text") or "").strip()
-            if text:
-                # Stamped by the model that wrote it: one loaded before a
-                # better model came down leaves its photographs owed.
-                made_by = str(result.get("model") or florence.MODEL)
-                stale = stale or made_by != florence.chosen_model()
-                done += descriptions.store(conn, asset_id, text, model=made_by,
-                                           version=min(version, florence.version_of(made_by)))
-            else:
-                descriptions.fail(conn, asset_id, version,
-                                  str(result.get("error") or "nothing was written"))
-                failed += 1
-        self._say(done=self._state["done"] + done, failed=self._state["failed"] + failed,
-                  seconds=self._state["seconds"] + took,
-                  owed=max(0, self._state["owed"] - len(found)))
-        if stale:
-            # A better model was downloaded since the host loaded this one:
-            # the next batch starts a host that loads it.
-            self._host().recycle()
-        return True
-
-    def _batch_with_apple(self, conn: sqlite3.Connection, found: list[tuple[int, Path]],
-                          version: int) -> bool:
-        """Describe one batch with Apple's on-device model, one picture at a
-        time (the model takes one picture per session). A picture it will not
-        describe is set aside as Florence-2's would be."""
+        # One picture at a time: the model takes one per session.
         from . import apple as apple_ai                            # noqa: PLC0415
         started = time.monotonic()
         done = failed = 0
@@ -284,7 +217,7 @@ class Describer:
                 return False
             text = apple_ai.describe(path)
             if text:
-                done += descriptions.store(conn, asset_id, text[:florence.MAX_CHARS],
+                done += descriptions.store(conn, asset_id, text[:MAX_CHARS],
                                            model=APPLE_MODEL, version=version)
             else:
                 descriptions.fail(conn, asset_id, version, "the on-device model wrote nothing")

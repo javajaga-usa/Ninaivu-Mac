@@ -14,8 +14,6 @@ from ninaivu.media import model_catalog
 from ninaivu.models.faces import engine as faces_mod
 from ninaivu.media.faceindex import follow_the_index
 from ninaivu.media.scanner import AI_VERSION, VECTORS_OWED_KEY, Scanner
-from ninaivu.runtime import florence
-from ninaivu.server import tiers
 from ninaivu.server.config import Config
 from ninaivu.storage import db, descriptions
 
@@ -37,17 +35,14 @@ def index(tmp_path):
 
 # -- descriptions -------------------------------------------------------------
 
-def test_the_base_model_never_redoes_what_large_described(index):
+def test_an_older_version_never_redoes_what_a_newer_one_described(index):
     conn, ids = index
-    large = florence.version_of("captions-large")
-    descriptions.store(conn, ids[0], "A grandmother lighting a lamp", model="captions-large",
-                       version=large)
-    base = florence.version_of("captions")
-    assert base < large
-    owed = [r["id"] for r in descriptions.owed(conn, base)]
+    descriptions.store(conn, ids[0], "A grandmother lighting a lamp", model="apple-on-device",
+                       version=19)
+    owed = [r["id"] for r in descriptions.owed(conn, 11)]
     assert ids[0] not in owed and set(owed) == {ids[1], ids[2]}, "only the new photographs"
     assert descriptions.matching_asset_ids(conn, "lamp") == [ids[0]], "and still searched"
-    assert descriptions.owed(conn, florence.version_of(None)) == [], "no model: nothing redone"
+    assert descriptions.owed(conn, 0) == [], "nothing to describe with: nothing redone"
 
 
 # -- search vectors -----------------------------------------------------------
@@ -77,7 +72,6 @@ def test_an_index_of_the_older_model_or_none_still_gets_it(tmp_path, monkeypatch
 
 def test_the_light_engine_is_used_and_the_vectors_stay(tmp_path, monkeypatch):
     monkeypatch.setattr(model_catalog, "installed", lambda name: False)
-    monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: False)
     monkeypatch.setattr(ai, "apple_search_ready", lambda: False)
     cfg = _meta(tmp_path, SIGLIP)
     cfg.ai_enabled, cfg.ai_engine, cfg.ai_gpu = True, "clip", False
@@ -120,16 +114,6 @@ def test_without_vectors_the_light_engine_owes_nothing(cfg, index):
     scanner.ai = _Light()
     scanner._vectors_owed(conn, tagging=True)                   # noqa: SLF001
     assert db.get_meta(conn, VECTORS_OWED_KEY) is None
-
-
-def test_the_on_device_search_model_counts_for_the_tier(monkeypatch):
-    import importlib.util
-    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
-    monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: True)
-    assert tiers._model_installed(Config())                     # noqa: SLF001
-    assert not tiers._model_installed()                         # noqa: SLF001
-    monkeypatch.setattr(ai, "onnx_search_ready", lambda cfg: False)
-    assert not tiers._model_installed(Config())                 # noqa: SLF001
 
 
 # -- faces --------------------------------------------------------------------

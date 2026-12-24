@@ -10,6 +10,8 @@ is safe to run on somebody's family photographs:
 """
 
 
+from pathlib import Path
+
 import pytest
 from PIL import Image
 
@@ -820,3 +822,129 @@ def test_only_new_photos_asks_for_the_last_thirty_days(app, as_admin):
     asked.clear()
     as_admin.post("/api/straighten/survey", json={})
     assert asked["added_since"] is None
+
+
+# ---------------------------------------------------------------------------
+# Turns made without the model, turns lost since, and the faces in a photograph
+# ---------------------------------------------------------------------------
+
+def _pictures(conn):
+    return [r["id"] for r in conn.execute(
+        "SELECT id FROM assets WHERE kind='picture' ORDER BY id").fetchall()]
+
+
+def _face(conn, asset_id, box, at):
+    conn.execute("INSERT INTO faces(asset_id, bbox, landmarks, embedding, created_at) "
+                 "VALUES (?,?,'[]',?,?)", (asset_id, str(box), b"", at))
+    conn.execute("UPDATE assets SET face_version=1 WHERE id=?", (asset_id,))
+    conn.commit()
+
+
+def test_a_turn_the_old_face_detector_made_is_looked_at_again(straightener, monkeypatch):
+    """Wrong by a quarter turn, it is offered the rest of the way; Undo gives
+    back exactly what was there."""
+    job, cfg, conn = straightener
+    first = _pictures(conn)[0]
+    conn.execute("UPDATE assets SET rotation=90, rot_source='faces' WHERE id=?", (first,))
+    conn.commit()
+    # The model finds everything, as it is shown now, a quarter turn short.
+    monkeypatch.setattr(orientnet, "predict", lambda img, state_dir=None: (90, 0.99))
+    monkeypatch.setattr(orientnet, "agrees_all_ways", lambda *a, **k: True)
+    job.survey([cfg.active_root]); _run(job)
+
+    row = conn.execute("SELECT * FROM orientation_proposals WHERE asset_id=?", (first,)).fetchone()
+    assert (row["rotation"], row["prev_rotation"], row["prev_rot_source"]) == (180, 90, "faces")
+
+    job.apply([first]); _run(job)
+    assert tuple(conn.execute("SELECT rotation, rot_source FROM assets WHERE id=?",
+                              (first,)).fetchone()) == (180, "model")
+    assert job.undo()["restored"] == 1
+    assert tuple(conn.execute("SELECT rotation, rot_source FROM assets WHERE id=?",
+                              (first,)).fetchone()) == (90, "faces")
+
+
+def test_a_right_turn_by_the_old_detector_is_left_alone(straightener, monkeypatch):
+    job, cfg, conn = straightener
+    first = _pictures(conn)[0]
+    conn.execute("UPDATE assets SET rotation=90, rot_source='faces' WHERE id=?", (first,))
+    conn.commit()
+    monkeypatch.setattr(orientnet, "predict", lambda img, state_dir=None: (0, 0.99))
+    job.survey([cfg.active_root]); _run(job)
+    assert not conn.execute("SELECT 1 FROM orientation_proposals").fetchone()
+    # And remembered: the next survey has nothing to do.
+    assert job._candidates(conn, [cfg.active_root]) == []
+
+
+def test_a_turn_set_by_hand_is_never_looked_at(straightener, monkeypatch):
+    job, cfg, conn = straightener
+    first = _pictures(conn)[0]
+    conn.execute("UPDATE assets SET rotation=90, rot_source='manual' WHERE id=?", (first,))
+    conn.commit()
+    assert first not in [r["id"] for r in job._candidates(conn, [cfg.active_root])]
+
+
+def test_an_applied_turn_the_index_lost_is_offered_again(straightener, monkeypatch):
+    job, cfg, conn = straightener
+    monkeypatch.setattr(orientnet, "predict", lambda img, state_dir=None: (90, 0.99))
+    monkeypatch.setattr(orientnet, "agrees_all_ways", lambda *a, **k: True)
+    first = _pictures(conn)[0]
+    job.survey([cfg.active_root]); _run(job)
+    job.apply([first]); _run(job)
+    assert first not in [r["id"] for r in job._candidates(conn, [cfg.active_root])]
+    conn.execute("UPDATE assets SET rotation=0 WHERE id=?", (first,))
+    conn.commit()
+    job.survey([cfg.active_root]); _run(job)
+    row = conn.execute("SELECT * FROM orientation_proposals WHERE asset_id=?", (first,)).fetchone()
+    assert (row["status"], row["rotation"], row["prev_rotation"]) == ("pending", 90, 0)
+
+
+def test_faces_are_turned_with_their_photograph_and_back(straightener, monkeypatch):
+    job, cfg, conn = straightener
+    monkeypatch.setattr(orientnet, "predict", lambda img, state_dir=None: (90, 0.99))
+    monkeypatch.setattr(orientnet, "agrees_all_ways", lambda *a, **k: True)
+    first = _pictures(conn)[0]
+    job.survey([cfg.active_root]); _run(job)
+    height = conn.execute("SELECT height FROM assets WHERE id=?", (first,)).fetchone()[0]
+    _face(conn, first, [10, 20, 30, 40], 1.0)
+
+    def now():
+        return tuple(conn.execute("SELECT f.bbox, a.face_version FROM faces f "
+                                  "JOIN assets a ON a.id=f.asset_id").fetchone())
+
+    job.apply([first]); _run(job)
+    assert now() == (str([height - 60, 10, 40, 30]), 0)      # and found again by the next pass
+    job.undo()
+    assert now()[0] == "[10, 20, 30, 40]"
+
+
+def test_faces_left_behind_by_an_earlier_version_are_turned_once(straightener):
+    job, cfg, conn = straightener
+    left, found_since = _pictures(conn)[:2]
+    for asset_id in (left, found_since):
+        conn.execute("UPDATE assets SET rotation=90, rot_source='model', width=600, height=800 "
+                     "WHERE id=?", (asset_id,))
+        conn.execute("INSERT INTO orientation_proposals(asset_id, rotation, status, applied_at, batch) "
+                     "VALUES (?, 90, 'applied', 100, 1)", (asset_id,))
+    _face(conn, left, [10, 20, 30, 40], 50.0)
+    _face(conn, found_since, [10, 20, 30, 40], 150.0)
+
+    assert straighten.turn_faces_left_behind(conn) == 1
+    boxes = dict(conn.execute("SELECT asset_id, bbox FROM faces").fetchall())
+    assert boxes[left] == str([600 - 60, 10, 40, 30])         # it was 800 x 600 before
+    assert boxes[found_since] == "[10, 20, 30, 40]"
+    assert straighten.turn_faces_left_behind(conn) == 0
+
+
+def test_a_scan_asks_the_second_witness_too(scanned, monkeypatch):
+    """A picture with no way up of its own is not turned as it is indexed."""
+    from ninaivu.media import scanner
+
+    cfg, conn, _ = scanned
+    row = conn.execute("SELECT rel_path FROM assets WHERE kind='picture' "
+                       "AND COALESCE(orientation, 1)=1 ORDER BY id").fetchone()
+    file = Path(cfg.active_root) / row["rel_path"]
+    monkeypatch.setattr(orientnet, "predict", lambda img, state_dir=None: (90, 0.99))
+    for steady, expected in ((False, (0, "none")), (True, (90, "model"))):
+        monkeypatch.setattr(orientnet, "agrees_all_ways", lambda *a, _s=steady, **k: _s)
+        record = scanner.build_record(Path(cfg.active_root), row["rel_path"], file.stat(), cfg)
+        assert (record.get("rotation", 0), record.get("rot_source") or "none") == expected

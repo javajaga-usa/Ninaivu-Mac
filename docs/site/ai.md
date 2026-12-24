@@ -82,8 +82,8 @@ Its **Skin** and **Hair** tools work on every person in the photograph, each
 judged against their own skin, using the face model from **AI models**. They
 leave a bindi, sindoor or sacred ash exactly as it is, and have no setting that
 lightens a complexion. Hair the colour of what is behind it is found with the
-help of *Background removal (RMBG-1.4)* when that model is installed, and
-painted in by hand otherwise; **Add hair** draws new hair from the strands
+help of macOS's own way of telling people from what is behind them, and
+painted in by hand where that finds nobody; **Add hair** draws new hair from the strands
 beside it, on this machine. *Skin and hair, more exact (face parsing)*, also
 from **AI models** (about 94 MB), finds skin and hair where colour alone cannot
 — dark hair against a dark wall, a face half in shadow; without it the tools

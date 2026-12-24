@@ -17,7 +17,7 @@ place or its months. Nothing is written that the library does not hold.
 
 **By the on-device writing model** (:func:`by_model`, runtime/llm.py), when
 the household has it: it reads each moment's date, place, the people in it,
-its description (Florence-2) and the first words of any story told about it,
+its description and the first words of any story told about it,
 and writes the headings and lines in Tamil or English. Its answer is held to
 a JSON shape while it is written, and checked here (:func:`parse`): chapters
 must start in order, inside the film, and every heading must be short. An

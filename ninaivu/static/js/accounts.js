@@ -9,6 +9,7 @@
 import { reportUnauthorized } from './api.js';
 import * as i18n from './i18n.js';
 import { takeoverSection } from './handover.js';
+import { passkeyButton, passkeySection, signIn, supported } from './passkeys.js';
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -239,6 +240,21 @@ export class Gate {
     return brand;
   }
 
+  /** Touch ID or Face ID, once somebody has set it up at this address. */
+  addPasskey(card) {
+    if (!this.state.passkeys || !supported()) return;
+    const error = el('p', 'gate-error');
+    error.setAttribute('role', 'alert');
+    error.hidden = true;
+    card.append(passkeyButton(signIn, (result) => {
+      this.hide();
+      this.onSignedIn(result.user);
+    }, (text) => {
+      error.textContent = text;
+      error.hidden = !text;
+    }), error);
+  }
+
   /* -- who's watching? -------------------------------------------------- */
 
   renderPicker(card) {
@@ -280,6 +296,7 @@ export class Gate {
       grid.appendChild(tile);
     }
     card.appendChild(grid);
+    this.addPasskey(card);
 
     const foot = el('div', 'picker-foot');
     const byName = el('button', 'gate-skip',
@@ -359,6 +376,7 @@ export class Gate {
       }
     };
     card.appendChild(form);
+    this.addPasskey(card);
     card.appendChild(this.forgotLink(
       isPin ? i18n.t('Forgot your PIN?') : i18n.t('Forgot your password?'), { person }));
 
@@ -389,6 +407,7 @@ export class Gate {
       submit: i18n.t('Sign in'), busy: i18n.t('Signing in…'),
       action: (body) => accountsApi.login(body),
     });
+    this.addPasskey(card);
     card.appendChild(this.forgotLink(i18n.t('Forgot your password?'), {
       username: () => form.elements.username?.value || '',
     }));
@@ -1001,6 +1020,9 @@ export class ProfileSheet {
     };
     security.appendChild(passwordForm);
     card.appendChild(security);
+
+    // --- Touch ID and Face ID ------------------------------------------
+    if (!user.must_change) card.appendChild(passkeySection({ toast: this.toast, askSecret }));
 
     // --- taking over as administrator (only for a named successor) -----
     if (user.role === 'family') card.appendChild(takeoverSection(this.toast));

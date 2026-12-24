@@ -20,6 +20,7 @@
 
 import * as i18n from './i18n.js';
 import { avatarColour, secretBox } from './accounts.js';
+import { passkeyButton, supported, unlock as unlockWithPasskey } from './passkeys.js';
 
 /** How often the page looks at the clock. */
 const TICK = 15000;
@@ -67,6 +68,9 @@ export class ScreenLock {
     this.user = null;
     this.unlockWith = 'password';
     this.channel = null;
+    this.passkey = false;
+    // Set up or removed on the profile sheet since this page was loaded.
+    document.addEventListener('ninaivu:passkeys', (event) => { this.passkey = event.detail; });
     this.noticed = this.noticed.bind(this);
     this.watchFetch();
   }
@@ -85,6 +89,7 @@ export class ScreenLock {
     if (!state.ok || !state.data.signed_in || !state.data.lock_after) return;
     this.user = state.data.user || user;
     this.unlockWith = state.data.unlock_with || 'password';
+    this.passkey = Boolean(state.data.passkey);
     this.lockAfter = Number(state.data.lock_after) * 1000;
     this.running = true;
     this.lastInput = Date.now();
@@ -312,13 +317,27 @@ export class ScreenLock {
       }
     }
 
-    card.append(error, unlock, note, out, languages);
+    card.append(error, unlock);
+    if (this.passkey && supported()) {
+      card.append(passkeyButton(unlockWithPasskey, () => this.opened(),
+        (text) => { error.textContent = text; }));
+    }
+    card.append(note, out, languages);
     card.onsubmit = (event) => {
       event.preventDefault();
       this.unlock(field ? field.value : '', { field, error, unlock });
     };
     root.append(card);
     return root;
+  }
+
+  /** The server has unlocked the session. */
+  opened() {
+    this.hide();
+    this.lastInput = Date.now();
+    this.lastPing = Date.now();
+    this.channel?.postMessage({ type: 'unlocked' });
+    this.onUnlocked();
   }
 
   async unlock(secret, { field, error, unlock }) {
@@ -331,11 +350,7 @@ export class ScreenLock {
     try {
       const answer = await call('/api/auth/unlock', { secret });
       if (answer.ok) {
-        this.hide();
-        this.lastInput = Date.now();
-        this.lastPing = Date.now();
-        this.channel?.postMessage({ type: 'unlocked' });
-        this.onUnlocked();
+        this.opened();
         return;
       }
       if (answer.status === 401) {

@@ -67,23 +67,14 @@ def onnx_providers(available: Sequence[str] | None = None, *, quantised: bool = 
     return [*chosen, CPU]
 
 
-#: How the image models (SigLIP 2's image half, Florence-2's image encoder,
-#: DDColor) can be run, by name: the processor, or Core ML compiled as an ML
-#: Program (full precision, which the older Neural Network format is not) on
-#: every unit it likes or on the processor and graphics processor only. The
-#: household picks one with the ``ai_image_device`` setting; ``auto`` is the
-#: default (:func:`resolve_image_device`).
-#:
-#: On an M1 runner (.github/workflows/ai-engine.yml) all of them gave SigLIP 2
-#: the same vectors to five decimals, and the processor was the quickest (330
-#: ms a photograph against 450 to 465 for Core ML). But that runner is a
-#: virtual machine with no real graphics processor or Neural Engine to give
-#: it. On a real Mac mini with an M4 Pro (tools/check_onnx_search.py, 40
-#: photographs) the processor took 141 to 160 ms a photograph and Core ML 15
-#: (every unit) or 16 (processor and graphics processor), with the same
-#: vectors. Core ML compiles the model first, 77 to 125 s there, which is why
-#: the compiled model is kept (:func:`coreml_cache`): it is paid once, not each
-#: time the model host starts.
+#: How the image models that run through ONNX Runtime (DDColor, the face and
+#: orientation models) can be run, by name: the processor, or Core ML compiled
+#: as an ML Program (full precision, which the older Neural Network format is
+#: not) on every unit it likes or on the processor and graphics processor only.
+#: The household picks one with the ``ai_image_device`` setting; ``auto`` is
+#: the default (:func:`resolve_image_device`). Core ML compiles a model first,
+#: a minute or two, which is why the compiled model is kept
+#: (:func:`coreml_cache`): it is paid once, not each time the host starts.
 IMAGE_DEVICES = ("cpu", "coreml", "coreml-gpu")
 #: The setting's values: one of :data:`IMAGE_DEVICES`, or ``auto``.
 IMAGE_DEVICE_CHOICES = ("auto", *IMAGE_DEVICES)
@@ -99,9 +90,8 @@ def resolve_image_device(choice: str | None = None, *, coreml_measured: bool = F
     ``"accelerated"`` (the best provider there is) away from a Mac.
 
     ``auto`` on a Mac with Apple silicon is Core ML for a model measured on
-    it (*coreml_measured*: SigLIP 2's image half, ten times quicker on an M4
-    Pro, and Florence-2's image encoder at one size, twice as quick there),
-    and the processor for the others until they are measured; on an
+    it (*coreml_measured*), and the processor for the others until they are
+    measured; on an
     Intel Mac it is the processor. A choice the household made is kept.
     """
     choice = (choice or "auto").lower()
@@ -176,20 +166,6 @@ def image_providers(choice: str | None = None, available: Sequence[str] | None =
                 pass                     # compiled each time, as without a cache
         return [("CoreMLExecutionProvider", options), CPU]
     return onnx_providers(available, platform=platform)
-
-
-#: The short names the console knows each provider by (static/js/performance.js).
-_CODES = {"CoreMLExecutionProvider": "coreml", "DmlExecutionProvider": "directml",
-          "CUDAExecutionProvider": "cuda", CPU: "cpu"}
-
-
-def device_code(provider: str, choice: str | None = None) -> str:
-    """The console's name for where a session runs: its first *provider*,
-    with Core ML told apart by the *choice* it was asked for."""
-    code = _CODES.get(provider, provider.lower())
-    if code == "coreml" and (choice or "").lower() == "coreml-gpu":
-        return "coreml-gpu"
-    return code
 
 
 def sherpa_provider(*, quantised: bool, platform: str | None = None) -> str:

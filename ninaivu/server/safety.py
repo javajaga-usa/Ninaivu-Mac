@@ -24,6 +24,7 @@ import logging
 import sqlite3
 import threading
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 from ..words import Said, filled, said
@@ -178,6 +179,16 @@ def index_in_drive(services, now: float) -> dict[str, Any]:
     return _check("index_copy", title, OK, line, page)
 
 
+def _voice_stories(services) -> bool:
+    """Whether the household has recorded any."""
+    folder = Path(services.backups.cfg.state_dir) / "stories"
+    try:
+        return any(entry.is_file() and not entry.name.startswith(".")
+                   for entry in folder.iterdir())
+    except OSError:
+        return False
+
+
 def local_backups(services, now: float) -> dict[str, Any]:
     from ..storage import backup                                   # noqa: PLC0415
 
@@ -197,9 +208,17 @@ def local_backups(services, now: float) -> dict[str, Any]:
     if now - float(newest["at"]) > 3 * DAY:
         return _check("backups", title, ATTENTION, line, page,
                       said("They are made daily when anything changed."))
+    if getattr(keeper, "away", ""):
+        return _check("backups", title, ATTENTION, line, page,
+                      said("The disk chosen for them is not connected, so they are kept on this computer until it is back."))
     copier = getattr(services, "index_copy", None)
     sent = float((copier.last() if copier is not None else {}).get("at") or 0)
-    if shared and now - sent > 3 * DAY:
+    if "the library index" in shared and _voice_stories(services):
+        # The copy in Drive leaves the family's recordings out on purpose
+        # (cloud/index_copy.py), so for them it is no second place.
+        return _check("backups", title, ATTENTION, line, page,
+                      said("They are on the same disk as the index, and voice stories are in no other copy. Choose another disk for them on the Health page."))
+    if "the library index" in shared and now - sent > 3 * DAY:
         # One drive holding the index and its only copies is one failure from
         # losing both. A recent copy in Drive is the second place.
         return _check("backups", title, ATTENTION, line, page,
@@ -430,6 +449,11 @@ class Safety:
             answer = self._compute(now)
             self._kept = (now, answer)
             return answer
+
+    def forget(self) -> None:
+        """A setting it answers about has changed: look again when asked."""
+        with self._lock:
+            self._kept = None
 
     def _compute(self, now: float) -> dict[str, Any]:
         checks = []

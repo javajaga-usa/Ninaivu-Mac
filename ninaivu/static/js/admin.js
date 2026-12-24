@@ -1634,6 +1634,8 @@ async function loadActivity() {
     password_changed: i18n.t('changed their password'), set_visibility: i18n.t('changed visibility'),
     set_folder_visibility: i18n.t('changed folder visibility'), settings: i18n.t('changed settings'),
     bootstrap_admin: i18n.t('created the first admin'), signout_person: i18n.t('signed someone out'),
+    login_passkey: i18n.t('signed in with a device'), passkey_added: i18n.t('set up Touch ID or Face ID'),
+    passkey_removed: i18n.t('removed a Touch ID or Face ID device'),
     set_pin: i18n.t('set a PIN'), clear_pin: i18n.t('removed a PIN'),
     handover_plan_saved: i18n.t('saved the handover plan'),
     handover_code_made: i18n.t('made a handover code'),

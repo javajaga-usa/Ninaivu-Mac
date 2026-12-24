@@ -73,8 +73,9 @@ export class StraightenPanel {
     this.visible = false;
     this.timer = null;
     this.state = { status: null, items: [], chosen: new Set() };
-    this._lastSurveyRunning = false;
-    this._proposalsLoaded = false;
+    // Which finished run the grid was read after: another means reading it again.
+    this._gridFrom = null;
+    this._failing = false;
     // A request on its way: the buttons wait for it, so a second press does
     // not start a second run and come back "already running".
     this._busy = false;
@@ -171,35 +172,43 @@ export class StraightenPanel {
       const status = await json('/api/straighten/status');
       this.state.status = status;
       this.renderStatus();
-      const running = !!status.progress?.running;
-      if (status.model?.ready) {
-        const justFinished = this._lastSurveyRunning && !running;
-        if (!this._proposalsLoaded || justFinished) {
-          await this.loadProposals();
-          this._proposalsLoaded = true;
-        }
+      const p = status.progress || {};
+      // Told by the run itself, not by having seen it going: turning a few
+      // photographs is over before the page asks, and the grid went on
+      // offering them. Drawn only when it is read again, so what somebody is
+      // looking at is not rebuilt under them every second.
+      const from = JSON.stringify([p.kind, p.status, p.started_at, p.ended_at, status.counts?.pending]);
+      if (status.model?.ready && (this._gridFrom === null || (!p.running && from !== this._gridFrom))) {
+        await this.loadProposals();
+        this._gridFrom = from;
+        this.renderGrid();
       }
-      this._lastSurveyRunning = running;
-      this.renderGrid();
-      // Quickly while a pass runs; slowly while the page is only open, so a
-      // survey the scan or the daily catch-up starts shows up here as well.
-      if (this.timer) clearTimeout(this.timer);
-      this.timer = this.visible
-        ? setTimeout(() => this.refresh(), running ? 1200 : 5000) : null;
+      this._failing = false;
     } catch (err) {
-      this.toast(err.message, true);
+      // Said once, and asked again: one missed answer used to stop the page
+      // following the run for good.
+      if (!this._failing) this.toast(err.message, true);
+      this._failing = true;
     }
+    // Quickly while a pass runs; slowly while the page is only open, so a
+    // survey the scan or the daily catch-up starts shows up here as well.
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = this.visible
+      ? setTimeout(() => this.refresh(), this.state.status?.progress?.running ? 1200 : 5000) : null;
   }
 
   async loadProposals() {
     const data = await json('/api/straighten/proposals?limit=200');
+    const skipped = new Set((this.state.items || []).map((i) => i.id)
+      .filter((id) => !this.state.chosen.has(id)));
     this.state.items = data.items || [];
     this.state.total = data.total || 0;
     this.state.snapshot = data.snapshot;
     // Everything is chosen to begin with: the common case is agreeing with a
     // survey and applying it, and making somebody tick two hundred boxes to
-    // do that would be the same chore this feature exists to remove.
-    this.state.chosen = new Set(this.state.items.map((i) => i.id));
+    // do that would be the same chore this feature exists to remove. What was
+    // already clicked to skip stays skipped.
+    this.state.chosen = new Set(this.state.items.map((i) => i.id).filter((id) => !skipped.has(id)));
   }
 
   /* -- rendering --------------------------------------------------------- */
@@ -275,6 +284,10 @@ export class StraightenPanel {
           + (p.no_person ? ` ${i18n.t('{count} were sideways but had nobody in them, so they were left alone.', { count: p.no_person })}` : '')
           + (p.doubtful ? ` ${i18n.t('{count} could be either way up, with nobody in them, so they were left alone.', { count: p.doubtful })}` : '')));
       }
+      if (p.status !== 'idle' && p.errors) {
+        box.appendChild(el('p', 'warn',
+          i18n.t('{count} could not be read and are tried again next time.', { count: p.errors })));
+      }
       if (p.status === 'error' && p.message) {
         box.appendChild(el('p', 'warn', p.message));
       }
@@ -307,14 +320,14 @@ export class StraightenPanel {
       img.alt = item.filename;
       img.loading = 'lazy';
       // The turn is a preview, so it is done here rather than on disk.
-      img.style.transform = `rotate(${item.rotation}deg)`;
+      img.style.transform = `rotate(${item.turn}deg)`;
       shot.appendChild(img);
       card.appendChild(shot);
 
       const meta = el('div', 'st-meta');
       meta.appendChild(el('span', 'st-name', item.filename));
       meta.appendChild(el('span', 'st-conf', i18n.t('{angle}° · {percent}% sure',
-        { angle: item.rotation, percent: Math.round(item.confidence * 100) })));
+        { angle: item.turn, percent: Math.round(item.confidence * 100) })));
       card.appendChild(meta);
 
       // The card is the control. A row of buttons underneath a row of

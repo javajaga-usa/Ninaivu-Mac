@@ -148,7 +148,7 @@ def _tensor(data: memoryview) -> tuple[str, np.ndarray]:
             kind = value
         elif field == 4:
             floats.append(bytes(value))
-        elif field == 7:
+        elif field in (5, 7):
             whole += _ints(value)
         elif field == 8:
             name = bytes(value).decode()
@@ -161,6 +161,12 @@ def _tensor(data: memoryview) -> tuple[str, np.ndarray]:
     elif kind == 7:
         flat = (np.frombuffer(raw, dtype="<i8") if raw is not None
                 else np.asarray(whole, dtype="int64"))
+    elif kind in (6, 9):                                       # int32, and yes or no
+        flat = (np.frombuffer(raw, dtype="<i4" if kind == 6 else "?") if raw is not None
+                else np.asarray(whole)).astype("int64" if kind == 6 else "bool")
+    elif kind == 10:                                           # halves, taken as they are
+        flat = (np.frombuffer(raw, dtype="<f2") if raw is not None
+                else np.asarray(whole, dtype="<u2").view("<f2")).astype("<f4")
     else:
         raise Unsupported(f"weights of kind {kind}")
     return name, flat.reshape(dims)
@@ -193,6 +199,10 @@ class _Node:
                 found = _signed(value)
             elif field == 4:
                 found = bytes(value).decode()
+            elif field == 5:
+                found = _tensor(value)[1]
+            elif field in (6, 10, 11):                         # a graph, or several of a thing
+                raise Unsupported(f"the setting {name or field} of {self.op}")
             elif field == 8:
                 ints += _ints(value)
         self.settings[name] = ints if ints else found

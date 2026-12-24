@@ -344,3 +344,83 @@ def test_the_console_can_run_a_restore_check(app, people):
     assert result["verified"]["assets"] > 0
     family = login(app.test_client(), *FAMILY)
     assert family.post("/api/admin/backups/verify").status_code in (401, 403, 404)
+
+
+# -- keeping them on another disk --------------------------------------------------------
+
+def _unplugged(monkeypatch, gone):
+    from ninaivu.utils import drives
+    monkeypatch.setattr(drives, "drive_missing",
+                        lambda path: "/Volumes/Gone" if gone[0] and path else None)
+
+
+def test_an_unplugged_disk_does_not_stop_the_copies(state, cfg_for, tmp_path, monkeypatch):
+    cfg, gone = cfg_for(state), [True]
+    _unplugged(monkeypatch, gone)
+    keeper = backup.BackupKeeper(cfg)
+    assert keeper.due()
+    made = keeper.run()
+    assert made is not None and made.parent == state / "backups"
+    assert not (tmp_path / "out").exists(), "wrote where the disk should be"
+    assert keeper.state()["away"] == "/Volumes/Gone" and not keeper.due()
+
+    gone[0] = False                                     # plugged in again
+    assert keeper.due(), "the disk came back and its copy was not made"
+    assert keeper.run().parent == tmp_path / "out"
+    assert keeper.state()["away"] == ""
+
+
+def test_two_volumes_of_one_mac_disk_are_one_disk(tmp_path, monkeypatch):
+    monkeypatch.setattr(backup, "_device", lambda path: {"a": 1, "b": 2, "c": 3}[Path(path).name])
+    monkeypatch.setattr(backup, "_whole_disk",
+                        lambda path: {"a": "disk3", "b": "disk3", "c": "disk7"}[Path(path).name])
+    assert backup.same_disk("/a", "/b") and not backup.same_disk("/a", "/c")
+
+
+def test_choosing_a_folder(state, cfg_for, tmp_path, monkeypatch):
+    monkeypatch.delenv("NINAIVU_BACKUP_DIR", raising=False)
+    cfg = cfg_for(state)
+    cfg.roots = [str(tmp_path / "lib")]
+    (tmp_path / "lib").mkdir()
+    disk = tmp_path / "disk"
+    disk.mkdir()
+    assert backup.use_folder(cfg, str(disk / "copies")) == cfg.backup_dir == str(disk / "copies")
+    for wrong in ("not/whole", str(tmp_path / "no" / "such"), str(tmp_path / "lib" / "copies")):
+        with pytest.raises(ValueError):
+            backup.use_folder(cfg, wrong)
+        assert cfg.backup_dir == str(disk / "copies")
+    assert not (tmp_path / "lib" / "copies").exists()
+    assert backup.use_folder(cfg, "") == cfg.backup_dir == ""
+    monkeypatch.setenv("NINAIVU_BACKUP_DIR", str(disk))
+    with pytest.raises(ValueError, match="NINAIVU_BACKUP_DIR"):
+        backup.use_folder(cfg, str(disk))
+
+
+def test_the_disks_offered(state, cfg_for, tmp_path, monkeypatch):
+    from ninaivu.utils import drives
+    for name in ("photos", "spare", "own"):
+        (tmp_path / name).mkdir()
+    cfg = cfg_for(state)
+    cfg.roots = [str(tmp_path / "photos" / "library")]
+    monkeypatch.setattr(drives, "connected", lambda: [
+        drives.Drive(name, str(tmp_path / name), name, 100, 50) for name in ("photos", "spare", "own")]
+        + [drives.Drive("p", "usb:1", "iPhone", 0, 0, kind="phone", readable=False)])
+    monkeypatch.setattr(backup, "same_disk", lambda one, other: Path(one).name == "own")
+    found = backup.places(cfg)
+    assert [(p["label"], p["holds_library"]) for p in found] == [("spare", False), ("photos", True)]
+    assert found[0]["folder"] == str(tmp_path / "spare" / backup.FOLDER_ON_A_DISK)
+
+
+def test_the_console_changes_the_folder(app, as_admin, tmp_path, monkeypatch):
+    monkeypatch.delenv("NINAIVU_BACKUP_DIR", raising=False)
+    disk = tmp_path / "another"
+    disk.mkdir()
+    assert as_admin.get("/api/admin/backups/places").status_code == 200
+    answer = as_admin.post("/api/admin/backups/folder", json={"folder": str(disk)})
+    assert answer.status_code == 200, answer.get_json()
+    assert answer.get_json()["folder"] == str(disk)
+    saved = json.loads(app.config["MV_CONFIG"].config_path.read_text(encoding="utf-8"))
+    assert saved["backup_dir"] == str(disk)
+    assert as_admin.post("/api/admin/backups/folder", json={"folder": 3}).status_code == 400
+    assert as_admin.post("/api/admin/backups/folder",
+                      json={"folder": str(tmp_path / "x" / "y")}).status_code == 400

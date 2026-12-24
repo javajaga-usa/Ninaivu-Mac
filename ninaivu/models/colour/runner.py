@@ -16,6 +16,10 @@ cloud machine: six seconds a photograph. On a Mac with Apple silicon it runs
 on Core ML's processor and graphics processor (devices.apple_graphics_device):
 169 ms against 556 on the processor of a Mac Studio, after a compile of about
 two minutes the first time, kept in the compiled-model cache.
+
+Where ONNX Runtime is not installed (it has no build for Python 3.15) a Mac
+runs the same file as a Core ML program (runtime/coreml_program.py): 0.1 s a
+photograph on an M5 Max, after about eight to load it.
 """
 from __future__ import annotations
 
@@ -43,10 +47,15 @@ def model_path() -> Path | None:
     return path if path is not None and path.is_file() else None
 
 
+def _core_ml() -> bool:
+    from ...runtime import coreml_program                      # noqa: PLC0415
+    return coreml_program.ready()
+
+
 def ready() -> str | None:
     """Why a photograph cannot be coloured on this computer, or None."""
-    if importlib.util.find_spec("onnxruntime") is None:
-        return said("ONNX Runtime is not installed (Background removal and the other ONNX models, under Extras on the Home & extensions page)")
+    if importlib.util.find_spec("onnxruntime") is None and not _core_ml():
+        return said("ONNX Runtime is not installed (The ONNX models, under Extras on the Home & extensions page)")
     if model_path() is None:
         return said("the colouring model is not downloaded (AI models page)")
     return None
@@ -60,6 +69,18 @@ def _load(setup: dict[str, Any]) -> dict[str, Any]:
     from .lab import COLORIZE_INPUT                                  # noqa: PLC0415
     path = model_path()
     started = time.monotonic()
+    if _core_ml():
+        from ...runtime.coreml_program import Program                # noqa: PLC0415
+        try:
+            program = Program(path, {"input": (1, 3, COLORIZE_INPUT, COLORIZE_INPUT)},
+                              units="cpu" if setup.get("image_device") == "cpu" else "gpu")
+        except Exception:                                      # noqa: BLE001
+            if importlib.util.find_spec("onnxruntime") is None:
+                raise
+            log.warning("the colouring model would not run on Core ML; using ONNX Runtime",
+                        exc_info=True)
+        else:
+            return {"run": lambda grey: program.run({"input": grey})[0]}
     device = apple_graphics_device(setup.get("image_device"))
     # Core ML takes DDColor only at the one size it is always given.
     fixed = (open_dimensions(path, (1, 3, COLORIZE_INPUT, COLORIZE_INPUT))
@@ -70,7 +91,8 @@ def _load(setup: dict[str, Any]) -> dict[str, Any]:
                        fixed=fixed)
     log.warning("colouring model loaded on %s in %.1f s", session.get_providers()[0],
                 time.monotonic() - started)
-    return {"session": session, "input": session.get_inputs()[0].name}
+    name = session.get_inputs()[0].name
+    return {"run": lambda grey: session.run(None, {name: grey})[0]}
 
 
 def colour(kept: dict[str, Any], *, path: str, out: str, quality: int = 92) -> dict[str, Any]:
@@ -79,9 +101,8 @@ def colour(kept: dict[str, Any], *, path: str, out: str, quality: int = 92) -> d
 
     from .lab import colour_image                              # noqa: PLC0415
     started = time.monotonic()
-    session, name = kept["session"], kept["input"]
     with Image.open(path) as image:
-        coloured = colour_image(image, lambda grey: session.run(None, {name: grey})[0])
+        coloured = colour_image(image, kept["run"])
     coloured.save(out, "JPEG", quality=int(quality), optimize=True)
     return {"width": coloured.width, "height": coloured.height,
             "version": COLOUR_VERSION, "took": round(time.monotonic() - started, 2)}
