@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.4 — 25 December 2026
 
 - **Ninaivu takes far less memory.** Every part of it that read the index kept its own copy of the same pages. They now share the one macOS keeps. On a library of 219,500 photographs and videos, a copy of Ninaivu answering a dozen requests at a time held 0.8 GB where it had held 2.9 GB, and answered no later. An index on a removable drive is read as before.
 - **It rests when nobody uses it, and is back by itself.** After 30 minutes in which nobody used the family app, however busy the Mac is with other things, the memory kept ready for searches goes back to the Mac: 713 MB came down to 131 MB on that library, and the search model's 190 MB goes too. The first person to open the app brings it all back in about a second, in the background, and their pages do not wait for it. Analysis and backups carry on meanwhile. There is nothing to set; **Performance** in the console says which gear it is in.

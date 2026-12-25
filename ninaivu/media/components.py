@@ -191,7 +191,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
         "used_for": said("A second way to run the models on the AI models page: tidying up, upscaling, restoring and colouring. A Mac runs them through Core ML without it."),
         "present": _package_present("onnxruntime"),
         # The plain build, which on a Mac carries Core ML as well.
-        "requirement": "onnxruntime>=1.24,<2",
+        "requirement": "onnxruntime>=1.24.3,<2",
         "restart": True,
     },
     "image-model": {
@@ -243,7 +243,7 @@ CATALOGUE: dict[str, dict[str, Any]] = {
         "also": ["pyclipper>=1.4.0", "numpy>=2.5.5,<3", "six>=1.17.0",
                  "Shapely!=2.0.4,>=2.2.0", "PyYAML", "Pillow", "tqdm",
                  "omegaconf!=2.2.1", "requests", "colorlog",
-                 "onnxruntime>=1.24,<2"],
+                 "onnxruntime>=1.24.3,<2"],
         "restart": True,
     },
     "llama_cpp": {
