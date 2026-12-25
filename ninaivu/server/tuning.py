@@ -5,7 +5,8 @@ there is no profile to choose. Every start plans the same way: every logical
 core of the processor goes to the background work (the scan's workers and the
 analysis threads), the web server gets twice that many threads (between 8 and
 32), the image model takes a batch of 64, the cloud uploader sends six files
-at once, and the index cache keeps 128 MB per connection.
+at once, and the index cache keeps up to 128 MB per connection (next to
+nothing where the index is read in place, storage/db.py ``mapped``).
 
 What physics demands is still honoured, because it is not a matter of taste:
 
@@ -43,8 +44,9 @@ MB = 1024 ** 2
 
 #: The share of the memory the plan may use at most. Running out of memory
 #: slows the whole computer, where a busy core only shares it; the rest is
-#: left to the operating system.
-MEMORY_FRACTION = 0.95
+#: left to the operating system. The household's figure (24 December 2026), and
+#: the one the analysis stops at while it runs (server/pressure.py).
+MEMORY_FRACTION = 0.90
 
 #: When a change takes effect.
 NOW, NEXT_SCAN, RESTART = "now", "next-scan", "restart"
@@ -102,6 +104,7 @@ PER_WORKER_BYTES = 160 * MB          # a 24-megapixel photograph decoded, and it
 PER_COMPUTE_BYTES = 40 * MB
 PER_BATCH_ITEM_BYTES = {"gpu": 12 * MB, "cpu": 30 * MB}
 PER_SERVER_THREAD_BYTES = 8 * MB
+PER_MAPPED_CONNECTION_BYTES = 8 * MB  # an index read in place: only its newest pages
 
 
 def _clamp(value: float, low: int, high: int) -> int:
@@ -116,6 +119,7 @@ def facts(cfg: Any, engine: Any = None) -> dict[str, Any]:
     """What the plan is made from, measured on this computer."""
     from . import capacity, tiers                                # noqa: PLC0415
     from ..media import components                               # noqa: PLC0415
+    from ..storage import db                                     # noqa: PLC0415
 
     parts = capacity.machine()
     gpu = capacity.graphics(engine).get("available")
@@ -137,6 +141,7 @@ def facts(cfg: Any, engine: Any = None) -> dict[str, Any]:
         "board": parts.get("board"),
         "gpu": gpu if gpu in ("cuda", "mps") else None,
         "library_spinning": spinning,
+        "index_mapped": db.mapped(cfg.db_path),
         "tier": tier,
         "ai_enabled": bool(getattr(cfg, "ai_enabled", False)),
         "ffmpeg": components.ffmpeg_available(),
@@ -197,12 +202,15 @@ def estimate(values: dict[str, int], machine: dict[str, Any],
     on = "gpu" if (machine.get("gpu") or machine.get("apple_silicon")) else "cpu"
     model = MODEL_BYTES.get(machine.get("tier") or "basic", 0) if machine.get("ai_enabled") else 0
     connections = int(values["server_threads"]) + int(values["workers"]) + 2
+    cache = int(values["db_cache_mb"]) * MB
+    if machine.get("index_mapped"):
+        cache = min(cache, PER_MAPPED_CONNECTION_BYTES)
     memory = (BASE_BYTES + model
               + (int(values["workers"]) + survey) * PER_WORKER_BYTES
               + int(values["compute_threads"]) * PER_COMPUTE_BYTES
               + int(values["clip_batch_size"]) * PER_BATCH_ITEM_BYTES[on] * (1 if machine.get("ai_enabled") else 0)
               + int(values["server_threads"]) * PER_SERVER_THREAD_BYTES
-              + connections * int(values["db_cache_mb"]) * MB)
+              + connections * cache)
     total = machine.get("memory_bytes")
     return {
         "cores": min(busy, cores), "of_cores": cores,

@@ -5746,5 +5746,9 @@
   "the language runner is not installed (AI models page)": "the language runner is not installed (AI models page)",
   "the speech reader is not installed (AI models page)": "the speech reader is not installed (AI models page)",
   "{name} is ready.": "{name} is ready.",
-  "{ready} of {total} ready": "{ready} of {total} ready"
+  "{ready} of {total} ready": "{ready} of {total} ready",
+  "Right now": "Right now",
+  "Full power — analysing the library": "Full power — analysing the library",
+  "Ready — someone has used Ninaivu in the last half hour": "Ready — someone has used Ninaivu in the last half hour",
+  "At rest — using less memory until someone opens Ninaivu": "At rest — using less memory until someone opens Ninaivu"
 }

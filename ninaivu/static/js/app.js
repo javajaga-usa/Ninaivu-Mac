@@ -36,6 +36,7 @@ import {
 } from './gallery/sidebar.js';
 import { connectSelection, deleteSelected, wireSelection } from './gallery/selection.js';
 import { connectSearch, showVoiceSearch, stopSearch, wireSearch } from './gallery/search.js';
+import { linkNear } from './preload-policy.js';
 import { bootDone, bootStep, offerInstall, onTailnet } from './gallery/startup.js';
 import {
   buildScrubber, connectScrubber, labelScrubber, positionScrubber, scrubbing, wireScrubber,
@@ -93,6 +94,9 @@ const announceCapsules = later('capsules', 'announceCapsules');
 const openCapsules = later('capsules', 'openCapsules');
 const openSealSheet = later('capsules', 'openSealSheet');
 const openAsk = later('ask', 'openAsk');
+
+/** How long the mouse rests on a photograph before it is fetched. */
+const HOVER_WARM_MS = 120;
 
 /** The photo frame asked for by the page's address (frame.js says the same). */
 const frameAsked = () => location.hash === '#frame';
@@ -2018,6 +2022,28 @@ function wireGrid() {
     if (tile?.dataset.id && !event.target.closest('.pick')) viewer.pressed(Number(tile.dataset.id));
   });
   grid.container.addEventListener('pointercancel', () => viewer.pressGone());
+  // And sooner with a mouse, as it comes to rest on the tile: an iPhone's
+  // HEIC is made into a picture the browser can show the first time it is
+  // opened, half a second for a large one, which was all spent after the
+  // click. Only close by, where it costs nobody's connection.
+  let resting = 0;
+  grid.container.addEventListener('pointerover', (event) => {
+    const tile = event.target.closest('.cell');
+    if (event.pointerType !== 'mouse' || event.buttons || !tile?.dataset.id
+        || tile.contains(event.relatedTarget)) return;
+    clearTimeout(resting);
+    resting = setTimeout(() => {
+      if (tile.matches(':hover') && !grid.scrolling && !grid.selecting && linkNear()) {
+        viewer.pressed(Number(tile.dataset.id));
+      }
+    }, HOVER_WARM_MS);
+  });
+  // The mouse only: a finger leaves as it lifts, just before its own click.
+  grid.container.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'mouse') return;
+    clearTimeout(resting);
+    viewer.pressGone();
+  });
   // Closing, the photograph shrinks back into its tile (static/js/motion.js).
   viewer.tileFor = (id) => grid.nodeAt(grid.indexOfId(id));
 

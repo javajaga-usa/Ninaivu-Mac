@@ -378,6 +378,12 @@ class Services(ScanPlanning):
         from .server.catchup import DailyCatchUp                  # noqa: PLC0415
         self.catchup = DailyCatchUp(cfg, self.workload, self.scanner, self.straightener,
                                     owed=self._roots_owing_analysis)
+        # What serves people is let go of while there are none, and fetched
+        # back for the first who comes (server/rest.py).
+        from .server.rest import Rest                            # noqa: PLC0415
+        self.rest = Rest(self._ready_for_people, busy=lambda: (
+            self.scanner.running or self.straightener.running))
+        self.workload.on_person = self.rest.used
         # The on-device AI engine (ninaivu/runtime): a model host process,
         # started only when something asks it for a capability, and the voice
         # stories written down by it while the engine is switched on.
@@ -434,7 +440,8 @@ class Services(ScanPlanning):
         for keeper in (self.backups, self.disks, self.guardian):
             keeper.supervisor = self.supervisor
         # The second copy, the off-site copy, the sidecars and the catch-up.
-        for keeper in (self.mirror, self.offsite, self.xmp, self.xmp_reader, self.catchup):
+        for keeper in (self.mirror, self.offsite, self.xmp, self.xmp_reader, self.catchup,
+                       self.rest):
             keeper.supervisor = self.supervisor
         # The schedule of the nightly storage check.
         self.repairer.supervisor = self.supervisor
@@ -727,6 +734,7 @@ class Services(ScanPlanning):
         self.best_shot.keep()
         self.clearest_face.keep()
         self.catchup.keep()
+        self.rest.start()
         # Before any page can ask after them: a film or book still marked
         # "being made" with nothing making it is shown as failed.
         self._carry_on_the_makers()
@@ -855,6 +863,19 @@ class Services(ScanPlanning):
                  "page does not have to", time.time() - started)
         self._warm_search(conn)
         self._warm_festival_days(conn, roots)
+
+    def _ready_for_people(self) -> None:
+        """Somebody is back after a rest (server/rest.py): what the gallery
+        opens with, the search vectors, and the search model, loaded by
+        asking it for one word, which takes up to 0.8 s the first time."""
+        self._warm_the_pages_the_gallery_asks_for()
+        engine = self.engine
+        if getattr(engine, "semantic", False):
+            try:
+                engine.encode_text("family")
+            except Exception:                                # noqa: BLE001
+                logging.getLogger(__name__).debug("could not load the search model",
+                                                  exc_info=True)
 
     def _warm_festival_days(self, conn, roots) -> None:
         """Work out the festival days of every year the library has photographs

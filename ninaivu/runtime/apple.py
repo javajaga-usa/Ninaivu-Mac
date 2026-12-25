@@ -59,6 +59,9 @@ TIMEOUTS = {"hello": 30.0, "text": 60.0, "looks": 60.0, "describe": 180.0,
 
 #: Seconds the large Core ML programs stay loaded after the last one ran.
 PROGRAM_IDLE = 600.0
+#: The search model's (190 MB) stays as long as somebody may search again:
+#: server/rest.py ends it when nobody has used Ninaivu for half an hour.
+SEARCH_IDLE = 1800.0
 
 #: Seconds the Swift compiler may take. About ten on an M-series Mac.
 COMPILE_SECONDS = 300.0
@@ -203,6 +206,8 @@ class _Helper:
             stderr=subprocess.DEVNULL, bufsize=0)
         self.lock = threading.Lock()
         self._buffer = b""
+        #: When it was last chosen for a question (:func:`_free_helper`).
+        self.asked_at = time.monotonic()
 
     def alive(self) -> bool:
         return self.proc.poll() is None
@@ -243,6 +248,7 @@ def _free_helper() -> "_Helper":
     assert _helper is not None
     for helper in (_helper, *_extra):
         if helper.alive() and not helper.lock.locked():
+            helper.asked_at = time.monotonic()
             return helper
     _extra[:] = [helper for helper in _extra if helper.alive()]
     if 1 + len(_extra) < POOL:
@@ -254,7 +260,33 @@ def _free_helper() -> "_Helper":
                 return started
             except OSError:
                 pass
+    _helper.asked_at = time.monotonic()
     return _helper
+
+
+#: A helper asked nothing for this long is not in use.
+HELPER_UNUSED = 60.0
+
+
+def end_idle() -> None:
+    """End the helpers nobody is using, and give their memory back; the next
+    question starts one. One at work, or just chosen for a question, stays."""
+    global _helper
+    now = time.monotonic()
+
+    def unused(helper: "_Helper") -> bool:
+        return not helper.lock.locked() and now - helper.asked_at >= HELPER_UNUSED
+
+    with _lock:
+        ending = [helper for helper in _extra if unused(helper)]
+        _extra[:] = [helper for helper in _extra if helper not in ending]
+        if _helper is not None and unused(_helper):
+            ending.append(_helper)
+            _helper = _extra.pop(0) if _extra else None
+    for helper in ending:
+        helper.close()
+    for programs in _programs.values():
+        programs.end_unused()
 
 
 def _ask(op: str, **values: Any) -> dict[str, Any] | None:
@@ -620,8 +652,9 @@ class _Programs:
     seconds does not keep a question to Vision waiting.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, stay: float = PROGRAM_IDLE) -> None:
         self.lock = threading.Lock()
+        self.stay = stay
         self.helper: "_Helper | None" = None
         self.idle: "threading.Timer | None" = None
 
@@ -629,11 +662,23 @@ class _Programs:
         with self.lock:
             if idle is not None and idle is not self.idle:
                 return                                      # used again meanwhile
-            if self.idle is not None:
-                self.idle.cancel()
-            if self.helper is not None:
-                self.helper.close()
-            self.helper = self.idle = None
+            self._end()
+
+    def _end(self) -> None:
+        """With the lock held."""
+        if self.idle is not None:
+            self.idle.cancel()
+        if self.helper is not None:
+            self.helper.close()
+        self.helper = self.idle = None
+
+    def end_unused(self) -> None:
+        """End it now, unless it is at work."""
+        if self.lock.acquire(blocking=False):
+            try:
+                self._end()
+            finally:
+                self.lock.release()
 
     def ask(self, path: Path, request: dict[str, Any]) -> dict[str, Any]:
         """One answer, with the lock held by the caller."""
@@ -648,7 +693,7 @@ class _Programs:
             self.helper.close()
             self.helper = None
             raise RuntimeError(f"Core ML gave no answer: {exc}") from exc
-        self.idle = timer = threading.Timer(PROGRAM_IDLE, lambda: self.end(timer))
+        self.idle = timer = threading.Timer(self.stay, lambda: self.end(timer))
         timer.daemon = True
         timer.start()
         return answer
@@ -656,7 +701,7 @@ class _Programs:
 
 #: One for the pictures being repaired and one for search, so that a search
 #: does not wait for a picture that takes seconds.
-_programs = {"pictures": _Programs(), "search": _Programs()}
+_programs = {"pictures": _Programs(), "search": _Programs(SEARCH_IDLE)}
 
 
 def end_programs() -> None:

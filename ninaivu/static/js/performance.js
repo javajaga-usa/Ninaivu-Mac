@@ -64,6 +64,11 @@ const SCHEDULE_WORDS = {
   quiet: i18n.key('Quiet — waits while anyone uses Ninaivu'),
   overnight: i18n.key('Overnight — analysis waits for the night'),
 };
+const GEAR_WORDS = {
+  full: i18n.key('Full power — analysing the library'),
+  ready: i18n.key('Ready — someone has used Ninaivu in the last half hour'),
+  resting: i18n.key('At rest — using less memory until someone opens Ninaivu'),
+};
 const DEVICE_WORDS = {
   mps: i18n.key('the graphics processor (Metal)'),
   cuda: i18n.key('the graphics card (CUDA)'),
@@ -251,6 +256,7 @@ export class PerformancePanel {
         : i18n.t('{count} photographs and videos', { count: analysis })],
       ['ffmpeg', h.ffmpeg ? i18n.t('Installed') : i18n.t('Not installed')],
     ];
+    if (facts.gear) rows.splice(1, 0, [i18n.t('Right now'), word(GEAR_WORDS, facts.gear.gear)]);
     const list = $('#pf-ninaivu');
     list.replaceChildren();
     for (const [term, value] of rows) list.append(el('dt', null, term), el('dd', null, value));

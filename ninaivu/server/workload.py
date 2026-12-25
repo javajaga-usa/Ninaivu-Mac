@@ -248,6 +248,9 @@ class Workload:
         self._person_at = 0.0
         self._watching_at = 0.0
         self._outside_at = 0.0
+        #: Told each time a person, not a page or a phone by itself, asks for
+        #: something (server/rest.py).
+        self.on_person: Callable[[], None] | None = None
         #: The rest of the computer's use of the processor (server/idle.py).
         self.others = OtherLoad()
         #: Whether the catch-up was last allowed to run, for the two bars.
@@ -278,6 +281,8 @@ class Workload:
                 self._phone_at = now
             if ranged and path.startswith(_STREAMS):
                 self._watching_at = now
+        if self.on_person is not None and not background and not path.startswith(_PHONES):
+            self.on_person()
 
     def noticed_outside(self, path: str) -> None:
         """Media sent outside the house (see :func:`from_outside`), from the

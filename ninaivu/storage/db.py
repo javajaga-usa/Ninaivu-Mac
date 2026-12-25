@@ -20,6 +20,7 @@ import logging
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 from contextlib import suppress
@@ -147,6 +148,32 @@ def synchronous() -> str:
 WAL_SIZE_LIMIT = 64 * 1024 * 1024
 
 
+#: How much of an index may be read in place (``PRAGMA mmap_size``): all of
+#: it, whatever its size. Address space, not memory.
+MAP_LIMIT = 64 * 1024 ** 3
+
+
+def mapped(db_path: Path | str) -> bool:
+    """Whether connections to *db_path* read it in place, from the one copy
+    of the file macOS keeps in memory, instead of each keeping its own.
+
+    Every web thread, worker and keeper has a connection of its own, and with
+    a page cache each, a dozen of them held 2 GB of the same pages: 2.9 GB in
+    all on a 3.9 GB index, against 0.8 GB read in place, and the answers came
+    no later. macOS takes such pages back by itself when another program
+    needs the memory.
+
+    Only on the disk the home folder is on. A mapped file that goes away, a
+    portable copy's drive pulled out, ends the program where a plain read
+    only fails.
+    """
+    try:
+        folder = Path(db_path).parent
+        return sys.platform == "darwin" and folder.stat().st_dev == Path.home().stat().st_dev
+    except (OSError, RuntimeError):
+        return False
+
+
 def connect(db_path: Path | str) -> sqlite3.Connection:
     """Return this thread's connection to ``db_path``, creating it if needed."""
     key = str(db_path)
@@ -188,7 +215,11 @@ def connect(db_path: Path | str) -> sqlite3.Connection:
     # in from the operating system on each call.
     # Sized to the machine: 8 MB on a Pi, more on a computer with memory to
     # spare (server/tuning.py).
+    # Little of it is used where the file is read in place (mapped): only
+    # pages still in the write-ahead log, and those being written.
     conn.execute(f"PRAGMA cache_size=-{int(CACHE_MB) * 1024}")
+    if mapped(db_path):
+        conn.execute(f"PRAGMA mmap_size={MAP_LIMIT}")
     # Great-circle distance, so "near this photograph" can be one SQL
     # predicate instead of a Python pass over the whole library. SQLite's own
     # trig functions are a compile-time option and cannot be relied on; a
@@ -2043,7 +2074,7 @@ from .db_query import (  # noqa: E402,F401 - re-exported
 
 # Search vectors live in embeddings.py; these names are part of db's interface.
 from .embeddings import (  # noqa: E402,F401 - re-exported
-    embedding_store, forget_embeddings, load_embeddings, print_of, print_store,
+    embedding_store, forget_embeddings, load_embeddings, print_of, print_store, release_vectors,
     store_embedding, store_print, vectors_are_from, visible_embedding_ids,
 )
 

@@ -47,9 +47,9 @@ def test_the_plan_uses_every_logical_core(machine, workers, survey):
     assert plan["values"]["workers"] == workers
     assert plan["survey_beside"] == survey
     usage = plan["usage"]
-    assert usage["ceiling_percent"] == 100 and usage["memory_ceiling_percent"] == 95
+    assert usage["ceiling_percent"] == 100 and usage["memory_ceiling_percent"] == 90
     assert usage["cpu_percent"] == 100
-    assert usage["memory_percent"] <= 95
+    assert usage["memory_percent"] <= 90
     assert not usage["over"]
 
 
@@ -90,7 +90,7 @@ def test_a_spinning_library_holds_the_scan_and_the_survey():
 def test_a_small_memory_shrinks_the_batch_first():
     tight = {**WORKSTATION, "memory_bytes": 4 * GB}
     plan = tuning.plan(tight)
-    assert plan["usage"]["memory_percent"] <= 95
+    assert plan["usage"]["memory_percent"] <= 90
     batch = next(k for k in plan["knobs"] if k["name"] == "clip_batch_size")
     assert batch["value"] < 64 and batch["note"]
 

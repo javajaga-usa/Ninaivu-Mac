@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Ninaivu takes far less memory.** Every part of it that read the index kept its own copy of the same pages. They now share the one macOS keeps. On a library of 219,500 photographs and videos, a copy of Ninaivu answering a dozen requests at a time held 0.8 GB where it had held 2.9 GB, and answered no later. An index on a removable drive is read as before.
+- **It rests when nobody uses it, and is back by itself.** After 30 minutes in which nobody used the family app, however busy the Mac is with other things, the memory kept ready for searches goes back to the Mac: 713 MB came down to 131 MB on that library, and the search model's 190 MB goes too. The first person to open the app brings it all back in about a second, in the background, and their pages do not wait for it. Analysis and backups carry on meanwhile. There is nothing to set; **Performance** in the console says which gear it is in.
+- **At full power it leaves the Mac a tenth of its memory.** Analysis waits when 90% is in use, other programs counted; it was 93%. The plan made at the start stays within 90% too, where it was 95%.
+- **An iPhone photograph opens at once with a mouse.** The first time a HEIC is opened it is made into a picture the browser can show, which took 0.6 to 0.8 seconds after the click for a 24-megapixel one. That starts as the mouse comes to rest on its tile. Only on a nearby connection, and not while scrolling.
+
 ## 1.1.3 — 24 December 2026
 
 - **Everything about AI models is on one page.** **AI models** lists every AI feature once and says whether it is ready on this computer. One press brings a feature's model and the software that runs it together; before, the software was on another page, and a downloaded model without it did nothing.
