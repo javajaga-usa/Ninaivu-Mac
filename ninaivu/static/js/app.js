@@ -2027,10 +2027,14 @@ function wireGrid() {
   // opened, half a second for a large one, which was all spent after the
   // click. Only close by, where it costs nobody's connection.
   let resting = 0;
-  grid.container.addEventListener('pointerover', (event) => {
+  let pointed = null;
+  // By its moves: a tile that appears under a mouse lying still, as the
+  // sign-in screen or a dialog closes, is one nobody pointed at.
+  grid.container.addEventListener('pointermove', (event) => {
     const tile = event.target.closest('.cell');
     if (event.pointerType !== 'mouse' || event.buttons || !tile?.dataset.id
-        || tile.contains(event.relatedTarget)) return;
+        || (tile === pointed?.tile && tile.dataset.id === pointed.id)) return;
+    pointed = { tile, id: tile.dataset.id };
     clearTimeout(resting);
     resting = setTimeout(() => {
       if (tile.matches(':hover') && !grid.scrolling && !grid.selecting && linkNear()) {
@@ -2042,6 +2046,7 @@ function wireGrid() {
   grid.container.addEventListener('pointerleave', (event) => {
     if (event.pointerType !== 'mouse') return;
     clearTimeout(resting);
+    pointed = null;
     viewer.pressGone();
   });
   // Closing, the photograph shrinks back into its tile (static/js/motion.js).

@@ -534,7 +534,10 @@ export class Viewer extends EventTarget {
 
   async fetchItem(id) {
     if (this.cache.has(id)) return this.cache.get(id);
+    const cache = this.cache;
     const item = await api.asset(id);
+    // Asked for by the person before (forget): neither kept nor shown.
+    if (this.cache !== cache) throw new Error('somebody else is using the page now');
     if (this.cache.size > 300) this.cache.clear();
     this.cache.set(id, item);
     return item;
@@ -653,7 +656,9 @@ export class Viewer extends EventTarget {
    */
   forget() {
     if (this.isOpen) this.close();
-    this.cache.clear();
+    this.pressing = null;
+    // A new one, so that an answer still on its way knows (fetchItem).
+    this.cache = new Map();
     this.coolDown();
   }
 

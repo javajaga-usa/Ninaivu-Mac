@@ -6,6 +6,7 @@
 - **It rests when nobody uses it, and is back by itself.** After 30 minutes in which nobody used the family app, however busy the Mac is with other things, the memory kept ready for searches goes back to the Mac: 713 MB came down to 131 MB on that library, and the search model's 190 MB goes too. The first person to open the app brings it all back in about a second, in the background, and their pages do not wait for it. Analysis and backups carry on meanwhile. There is nothing to set; **Performance** in the console says which gear it is in.
 - **At full power it leaves the Mac a tenth of its memory.** Analysis waits when 90% is in use, other programs counted; it was 93%. The plan made at the start stays within 90% too, where it was 95%.
 - **An iPhone photograph opens at once with a mouse.** The first time a HEIC is opened it is made into a picture the browser can show, which took 0.6 to 0.8 seconds after the click for a 24-megapixel one. That starts as the mouse comes to rest on its tile. Only on a nearby connection, and not while scrolling.
+- **Nothing of the last person's reaches the next.** When a session ended under an open page and somebody else signed in there, the details of a photograph asked for just before could still arrive and be kept: its camera and place, which a guest is not shown. An answer that late is thrown away.
 
 ## 1.1.3 — 24 December 2026
 
