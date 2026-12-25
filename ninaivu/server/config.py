@@ -562,7 +562,7 @@ class Config:
     daily_catchup_hours: int = 6
     #: Overrides of the machine's plan, set outright in config.json, by name.
     #: Anything not here is sized from the machine at start: every logical
-    #: core, and up to 95% of the memory. See server/tuning.py.
+    #: core, and up to 90% of the memory. See server/tuning.py.
     tuning: dict = field(default_factory=dict)
 
     # --- State -----------------------------------------------------------

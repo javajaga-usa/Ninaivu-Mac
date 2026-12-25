@@ -767,7 +767,10 @@ def workload_settings():
 def performance_report():
     """What this computer can do for Ninaivu, and what would help it do more."""
     from .. import ai                                     # noqa: PLC0415
-    return jsonify(capacity.assess(_cfg(), db.connect(_cfg().db_path), ai.get_engine()))
+    report = capacity.assess(_cfg(), db.connect(_cfg().db_path), ai.get_engine())
+    rest = getattr(current_app.config.get("MV_SERVICES"), "rest", None)
+    report["gear"] = rest.snapshot() if rest is not None else None
+    return jsonify(report)
 
 
 # ---------------------------------------------------------------------------

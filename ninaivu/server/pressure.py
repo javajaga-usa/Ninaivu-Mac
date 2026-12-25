@@ -58,8 +58,9 @@ RESERVE_LEAST = 2
 #: Free memory under which half the workers are given work: this share of the
 #: memory, and never less than the bytes beside it (whichever is larger).
 LOW_MEMORY = (0.15, 3 * GB)
-#: Free memory under which the analysis makes way altogether.
-SHORT_MEMORY = (0.07, int(1.5 * GB))
+#: Free memory under which the analysis makes way altogether: the whole Mac,
+#: every program counted, at 90 % in use (tuning.MEMORY_FRACTION).
+SHORT_MEMORY = (0.10, int(1.5 * GB))
 #: The least time between two readings of the memory.
 SAMPLE_SECONDS = 2.0
 

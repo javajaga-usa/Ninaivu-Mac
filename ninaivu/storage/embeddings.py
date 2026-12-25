@@ -5,6 +5,7 @@ still use ``db.store_embedding``, ``db.embedding_store`` and the rest.
 """
 from __future__ import annotations
 
+import mmap
 import sqlite3
 import threading
 from typing import Any, Sequence
@@ -71,6 +72,16 @@ _embed_gen = 0
 #: Spare room a fresh matrix is built with, and how much it grows when full.
 _EMBED_HEADROOM = 1.1
 _EMBED_GROWTH = 1.5
+
+
+def _room(size: int) -> Any:
+    """*size* bytes to write vectors into, taken from the system directly.
+
+    Not a ``bytearray``: macOS keeps a large freed one for the program to use
+    again, so letting go of 660 MB of vectors (195,000 photographs) gave none
+    of it back to the computer. This is unmapped when the last view of it goes.
+    """
+    return mmap.mmap(-1, size) if size > 0 else bytearray()
 
 
 def _embed_key(conn: sqlite3.Connection) -> tuple[str, int, int, int]:
@@ -162,8 +173,8 @@ def _apply_embedding_changes(conn: sqlite3.Connection,
     if needed > len(block):
         # Views handed out earlier keep the old block alive, so growing means
         # a new block rather than resizing this one.
-        grown = bytearray(max(needed, int(len(block) * _EMBED_GROWTH)))
-        grown[:filled] = block[:filled]
+        grown = _room(max(needed, int(len(block) * _EMBED_GROWTH)))
+        grown[:filled] = memoryview(block)[:filled]
         block = grown
     for r in rows:
         block[filled:filled + width] = r["vector"]
@@ -194,7 +205,7 @@ def _rebuild_embeddings(conn: sqlite3.Connection, key: tuple[str, int, int, int]
     # vectors as wide as the first are kept (a model changed underneath us
     # leaves a mixed table until it is re-tagged).
     width = dim * 4
-    block = bytearray(int(int(head["n"]) * _EMBED_HEADROOM) * width)
+    block = _room(int(int(head["n"]) * _EMBED_HEADROOM) * width)
     ids: list[int] = []
     filled = seen = highest = 0
     # The key is taken from the rows this one statement read, not from the
@@ -207,8 +218,8 @@ def _rebuild_embeddings(conn: sqlite3.Connection, key: tuple[str, int, int, int]
         if len(vector) != width:
             continue
         if filled + width > len(block):
-            grown = bytearray(max(filled + width, int(len(block) * _EMBED_GROWTH)))
-            grown[:filled] = block[:filled]
+            grown = _room(max(filled + width, int(len(block) * _EMBED_GROWTH)))
+            grown[:filled] = memoryview(block)[:filled]
             block = grown
         block[filled:filled + width] = vector
         filled += width
@@ -238,6 +249,18 @@ def forget_embeddings() -> None:
         _EMBED_CACHE.update(key=None, ids=[], buffer=b"", dim=0, index={},
                             block=bytearray(), filled=0)
         _EMBED_REPLACED.clear()
+
+
+def release_vectors() -> None:
+    """Let go of both held matrices, to be read again when next asked for: a
+    quarter of a second for 195,000 photographs (server/rest.py). Nothing has
+    changed, so unlike :func:`forget_embeddings` no generation moves."""
+    with _embed_lock:
+        _EMBED_CACHE.update(key=None, ids=[], buffer=b"", dim=0, index={},
+                            block=bytearray(), filled=0)
+        _EMBED_REPLACED.clear()
+    with _print_lock:
+        _PRINT_CACHE.update(key=None, ids=[], buffer=b"", dim=0, index={})
 
 
 def visible_embedding_ids(conn: sqlite3.Connection,

@@ -262,7 +262,7 @@ many (between 8 and 32), the image model a batch of 64, six backup uploads at
 once and 128 MB of index cache per connection. Every core the system reports
 is counted, of every kind: an Apple chip's Super, Performance and Efficiency
 cores alike. What physics demands is still honoured, because it is not a
-matter of taste: the plan is held under 95% of the machine's memory, a
+matter of taste: the plan is held under 90% of the machine's memory, a
 spinning library is read by at most four readers at once, and where the
 orientation survey runs beside the scan (a graphics processor and a
 solid-state library) it keeps two cores for itself.
@@ -271,6 +271,21 @@ A number given at start (`--workers`, `NINAIVU_SERVER_THREADS`,
 `NINAIVU_COMPUTE_THREADS`, or written into `config.json` by hand under
 `tuning`) still wins over the plan and is kept; the plan fills in everything
 else. The Server page shows the machine, the plan's usage and the log.
+
+Ninaivu changes gear by itself, and the Performance page says which it is in:
+
+- **Full power** while photographs are being analysed: every core, and memory
+  as the work needs it. At 90% of the Mac's memory in use, other programs
+  counted, the analysis waits until there is room again.
+- **Ready** while somebody uses the family app, and for 30 minutes after: the
+  search model and everything a search needs stay in memory.
+- **At rest** once nobody has for 30 minutes, however busy the Mac itself is:
+  that memory goes back to the Mac. The first person to open the app brings it back in a second or two, in
+  the background. Background work carries on at rest; it follows the choice
+  under Sharing this computer.
+
+A photo frame left on, a phone sending its photographs and the console do not
+count as somebody using the app.
 
 ### The job engine
 
